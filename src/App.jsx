@@ -312,17 +312,20 @@ const POP_THEMES = {
   bbyong: ['🫧', '✨', '💫', '🌊', '⭐']
 };
 
-const DEC_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
-const LEADING_BLANKS = [null, null];
 const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+const CYCLE_YEARS = [2025, 2026, 2027];
+const TODAY_YEAR = 2026;
+const TODAY_MONTH = 12;
+const TODAY_DAY = 13;
 const TODAY_DATE_KEY = '2026-12-13';
 
-const formatDateKey = (day) => `2026-12-${String(day).padStart(2, '0')}`;
+const pad2 = (n) => String(n).padStart(2, '0');
+const buildDateKey = (year, month, day) => `${year}-${pad2(month)}-${pad2(day)}`;
 
-const isPastIsoDate = (dateStr) => {
+const isPastDateKey = (dateStr) => {
   const m = String(dateStr || '').match(/^(\d{4})[.-](\d{1,2})[.-](\d{1,2})$/);
   if (!m) return false;
-  const norm = `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
+  const norm = `${m[1]}-${pad2(Number(m[2]))}-${pad2(Number(m[3]))}`;
   return norm < TODAY_DATE_KEY;
 };
 
@@ -375,23 +378,25 @@ const formatPeriodWithoutYear = (periodStr) => {
 
 const getDecemberDatesInPeriod = (periodStr) => {
   if (!periodStr) return [];
-  const matches = [...periodStr.matchAll(/2026[.-]12[.-](\d{1,2})/g)];
+  const matches = [...periodStr.matchAll(/(\d{4})[.-]12[.-](\d{1,2})/g)];
   if (matches.length === 0) return [];
 
   if (matches.length === 1) {
-    const d = Number(matches[0][1]);
-    return d >= 1 && d <= 31 ? [formatDateKey(d)] : [];
+    const yr = Number(matches[0][1]);
+    const d = Number(matches[0][2]);
+    return d >= 1 && d <= 31 ? [buildDateKey(yr, 12, d)] : [];
   }
 
-  const startDay = Number(matches[0][1]);
-  const endDay = Number(matches[1][1]);
+  const yr = Number(matches[0][1]);
+  const startDay = Number(matches[0][2]);
+  const endDay = Number(matches[1][2]);
   if (Number.isNaN(startDay) || Number.isNaN(endDay)) return [];
 
   const minD = Math.max(1, Math.min(startDay, endDay));
   const maxD = Math.min(31, Math.max(startDay, endDay));
   const keys = [];
   for (let d = minD; d <= maxD; d += 1) {
-    keys.push(formatDateKey(d));
+    keys.push(buildDateKey(yr, 12, d));
   }
   return keys;
 };
@@ -725,7 +730,9 @@ export default function App() {
     readStorageJson(STORAGE_KEYS.specialties, INITIAL_SPECIALTIES)
   );
 
-  const [selectedDay, setSelectedDay] = useState(13);
+  const [selectedYear, setSelectedYear] = useState(TODAY_YEAR);
+  const [selectedMonth, setSelectedMonth] = useState(TODAY_MONTH);
+  const [selectedDay, setSelectedDay] = useState(TODAY_DAY);
   const [selectedCourseId, setSelectedCourseId] = useState('fd-lv12');
   const [selectedSlotId, setSelectedSlotId] = useState('slot-1');
   const [selectedVenueId, setSelectedVenueId] = useState('suwon');
@@ -903,7 +910,7 @@ export default function App() {
         oceanPass: 0,
         servicePass: 0,
         grantedCourses: [],
-        joinedAt: '2026-12-12'
+        joinedAt: TODAY_DATE_KEY
       };
       setSelectedMemberId(created.id);
       setOceanPass(0);
@@ -1278,7 +1285,45 @@ export default function App() {
     popBbyong('change', e, 'deduct-member-coins-btn');
   };
 
-  const selectedDateKey = formatDateKey(selectedDay);
+  const clampDayToMonth = (yr, mo, day) => {
+    const maxD = new Date(yr, mo, 0).getDate();
+    return Math.min(day, maxD);
+  };
+
+  const cycleCalendarYear = (direction, e) => {
+    const idx = CYCLE_YEARS.indexOf(selectedYear);
+    const baseIdx = idx >= 0 ? idx : 1;
+    const nextYr = CYCLE_YEARS[(baseIdx + direction + CYCLE_YEARS.length) % CYCLE_YEARS.length];
+    setSelectedYear(nextYr);
+    setSelectedDay((d) => clampDayToMonth(nextYr, selectedMonth, d));
+    popBbyong('bbyong', e, `cycle-year-${direction}`);
+  };
+
+  const cycleCalendarMonth = (direction, e) => {
+    let nextMo = selectedMonth + direction;
+    let nextYr = selectedYear;
+    if (nextMo > 12) {
+      nextMo = 1;
+      const yIdx = CYCLE_YEARS.indexOf(selectedYear);
+      nextYr = CYCLE_YEARS[(yIdx + 1) % CYCLE_YEARS.length];
+    } else if (nextMo < 1) {
+      nextMo = 12;
+      const yIdx = CYCLE_YEARS.indexOf(selectedYear);
+      nextYr = CYCLE_YEARS[(yIdx - 1 + CYCLE_YEARS.length) % CYCLE_YEARS.length];
+    }
+    setSelectedYear(nextYr);
+    setSelectedMonth(nextMo);
+    setSelectedDay((d) => clampDayToMonth(nextYr, nextMo, d));
+    popBbyong('bbyong', e, `cycle-month-${direction}`);
+  };
+
+  const daysInSelectedMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+  const calDays = Array.from({ length: daysInSelectedMonth }, (_, i) => i + 1);
+  const firstWeekdayIndex = new Date(selectedYear, selectedMonth - 1, 1).getDay();
+  const leadingBlanks = Array.from({ length: firstWeekdayIndex }, () => null);
+
+  const selectedDateKey = buildDateKey(selectedYear, selectedMonth, selectedDay);
+  const isSelectedDatePast = isPastDateKey(selectedDateKey);
   const isFullClosed = closedFullDates.includes(selectedDateKey);
   const closedSlotsForDay = closedSlotMap[selectedDateKey] || [];
 
@@ -1456,7 +1501,7 @@ export default function App() {
 
     const newLogEntry = {
       id: `fdl-${Date.now()}`,
-      date: formatDateKey(selectedDay),
+      date: buildDateKey(TODAY_YEAR, TODAY_MONTH, selectedDay),
       site: getVenueObj(selectedVenueId).shortName,
       record: labelMap[targetStat],
       note: sessionNote.trim() || `${labelMap[targetStat]} 기록 갱신`
@@ -1551,6 +1596,10 @@ export default function App() {
 
   const handleApplyLessonWithOp = (e) => {
     if (blockRestrictedGuestAction('강습 신청', e)) return;
+    if (roleView === 'student' && isSelectedDatePast) {
+      setGuestNotice('지난 일정에는 수강생 예약이 불가합니다.');
+      return;
+    }
     if (oceanPass < 1) {
       setModal('shortage');
       return;
@@ -1767,6 +1816,10 @@ export default function App() {
 
   const handleJoinTraining = (trItem, e) => {
     if (blockRestrictedGuestAction('정기 트레이닝 참여', e)) return;
+    if (roleView === 'student' && isPastDateKey(trItem.date)) {
+      setGuestNotice('지난 일정에는 수강생 예약이 불가합니다.');
+      return;
+    }
     if (!trItem.isOpen) return;
     if (joinedTrainingIds.includes(trItem.id)) return;
     if (!trItem.unlimited && trItem.enrolled >= trItem.capacity) return;
@@ -1899,6 +1952,16 @@ export default function App() {
 
   const handleRequestTour = (tourItem, e) => {
     if (blockRestrictedGuestAction('투어 참여 신청', e)) return;
+    const endMatch = [...String(tourItem.period || '').matchAll(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/g)];
+    const lastDate = endMatch.length > 0 ? endMatch[endMatch.length - 1] : null;
+    if (
+      roleView === 'student' &&
+      lastDate &&
+      isPastDateKey(buildDateKey(Number(lastDate[1]), Number(lastDate[2]), Number(lastDate[3])))
+    ) {
+      setGuestNotice('지난 일정에는 수강생 예약이 불가합니다.');
+      return;
+    }
     if (tourItem.status !== 'published') return;
     const newReq = {
       id: `bk-${Date.now()}`,
@@ -2342,6 +2405,7 @@ export default function App() {
 
           <div className="space-y-1.5">
             {pagedTrainings.map((tr) => {
+              const isPastTr = isPastDateKey(tr.date);
               const isFull = !tr.unlimited && tr.enrolled >= tr.capacity;
               const isJoined =
                 joinedTrainingIds.includes(tr.id) ||
@@ -2404,15 +2468,23 @@ export default function App() {
                   ) : (
                     <button
                       type="button"
-                      disabled={isGuest || !tr.isOpen || isFull}
+                      disabled={isGuest || isPastTr || !tr.isOpen || isFull}
                       onClick={(e) => handleJoinTraining(tr, e)}
                       className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 transition ${
-                        isGuest || !tr.isOpen || isFull
+                        isGuest || isPastTr || !tr.isOpen || isFull
                           ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
                           : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
                       }`}
                     >
-                      {isGuest ? '불가' : !tr.isOpen ? '마감' : isFull ? '정원초과' : '참여하기'}
+                      {isGuest
+                        ? '불가'
+                        : isPastTr
+                        ? '지난일정'
+                        : !tr.isOpen
+                        ? '마감'
+                        : isFull
+                        ? '정원초과'
+                        : '참여하기'}
                     </button>
                   )}
                 </div>
@@ -2433,11 +2505,48 @@ export default function App() {
 
   const renderSharedCalendar = (calendarKeyPrefix = 'cal') => (
     <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-2">
-      <div className="flex items-center justify-between px-0.5">
-        <span className="text-xs font-black text-white">📆 12월 일정</span>
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => cycleCalendarYear(-1, e)}
+            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-cyan-300"
+          >
+            ←
+          </button>
+          <span className="text-xs font-black text-white">
+            📆 {selectedYear}년
+          </span>
+          <button
+            type="button"
+            onClick={(e) => cycleCalendarYear(1, e)}
+            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-cyan-300"
+          >
+            →
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => cycleCalendarMonth(-1, e)}
+            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-cyan-300 ml-1"
+          >
+            ‹
+          </button>
+          <span className="text-xs font-black text-cyan-200">
+            {selectedMonth}월
+          </span>
+          <button
+            type="button"
+            onClick={(e) => cycleCalendarMonth(1, e)}
+            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-cyan-300"
+          >
+            ›
+          </button>
+        </div>
+
         <div className="flex items-center gap-2 text-[10px] text-slate-400 flex-wrap justify-end">
-          <span><i className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block mr-1" />정기트레이닝</span>
-          <span><i className="w-1.5 h-1.5 rounded-full bg-violet-400 inline-block mr-1" />투어</span>
+          <span><i className="w-1.5 h-1.5 rounded-full bg-violet-400 inline-block mr-1" />오늘</span>
+          <span><i className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block mr-1" />트레이닝</span>
           <span><i className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block mr-1" />예약</span>
           <span><i className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block mr-1" />마감</span>
         </div>
@@ -2450,11 +2559,13 @@ export default function App() {
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center">
-        {LEADING_BLANKS.map((_, idx) => (
+        {leadingBlanks.map((_, idx) => (
           <div key={`blank-${idx}`} className="h-8" />
         ))}
-        {DEC_DAYS.map((day) => {
-          const dk = formatDateKey(day);
+        {calDays.map((day) => {
+          const dk = buildDateKey(selectedYear, selectedMonth, day);
+          const isTodayCell = dk === TODAY_DATE_KEY;
+          const isPastCell = isPastDateKey(dk);
           const fullClosed = closedFullDates.includes(dk);
           const partialClosed = !fullClosed && (closedSlotMap[dk] || []).length > 0;
           const hasApprovedBooking = Boolean(approvedBookingDateMap[dk]?.length);
@@ -2469,33 +2580,42 @@ export default function App() {
               type="button"
               onClick={(e) => {
                 setSelectedDay(day);
-                popBbyong('bbyong', e, `${calendarKeyPrefix}-day-${day}`);
+                popBbyong('bbyong', e, `${calendarKeyPrefix}-day-${selectedYear}-${selectedMonth}-${day}`);
               }}
               className={`h-8 rounded-xl flex flex-col items-center justify-center text-xs font-bold transition ${
-                bbyongId === `${calendarKeyPrefix}-day-${day}` ? 'bbyong-pop' : ''
+                bbyongId === `${calendarKeyPrefix}-day-${selectedYear}-${selectedMonth}-${day}`
+                  ? 'bbyong-pop'
+                  : ''
               } ${
                 isSelected
                   ? 'bg-cyan-400 text-slate-950 font-black shadow-sm'
+                  : isTodayCell
+                  ? 'bg-violet-500/30 text-violet-100 border-2 border-violet-300/80 font-black'
                   : fullClosed
                   ? 'bg-rose-950/55 text-rose-300 border border-rose-500/30'
                   : hasTrainingDay
                   ? 'bg-cyan-950/60 text-cyan-200 border border-cyan-400/45'
                   : hasTourDay
-                  ? 'bg-violet-950/50 text-violet-200 border border-violet-400/35'
+                  ? 'bg-indigo-950/55 text-indigo-200 border border-indigo-400/35'
                   : hasApprovedBooking
                   ? 'bg-emerald-950/50 text-emerald-200 border border-emerald-400/35'
                   : partialClosed
                   ? 'bg-amber-950/40 text-amber-200 border border-amber-500/25'
+                  : isPastCell
+                  ? 'bg-slate-900/60 text-slate-500 border border-slate-800/70'
                   : 'bg-slate-800/45 hover:bg-slate-800 text-slate-200'
               }`}
             >
               <span className="leading-none">{day}</span>
               <div className="flex items-center gap-0.5 mt-0.5">
+                {isTodayCell && (
+                  <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-slate-950' : 'bg-violet-300'}`} />
+                )}
                 {hasTrainingDay && (
                   <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-slate-950' : 'bg-cyan-400'}`} />
                 )}
                 {hasTourDay && (
-                  <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-violet-950' : 'bg-violet-400'}`} />
+                  <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-indigo-950' : 'bg-indigo-300'}`} />
                 )}
                 {(hasApprovedBooking || hasAnyBooking) && (
                   <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-emerald-950' : 'bg-emerald-400'}`} />
@@ -2509,45 +2629,65 @@ export default function App() {
         })}
       </div>
 
-      {(dayTours.length > 0 ||
-        dayTrainings.length > 0 ||
-        dayApprovedBookings.length > 0) && (
-        <div className="space-y-1.5 pt-1.5 border-t border-slate-800">
-          {dayTours.map((tr) => (
-            <div
-              key={tr.id}
-              className="px-2.5 py-1.5 rounded-xl bg-violet-500/15 border border-violet-400/40 flex items-center justify-between gap-2"
-            >
-              <div className="text-[11px] font-bold text-violet-200 truncate">
-                🚤 투어: {tr.title} ({formatPeriodWithoutYear(tr.period)})
-              </div>
-              <span className="text-[10px] text-rose-300 font-black shrink-0">예약불가</span>
-            </div>
-          ))}
-          {dayTrainings.map((t) => (
-            <div
-              key={t.id}
-              className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-between gap-2"
-            >
-              <div className="text-[11px] font-bold text-cyan-200 truncate">
-                🌊 정기 트레이닝 · {t.title} ({formatTrainingDateTime12h(t.date, t.timeLabel)})
-              </div>
-              <span className="text-[10px] text-cyan-300 font-black shrink-0">트레이닝</span>
-            </div>
-          ))}
-          {dayApprovedBookings.map((b) => (
-            <div
-              key={b.id}
-              className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-between gap-2"
-            >
-              <div className="text-[11px] font-bold text-emerald-200 truncate">
-                ✅ 예약 완료: {b.customTitle || CATEGORY_LABELS[b.category]}
-              </div>
-              <span className="text-[10px] text-emerald-300 font-black shrink-0">연동됨</span>
-            </div>
-          ))}
+      <div className="space-y-1.5 pt-1.5 border-t border-slate-800">
+        <div className="px-2.5 py-1.5 rounded-xl bg-slate-950/75 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+          <span className="font-bold text-slate-200 truncate">
+            {formatMonthDayWeekday(selectedDateKey)}
+            {selectedDateKey === TODAY_DATE_KEY ? ' · 오늘(당일)' : isSelectedDatePast ? ' · 지난 일정' : ''}
+          </span>
+          <span
+            className={`text-[10px] font-black shrink-0 ${
+              isFullClosed || closedSlotsForDay.length > 0
+                ? 'text-rose-300'
+                : roleView === 'student' && isSelectedDatePast
+                ? 'text-slate-400'
+                : 'text-emerald-300'
+            }`}
+          >
+            {isFullClosed
+              ? '하루 전체 마감'
+              : closedSlotsForDay.length > 0
+              ? `마감 ${closedSlotsForDay.length}부`
+              : roleView === 'student' && isSelectedDatePast
+              ? '예약불가(지난일정)'
+              : '예약 가능'}
+          </span>
         </div>
-      )}
+
+        {dayTours.map((tr) => (
+          <div
+            key={tr.id}
+            className="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/40 flex items-center justify-between gap-2"
+          >
+            <div className="text-[11px] font-bold text-indigo-200 truncate">
+              🚤 투어: {tr.title} ({formatPeriodWithoutYear(tr.period)})
+            </div>
+            <span className="text-[10px] text-rose-300 font-black shrink-0">예약불가</span>
+          </div>
+        ))}
+        {dayTrainings.map((t) => (
+          <div
+            key={t.id}
+            className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-between gap-2"
+          >
+            <div className="text-[11px] font-bold text-cyan-200 truncate">
+              🌊 정기 트레이닝 · {t.title} ({formatTrainingDateTime12h(t.date, t.timeLabel)})
+            </div>
+            <span className="text-[10px] text-cyan-300 font-black shrink-0">트레이닝</span>
+          </div>
+        ))}
+        {dayApprovedBookings.map((b) => (
+          <div
+            key={b.id}
+            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-between gap-2"
+          >
+            <div className="text-[11px] font-bold text-emerald-200 truncate">
+              ✅ 예약 완료: {b.customTitle || CATEGORY_LABELS[b.category]}
+            </div>
+            <span className="text-[10px] text-emerald-300 font-black shrink-0">연동됨</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 
@@ -2572,7 +2712,7 @@ export default function App() {
   });
 
   const isArchivedOrPastBooking = (b) =>
-    b.status === 'done' || b.status === 'declined' || isPastIsoDate(b.date);
+    b.status === 'done' || b.status === 'declined' || isPastDateKey(b.date);
 
   const currentLessonApplicantsList = bookings.filter(
     (b) => b.category !== 'training' && !isArchivedOrPastBooking(b)
@@ -2580,10 +2720,10 @@ export default function App() {
 
   const archivedBookingsList = bookings.filter((b) => isArchivedOrPastBooking(b));
   const pastTrainingsList = trainings.filter(
-    (tr) => !tr.isOpen || isPastIsoDate(tr.date)
+    (tr) => !tr.isOpen || isPastDateKey(tr.date)
   );
   const activeTrainingsForAdmin = trainings.filter(
-    (tr) => tr.isOpen && !isPastIsoDate(tr.date)
+    (tr) => tr.isOpen && !isPastDateKey(tr.date)
   );
   const totalArchivedAdminCount = archivedBookingsList.length + pastTrainingsList.length;
 
@@ -3169,7 +3309,10 @@ export default function App() {
                       </div>
                       <div className="space-y-1">
                         {TIME_SLOTS.map((slot) => {
-                          const closed = isFullClosed || closedSlotsForDay.includes(slot.id);
+                          const closed =
+                            isFullClosed ||
+                            closedSlotsForDay.includes(slot.id) ||
+                            (roleView === 'student' && isSelectedDatePast);
                           const active = selectedSlotId === slot.id && !closed;
                           return (
                             <button
@@ -3187,7 +3330,9 @@ export default function App() {
                             >
                               <span>{slot.label}</span>
                               {closed ? (
-                                <span className="text-[10px] text-rose-300 font-black no-underline">마감</span>
+                                <span className="text-[10px] text-rose-300 font-black no-underline">
+                                  {roleView === 'student' && isSelectedDatePast ? '지난일정' : '마감'}
+                                </span>
                               ) : active ? (
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-black">
                                   선택됨
@@ -3201,15 +3346,27 @@ export default function App() {
 
                     <button
                       type="button"
-                      disabled={isGuest || oceanPass < 1 || isFullClosed || closedSlotsForDay.includes(selectedSlotId)}
+                      disabled={
+                        isGuest ||
+                        (roleView === 'student' && isSelectedDatePast) ||
+                        oceanPass < 1 ||
+                        isFullClosed ||
+                        closedSlotsForDay.includes(selectedSlotId)
+                      }
                       onClick={handleApplyLessonWithOp}
                       className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
-                        isGuest || oceanPass < 1 || isFullClosed || closedSlotsForDay.includes(selectedSlotId)
+                        isGuest ||
+                        (roleView === 'student' && isSelectedDatePast) ||
+                        oceanPass < 1 ||
+                        isFullClosed ||
+                        closedSlotsForDay.includes(selectedSlotId)
                           ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
                           : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
                       }`}
                     >
-                      ✨ 강습 신청 (1 오션 패스 사용)
+                      {roleView === 'student' && isSelectedDatePast
+                        ? '지난 일정 예약 불가'
+                        : '✨ 강습 신청 (1 오션 패스 사용)'}
                     </button>
 
                     <div className="bg-gradient-to-br from-slate-900 via-cyan-950/55 to-slate-900 border border-cyan-400/40 rounded-2xl p-3 space-y-2">
@@ -3531,7 +3688,7 @@ export default function App() {
                           min="0"
                           value={deductSpInput}
                           onChange={(e) => setDeductSpInput(e.target.value)}
-                          className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-black text-white text-center"
+                          className="w-12 bg-slate-900 border border-rose-500/25 rounded px-1.5 py-0.5 text-xs font-black text-white text-center"
                         />
                       </div>
                     </div>
@@ -3871,73 +4028,83 @@ export default function App() {
               <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
                 <div className="text-xs font-black text-cyan-300">🚤 투어 일정</div>
                 <div className="space-y-2.5">
-                  {filteredTours.map((tr) => (
-                    <div
-                      key={tr.id}
-                      className={`bg-slate-950/85 border rounded-2xl p-3.5 space-y-2 ${
-                        tr.status === 'cancelled'
-                          ? 'border-rose-500/30 opacity-75'
-                          : 'border-slate-800'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="text-xs font-black text-white">{tr.title}</div>
-                          <div className="text-[11px] font-bold text-violet-300 mt-0.5">
-                            🗓️ {formatPeriodWithoutYear(tr.period)}
+                  {filteredTours.map((tr) => {
+                    const endMatch = [...String(tr.period || '').matchAll(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/g)];
+                    const lastDate = endMatch.length > 0 ? endMatch[endMatch.length - 1] : null;
+                    const isPastTour = Boolean(
+                      lastDate &&
+                        isPastDateKey(buildDateKey(Number(lastDate[1]), Number(lastDate[2]), Number(lastDate[3])))
+                    );
+                    return (
+                      <div
+                        key={tr.id}
+                        className={`bg-slate-950/85 border rounded-2xl p-3.5 space-y-2 ${
+                          tr.status === 'cancelled'
+                            ? 'border-rose-500/30 opacity-75'
+                            : 'border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-black text-white">{tr.title}</div>
+                            <div className="text-[11px] font-bold text-violet-300 mt-0.5">
+                              🗓️ {formatPeriodWithoutYear(tr.period)}
+                            </div>
                           </div>
+                          {renderTourStatusBadge(tr.status)}
                         </div>
-                        {renderTourStatusBadge(tr.status)}
-                      </div>
 
-                      <p className="text-xs text-slate-300 leading-relaxed">{tr.description}</p>
+                        <p className="text-xs text-slate-300 leading-relaxed">{tr.description}</p>
 
-                      {roleView === 'admin' && (
-                        <div className="grid grid-cols-5 gap-1 pt-1">
-                          {Object.keys(TOUR_STATUS_LABELS).map((stKey) => (
+                        {roleView === 'admin' && (
+                          <div className="grid grid-cols-5 gap-1 pt-1">
+                            {Object.keys(TOUR_STATUS_LABELS).map((stKey) => (
+                              <button
+                                key={stKey}
+                                type="button"
+                                onClick={(e) => handleTourStatusChange(tr.id, stKey, e)}
+                                className={`py-1 rounded-lg text-[10px] font-black border transition ${
+                                  tr.status === stKey
+                                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                    : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                                }`}
+                              >
+                                {TOUR_STATUS_LABELS[stKey]}
+                              </button>
+                            ))}
                             <button
-                              key={stKey}
                               type="button"
-                              onClick={(e) => handleTourStatusChange(tr.id, stKey, e)}
-                              className={`py-1 rounded-lg text-[10px] font-black border transition ${
-                                tr.status === stKey
-                                  ? 'bg-amber-400 text-slate-950 border-amber-300'
-                                  : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
-                              }`}
+                              onClick={(e) => handleDeleteTour(tr.id, e)}
+                              className="py-1 rounded-lg text-[10px] font-black border bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border-rose-500/40 transition"
                             >
-                              {TOUR_STATUS_LABELS[stKey]}
+                              삭제
                             </button>
-                          ))}
+                          </div>
+                        )}
+
+                        {roleView === 'student' && (
                           <button
                             type="button"
-                            onClick={(e) => handleDeleteTour(tr.id, e)}
-                            className="py-1 rounded-lg text-[10px] font-black border bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border-rose-500/40 transition"
+                            disabled={isGuest || isPastTour || tr.status !== 'published'}
+                            onClick={(e) => handleRequestTour(tr, e)}
+                            className={`w-full py-2 rounded-xl font-black text-xs transition ${
+                              isGuest || isPastTour || tr.status !== 'published'
+                                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+                            }`}
                           >
-                            삭제
+                            {isGuest
+                              ? '🔒 게스트 투어 불가'
+                              : isPastTour
+                              ? '지난 일정 예약 불가'
+                              : tr.status === 'published'
+                              ? `✨ 투어 참여 요청 (${peopleCount}명)`
+                              : `${TOUR_STATUS_LABELS[tr.status]} 상태 투어`}
                           </button>
-                        </div>
-                      )}
-
-                      {roleView === 'student' && (
-                        <button
-                          type="button"
-                          disabled={isGuest || tr.status !== 'published'}
-                          onClick={(e) => handleRequestTour(tr, e)}
-                          className={`w-full py-2 rounded-xl font-black text-xs transition ${
-                            isGuest || tr.status !== 'published'
-                              ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                              : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
-                          }`}
-                        >
-                          {isGuest
-                            ? '🔒 게스트 투어 불가'
-                            : tr.status === 'published'
-                            ? `✨ 투어 참여 요청 (${peopleCount}명)`
-                            : `${TOUR_STATUS_LABELS[tr.status]} 상태 투어`}
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
