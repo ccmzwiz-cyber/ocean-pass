@@ -11,13 +11,13 @@ const STORAGE_KEYS = {
   servicePass: 'ocean51_v2_service_pass',
   creditHistory: 'ocean51_v2_credit_history',
   trainings: 'ocean51_v2_trainings',
-  lessons: 'ocean51_v2_lessons',
   tours: 'ocean51_v2_tours',
   closedFullDates: 'ocean51_v2_closed_full_dates',
   closedSlotMap: 'ocean51_v2_closed_slot_map',
   stats: 'ocean51_v2_stats',
   quests: 'ocean51_v2_quests',
   scubaLogs: 'ocean51_v2_scuba_logs',
+  freedivingLogs: 'ocean51_v2_freediving_logs',
   specialties: 'ocean51_v2_specialties',
   postLessonReminder: 'ocean51_v2_post_lesson_reminder'
 };
@@ -62,9 +62,9 @@ const OCEAN51_SERVICES = [
 ];
 
 const TIME_SLOTS = [
-  { id: 'slot-am', label: '10:00 ~ 13:00', consult: false },
-  { id: 'slot-pm', label: '14:00 ~ 17:00', consult: false },
-  { id: 'slot-eve', label: '17:00 ~ 20:00 시작 ~ 23:00', consult: true }
+  { id: 'slot-1', partLabel: '1부', label: '1부 · 10:00 ~ 13:00', consult: false },
+  { id: 'slot-2', partLabel: '2부', label: '2부 · 14:00 ~ 17:00', consult: false },
+  { id: 'slot-3', partLabel: '3부', label: '3부: 저녁 시간대(상담필수)', consult: true }
 ];
 
 const VENUES = [
@@ -242,6 +242,12 @@ const INITIAL_QUESTS = [
   { id: 'q-5', title: '레스큐 수심 10m 완수', targetLabel: '레스큐 10m+', statKey: 'rescue', threshold: 10, done: false }
 ];
 
+const INITIAL_FREEDIVING_LOGS = [
+  { id: 'fdl-1', date: '2026-12-04', site: '수원 스포츠아일랜드', record: 'STA 105초', note: '이완 호흡 및 릴랙스 유지' },
+  { id: 'fdl-2', date: '2026-12-08', site: '오산 테마잠수풀', record: 'DYN 28m', note: '덕다이빙 진입 각도 개선' },
+  { id: 'fdl-3', date: '2026-12-11', site: '용인 딥스테이션', record: 'CWT 16m', note: '이퀄라이징 타이밍 안정' }
+];
+
 const INITIAL_SCUBA_LOGS = [
   { id: 'scl-1', date: '2026-12-01', site: '수원 스포츠아일랜드', depth: '12m', time: '40분', tank: '200→90bar', note: '중성부력 기본 연습' },
   { id: 'scl-2', date: '2026-12-03', site: '오산 테마잠수풀', depth: '18m', time: '45분', tank: '200→75bar', note: '트림 자세 교정' },
@@ -308,8 +314,64 @@ const POP_THEMES = {
 
 const DEC_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const LEADING_BLANKS = [null, null];
+const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+const TODAY_DATE_KEY = '2026-12-13';
 
 const formatDateKey = (day) => `2026-12-${String(day).padStart(2, '0')}`;
+
+const isPastIsoDate = (dateStr) => {
+  const m = String(dateStr || '').match(/^(\d{4})[.-](\d{1,2})[.-](\d{1,2})$/);
+  if (!m) return false;
+  const norm = `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
+  return norm < TODAY_DATE_KEY;
+};
+
+const formatMonthDayWeekday = (dateStr) => {
+  if (!dateStr) return '';
+  const match = String(dateStr).match(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/);
+  if (!match) return String(dateStr);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dt = new Date(year, month - 1, day);
+  if (Number.isNaN(dt.getTime())) return `${month}월 ${day}일`;
+  return `${month}월 ${day}일(${WEEKDAY_NAMES[dt.getDay()]})`;
+};
+
+const toTwelveHourKorean = (rawTime) => {
+  if (!rawTime) return '';
+  const str = String(rawTime).trim();
+  const startPart = str.split('~')[0].trim();
+  const match = startPart.match(/^(\d{1,2})(?::(\d{1,2}))?$/);
+  if (!match) return str;
+  const hour24 = Number(match[1]);
+  const minute = match[2] ? Number(match[2]) : 0;
+  if (Number.isNaN(hour24) || hour24 < 0 || hour24 > 23) return str;
+  const period = hour24 < 12 ? '오전' : '오후';
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return minute > 0 ? `${period} ${hour12}시 ${minute}분` : `${period} ${hour12}시`;
+};
+
+const formatTrainingDateTime12h = (dateStr, timeLabel) => {
+  const match = String(dateStr || '').match(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/);
+  const monthDay = match ? `${Number(match[2])}월 ${Number(match[3])}일` : '';
+  const twelveTime = toTwelveHourKorean(timeLabel);
+  return [monthDay, twelveTime].filter(Boolean).join(' ');
+};
+
+const formatPeriodWithoutYear = (periodStr) => {
+  if (!periodStr) return '';
+  const allDates = [...String(periodStr).matchAll(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/g)];
+  if (allDates.length === 0) return String(periodStr);
+  if (allDates.length === 1) {
+    return formatMonthDayWeekday(`${allDates[0][1]}-${allDates[0][2]}-${allDates[0][3]}`);
+  }
+  const first = allDates[0];
+  const last = allDates[allDates.length - 1];
+  const a = formatMonthDayWeekday(`${first[1]}-${first[2]}-${first[3]}`);
+  const b = formatMonthDayWeekday(`${last[1]}-${last[2]}-${last[3]}`);
+  return `${a} ~ ${b}`;
+};
 
 const getDecemberDatesInPeriod = (periodStr) => {
   if (!periodStr) return [];
@@ -361,35 +423,26 @@ const INITIAL_TOURS = [
 const INITIAL_TRAININGS = [
   {
     id: 'tr-1',
-    date: '2026-12-14',
-    slotId: 'slot-eve',
+    date: '2026-12-13',
+    timeLabel: '07:00',
     venueId: 'suwon',
     title: '정기 트레이닝 (스테틱 & 다이나믹)',
     unlimited: false,
     capacity: 8,
     enrolled: 3,
+    participants: ['김민지', '이서준', '박도윤'],
     isOpen: true
   },
   {
     id: 'tr-2',
-    date: '2026-12-18',
-    slotId: 'slot-pm',
+    date: '2026-12-13',
+    timeLabel: '20:00',
     venueId: 'osan',
     title: '정기 트레이닝 (심도·버디 스킬)',
     unlimited: true,
     capacity: null,
-    enrolled: 5,
-    isOpen: true
-  }
-];
-
-const INITIAL_LESSONS = [
-  {
-    id: 'lsn-1',
-    date: '2026-12-16',
-    slotId: 'slot-am',
-    venueId: 'suwon',
-    title: '1:1 프리다이빙 Level 1+2 강습 일정',
+    enrolled: 2,
+    participants: ['최하늘', '정유진'],
     isOpen: true
   }
 ];
@@ -398,12 +451,14 @@ const INITIAL_BOOKINGS = [
   {
     id: 'bk-1',
     date: '2026-12-12',
+    applicantName: '김다이버',
     category: 'freediving',
-    customTitle: '[강습 신청] 10:00 ~ 13:00',
+    customTitle: '[강습 신청] 1부 · 10:00 ~ 13:00 · 1 OP 사용',
     isSpecial: false,
-    slotId: 'slot-am',
+    slotId: 'slot-1',
     venueId: 'suwon',
     peopleCount: 1,
+    opSpent: 1,
     status: 'approved',
     consultRequired: false
   }
@@ -649,10 +704,16 @@ export default function App() {
   const [federation, setFederation] = useState('PADI');
   const [selectedLevelIdx, setSelectedLevelIdx] = useState(1);
 
+  const [freedivingLogs, setFreedivingLogs] = useState(() =>
+    readStorageJson(STORAGE_KEYS.freedivingLogs, INITIAL_FREEDIVING_LOGS)
+  );
+  const [openFreedivingLogsBox, setOpenFreedivingLogsBox] = useState(false);
+
   const [scubaLogs, setScubaLogs] = useState(() =>
     readStorageJson(STORAGE_KEYS.scubaLogs, INITIAL_SCUBA_LOGS)
   );
   const [scubaPage, setScubaPage] = useState(1);
+  const [openScubaLogsBox, setOpenScubaLogsBox] = useState(false);
   const [scDate, setScDate] = useState('2026-12-11');
   const [scSite, setScSite] = useState('수원 스포츠아일랜드');
   const [scDepth, setScDepth] = useState('18m');
@@ -664,9 +725,9 @@ export default function App() {
     readStorageJson(STORAGE_KEYS.specialties, INITIAL_SPECIALTIES)
   );
 
-  const [selectedDay, setSelectedDay] = useState(12);
+  const [selectedDay, setSelectedDay] = useState(13);
   const [selectedCourseId, setSelectedCourseId] = useState('fd-lv12');
-  const [selectedSlotId, setSelectedSlotId] = useState('slot-am');
+  const [selectedSlotId, setSelectedSlotId] = useState('slot-1');
   const [selectedVenueId, setSelectedVenueId] = useState('suwon');
   const [peopleCount, setPeopleCount] = useState(2);
 
@@ -685,18 +746,24 @@ export default function App() {
   const [trainings, setTrainings] = useState(() =>
     readStorageJson(STORAGE_KEYS.trainings, INITIAL_TRAININGS)
   );
+  const [openTrainingsBox, setOpenTrainingsBox] = useState(false);
+  const [openPassLessonTab, setOpenPassLessonTab] = useState(true);
+  const [openPassGuideBox, setOpenPassGuideBox] = useState(false);
+  const [openSpDiscountBox, setOpenSpDiscountBox] = useState(false);
+  const [openPassRulesBox, setOpenPassRulesBox] = useState(false);
+  const [openArchivedAdminEventsBox, setOpenArchivedAdminEventsBox] = useState(false);
+
+  const [trainingPage, setTrainingPage] = useState(1);
+  const [joinedTrainingIds, setJoinedTrainingIds] = useState([]);
   const [trTitle, setTrTitle] = useState('정기 트레이닝 세션');
-  const [trSlotId, setTrSlotId] = useState('slot-eve');
+  const [trTimeLabel, setTrTimeLabel] = useState('오후 8시');
   const [trVenueId, setTrVenueId] = useState('suwon');
   const [trUnlimited, setTrUnlimited] = useState(false);
   const [trCapacity, setTrCapacity] = useState(8);
 
-  const [lessons, setLessons] = useState(() =>
-    readStorageJson(STORAGE_KEYS.lessons, INITIAL_LESSONS)
-  );
-  const [lsnTitle, setLsnTitle] = useState('1:1 프라이빗 강습 일정');
-  const [lsnSlotId, setLsnSlotId] = useState('slot-pm');
-  const [lsnVenueId, setLsnVenueId] = useState('suwon');
+  const [openChargeRequestsBox, setOpenChargeRequestsBox] = useState(false);
+  const [openCreditHistoryBox, setOpenCreditHistoryBox] = useState(false);
+  const [openConsultationsBox, setOpenConsultationsBox] = useState(false);
 
   const [consultCourse, setConsultCourse] = useState(null);
   const [analogConsultText, setAnalogConsultText] = useState('');
@@ -749,6 +816,7 @@ export default function App() {
 
     if (roleView === 'admin') {
       setRoleView('student');
+      setOpenPassLessonTab(true);
       return;
     }
 
@@ -764,6 +832,7 @@ export default function App() {
     }
 
     setRoleView('admin');
+    setOpenPassLessonTab(false);
   };
 
   useEffect(() => {
@@ -772,7 +841,9 @@ export default function App() {
     }
   }, [roleView, isDesignatedAdminAccount]);
 
-  const hasCompletedLesson = bookings.some((b) => b.status === 'done');
+  const hasCompletedLesson = bookings.some(
+    (b) => b.status === 'done' && b.category !== 'training' && b.category !== 'tour'
+  );
   const isOpExhaustedAndLessonEnded =
     !isGuest && hasCompletedLesson && oceanPass === 0;
 
@@ -979,9 +1050,6 @@ export default function App() {
     writeStorageJson(STORAGE_KEYS.trainings, trainings);
   }, [trainings]);
   useEffect(() => {
-    writeStorageJson(STORAGE_KEYS.lessons, lessons);
-  }, [lessons]);
-  useEffect(() => {
     writeStorageJson(STORAGE_KEYS.tours, tours);
   }, [tours]);
   useEffect(() => {
@@ -996,6 +1064,9 @@ export default function App() {
   useEffect(() => {
     writeStorageJson(STORAGE_KEYS.quests, quests);
   }, [quests]);
+  useEffect(() => {
+    writeStorageJson(STORAGE_KEYS.freedivingLogs, freedivingLogs);
+  }, [freedivingLogs]);
   useEffect(() => {
     writeStorageJson(STORAGE_KEYS.scubaLogs, scubaLogs);
   }, [scubaLogs]);
@@ -1037,6 +1108,13 @@ export default function App() {
     return members.find((m) => m.id === selectedMemberId) || members[0];
   };
 
+  const currentParticipantName =
+    nickname ||
+    authUser?.user_metadata?.full_name ||
+    authUser?.user_metadata?.name ||
+    authUser?.email?.split('@')[0] ||
+    '회원';
+
   const openChargeRequestModal = (e) => {
     if (blockRestrictedGuestAction('오션 패스 충전 요청', e)) return;
     setRequestChargeCount('1');
@@ -1060,7 +1138,9 @@ export default function App() {
     };
     setChargeRequests((prev) => [newReq, ...prev]);
     setModal(null);
-    setGuestNotice(`오션 패스 ${qty}개(${(qty * 50000).toLocaleString()}원) 충전 요청을 관리자에게 보냈습니다.`);
+    setGuestNotice(
+      `오션 패스 충전 계좌: 100-167-990275 케이뱅크 최창민 (${qty} OP · ${(qty * 50000).toLocaleString()}원)`
+    );
     popBbyong('request', e, 'submit-charge-req-btn');
   };
 
@@ -1190,7 +1270,7 @@ export default function App() {
         `차감 후 회원 잔여 ${updatedOp} OP / ${updatedSp} SP`
       );
 
-      if (updatedOp === 0 && bookings.some((b) => b.status === 'done')) {
+      if (updatedOp === 0 && bookings.some((b) => b.status === 'done' && b.category !== 'training')) {
         activateFreshPostLessonCycle();
       }
     }
@@ -1224,16 +1304,27 @@ export default function App() {
       return acc;
     }, {});
 
-  const lessonDateMap = lessons
-    .filter((ls) => ls.isOpen)
-    .reduce((acc, ls) => {
-      if (!acc[ls.date]) acc[ls.date] = [];
-      acc[ls.date].push(ls);
-      return acc;
-    }, {});
+  const lessonBookings = bookings.filter(
+    (b) =>
+      b.category !== 'training' &&
+      b.category !== 'tour' &&
+      b.status !== 'done' &&
+      b.status !== 'declined'
+  );
 
-  const approvedBookingDateMap = bookings
-    .filter((b) => b.status === 'approved' && b.category !== 'tour')
+  const specialParticipations = bookings.filter(
+    (b) =>
+      (b.category === 'training' || b.category === 'tour') &&
+      b.status !== 'done' &&
+      b.status !== 'declined'
+  );
+
+  const activeBookings = bookings.filter(
+    (b) => b.status !== 'done' && b.status !== 'declined'
+  );
+
+  const approvedBookingDateMap = lessonBookings
+    .filter((b) => b.status === 'approved')
     .reduce((acc, b) => {
       if (!acc[b.date]) acc[b.date] = [];
       acc[b.date].push(b);
@@ -1242,14 +1333,10 @@ export default function App() {
 
   const dayTours = tourDateMap[selectedDateKey] || [];
   const dayTrainings = trainingDateMap[selectedDateKey] || [];
-  const dayLessons = lessonDateMap[selectedDateKey] || [];
   const dayApprovedBookings = approvedBookingDateMap[selectedDateKey] || [];
 
-  const isSlotBlockedBySchedule = (dateKey, slotId) => {
-    const hasTour = Boolean(tourDateMap[dateKey]?.length);
-    const hasTrainingSlot = (trainingDateMap[dateKey] || []).some((t) => t.slotId === slotId);
-    const hasLessonSlot = (lessonDateMap[dateKey] || []).some((l) => l.slotId === slotId);
-    return hasTour || hasTrainingSlot || hasLessonSlot;
+  const isSlotBlockedBySchedule = (dateKey, _slotId) => {
+    return Boolean(tourDateMap[dateKey]?.length);
   };
 
   const isCurrentSlotClosed =
@@ -1270,7 +1357,7 @@ export default function App() {
 
   useEffect(() => {
     if (!guestNotice) return;
-    const t = setTimeout(() => setGuestNotice(''), 2600);
+    const t = setTimeout(() => setGuestNotice(''), 3200);
     return () => clearTimeout(t);
   }, [guestNotice]);
 
@@ -1358,8 +1445,6 @@ export default function App() {
 
     setStats(nextStats);
     syncQuestsWithStats(nextStats);
-    setSessionNote('');
-    setStarPulseKey((k) => k + 1);
 
     const labelMap = {
       sta: `STA ${updatedVal}초`,
@@ -1368,6 +1453,18 @@ export default function App() {
       cwt: `CWT ${updatedVal}m`,
       rescue: `레스큐수심 ${updatedVal}m`
     };
+
+    const newLogEntry = {
+      id: `fdl-${Date.now()}`,
+      date: formatDateKey(selectedDay),
+      site: getVenueObj(selectedVenueId).shortName,
+      record: labelMap[targetStat],
+      note: sessionNote.trim() || `${labelMap[targetStat]} 기록 갱신`
+    };
+    setFreedivingLogs((prev) => [newLogEntry, ...prev]);
+
+    setSessionNote('');
+    setStarPulseKey((k) => k + 1);
 
     setLastGainBanner(
       diff > 0
@@ -1477,30 +1574,63 @@ export default function App() {
           : m
       )
     );
-    setCombo((c) => c + 1);
     setBookings((prev) => [
       {
         id: `bk-${Date.now()}`,
         date: selectedDateKey,
+        applicantName: currentParticipantName,
         category: 'freediving',
         customTitle: `[강습 신청] ${slotObj.label} · 1 OP 사용`,
         isSpecial: false,
         slotId: selectedSlotId,
         venueId: selectedVenueId,
         peopleCount: 1,
-        status: 'approved',
+        opSpent: 1,
+        status: 'pending',
         consultRequired: slotObj.consult
       },
       ...prev
     ]);
     appendCreditLog(
-      `강습 예약 (-1 OP)`,
-      `${selectedDateKey} · ${slotObj.label} → 잔여 ${nextOp} OP / ${servicePass} SP`
+      `강습 신청 제출 (-1 OP · 관리자 승인 대기)`,
+      `${formatMonthDayWeekday(selectedDateKey)} · ${slotObj.label} → 잔여 ${nextOp} OP / ${servicePass} SP`
     );
+    setGuestNotice('강습 신청이 완료되었습니다. 관리자 승인 후 확정됩니다.');
 
     setPoppingSlot(targetSlot);
     setTimeout(() => setPoppingSlot(null), 420);
-    spawnPopAtElement('attend', targetEl, e?.clientX, e?.clientY);
+    spawnPopAtElement('request', targetEl, e?.clientX, e?.clientY);
+  };
+
+  const handleCancelPendingLesson = (bookingId, e) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    if (!target || target.status !== 'pending') return;
+
+    const refundOp = target.opSpent || 0;
+    if (refundOp > 0) {
+      const nextOp = oceanPass + refundOp;
+      setOceanPass(nextOp);
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === selectedMemberId ||
+          (currentUserEmail && (m.email || '').trim().toLowerCase() === currentUserEmail)
+            ? { ...m, oceanPass: nextOp }
+            : m
+        )
+      );
+      appendCreditLog(
+        `승인 대기 강습 취소 (+${refundOp} OP 반환)`,
+        `${formatMonthDayWeekday(target.date)} 신청 취소 · 패널티 없음`
+      );
+    }
+
+    setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+    popBbyong('change', e, `cancel-pending-${bookingId}`);
+  };
+
+  const handleRemoveArchivedBooking = (bookingId, e) => {
+    setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+    popBbyong('change', e, `rm-arch-${bookingId}`);
   };
 
   const handleCancelOrChangeWithRule = (modeType, e) => {
@@ -1552,7 +1682,7 @@ export default function App() {
       );
     }
 
-    const reasonLabel = isSameDay ? '당일 취소/노쇼(2 SP 기준)' : '강습 변경/취소(1 SP 기준)';
+    const reasonLabel = isSameDay ? '당일 취소(2 SP 또는 1 OP 차감)' : '일정 변경(1 SP 또는 1 OP 차감)';
     const deductText = [
       usedSp > 0 ? `${usedSp} SP 상실` : '',
       usedOp > 0 ? `SP 소진으로 ${usedOp} OP 차감` : ''
@@ -1565,7 +1695,7 @@ export default function App() {
       `잔여 크레딧: ${nextOp} OP / ${nextSp} SP`
     );
 
-    if (nextOp === 0 && bookings.some((b) => b.status === 'done')) {
+    if (nextOp === 0 && bookings.some((b) => b.status === 'done' && b.category !== 'training')) {
       activateFreshPostLessonCycle();
     }
 
@@ -1597,15 +1727,18 @@ export default function App() {
     const created = {
       id: `tr-${Date.now()}`,
       date: selectedDateKey,
-      slotId: trSlotId,
+      timeLabel: trTimeLabel.trim() || '오후 8시',
       venueId: trVenueId,
       title: trTitle.trim() || '정기 트레이닝 세션',
       unlimited: trUnlimited,
       capacity: trUnlimited ? null : numericCap,
       enrolled: 0,
+      participants: [],
       isOpen: true
     };
     setTrainings((prev) => [created, ...prev]);
+    setTrainingPage(1);
+    setOpenTrainingsBox(true);
     popBbyong('approve', e, created.id);
   };
 
@@ -1616,26 +1749,53 @@ export default function App() {
     );
   };
 
+  const handleDeleteTraining = (trItem, e) => {
+    popBbyong('change', e, `tr-del-${trItem.id}`);
+    setTrainings((prev) => prev.filter((tr) => tr.id !== trItem.id));
+    setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id));
+    setBookings((prev) =>
+      prev.filter(
+        (b) =>
+          !(
+            b.category === 'training' &&
+            (b.trainingId === trItem.id ||
+              (b.date === trItem.date && (b.customTitle || '').includes(trItem.title)))
+          )
+      )
+    );
+  };
+
   const handleJoinTraining = (trItem, e) => {
     if (blockRestrictedGuestAction('정기 트레이닝 참여', e)) return;
     if (!trItem.isOpen) return;
+    if (joinedTrainingIds.includes(trItem.id)) return;
     if (!trItem.unlimited && trItem.enrolled >= trItem.capacity) return;
 
+    setJoinedTrainingIds((prev) => [...prev, trItem.id]);
     setTrainings((prev) =>
       prev.map((tr) =>
-        tr.id === trItem.id ? { ...tr, enrolled: trItem.enrolled + 1 } : tr
+        tr.id === trItem.id
+          ? {
+              ...tr,
+              enrolled: tr.enrolled + 1,
+              participants: [...(tr.participants || []), currentParticipantName]
+            }
+          : tr
       )
     );
     setBookings((prev) => [
       {
-        id: `bk-${Date.now()}`,
+        id: `bk-tr-${trItem.id}-${Date.now()}`,
+        trainingId: trItem.id,
         date: trItem.date,
+        applicantName: currentParticipantName,
         category: 'training',
-        customTitle: `${trItem.title} 참여`,
+        customTitle: `${trItem.title} · ${formatTrainingDateTime12h(trItem.date, trItem.timeLabel)}`,
         isSpecial: true,
-        slotId: trItem.slotId,
+        slotId: 'slot-1',
         venueId: trItem.venueId,
         peopleCount: 1,
+        opSpent: 0,
         status: 'approved',
         consultRequired: false
       },
@@ -1644,25 +1804,57 @@ export default function App() {
     popBbyong('attend', e, trItem.id);
   };
 
-  const handleCreateLesson = (e) => {
-    e.preventDefault();
-    const created = {
-      id: `lsn-${Date.now()}`,
-      date: selectedDateKey,
-      slotId: lsnSlotId,
-      venueId: lsnVenueId,
-      title: lsnTitle.trim() || '1:1 프라이빗 강습 일정',
-      isOpen: true
-    };
-    setLessons((prev) => [created, ...prev]);
-    popBbyong('approve', e, created.id);
+  const handleCancelTrainingJoin = (trItem, e) => {
+    const matchedBooking = bookings.find(
+      (b) =>
+        b.category === 'training' &&
+        (b.trainingId === trItem.id ||
+          (b.date === trItem.date && (b.customTitle || '').includes(trItem.title)))
+    );
+
+    if (!joinedTrainingIds.includes(trItem.id) && !matchedBooking) return;
+
+    setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id));
+    setTrainings((prev) =>
+      prev.map((tr) => {
+        if (tr.id !== trItem.id) return tr;
+        const nextList = [...(tr.participants || [])];
+        const idx = nextList.lastIndexOf(currentParticipantName);
+        if (idx >= 0) nextList.splice(idx, 1);
+        return {
+          ...tr,
+          enrolled: Math.max(0, tr.enrolled - 1),
+          participants: nextList
+        };
+      })
+    );
+    setBookings((prev) =>
+      prev.filter(
+        (b) =>
+          !(
+            b.category === 'training' &&
+            (b.trainingId === trItem.id ||
+              (b.date === trItem.date && (b.customTitle || '').includes(trItem.title)))
+          )
+      )
+    );
+    popBbyong('change', e, `tr-cancel-${trItem.id}`);
   };
 
-  const toggleLessonOpen = (id, e) => {
-    popBbyong('bbyong', e, `lsn-open-${id}`);
-    setLessons((prev) =>
-      prev.map((ls) => (ls.id === id ? { ...ls, isOpen: !ls.isOpen } : ls))
-    );
+  const handleCancelSpecialItem = (item, e) => {
+    if (item.category === 'training') {
+      const targetTr = trainings.find(
+        (tr) =>
+          tr.id === item.trainingId ||
+          (tr.date === item.date && (item.customTitle || '').includes(tr.title))
+      );
+      if (targetTr) {
+        handleCancelTrainingJoin(targetTr, e);
+        return;
+      }
+    }
+    setBookings((prev) => prev.filter((b) => b.id !== item.id));
+    popBbyong('change', e, `cancel-sp-${item.id}`);
   };
 
   const handleAddTour = (e) => {
@@ -1688,18 +1880,37 @@ export default function App() {
     );
   };
 
+  const handleDeleteTour = (tourId, e) => {
+    const targetTour = tours.find((tr) => tr.id === tourId);
+    popBbyong('change', e, `tour-del-${tourId}`);
+    setTours((prev) => prev.filter((tr) => tr.id !== tourId));
+    if (targetTour) {
+      setBookings((prev) =>
+        prev.filter(
+          (b) =>
+            !(
+              b.category === 'tour' &&
+              (b.customTitle === targetTour.title || b.date === targetTour.period)
+            )
+        )
+      );
+    }
+  };
+
   const handleRequestTour = (tourItem, e) => {
     if (blockRestrictedGuestAction('투어 참여 신청', e)) return;
     if (tourItem.status !== 'published') return;
     const newReq = {
       id: `bk-${Date.now()}`,
       date: tourItem.period,
+      applicantName: currentParticipantName,
       category: 'tour',
       customTitle: tourItem.title,
       isSpecial: true,
-      slotId: 'slot-am',
+      slotId: 'slot-1',
       venueId: selectedVenueId,
       peopleCount,
+      opSpent: 0,
       status: 'pending',
       consultRequired: false
     };
@@ -1708,6 +1919,7 @@ export default function App() {
   };
 
   const handleDecision = (bookingId, decision, e) => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? { ...b, status: decision } : b))
     );
@@ -1716,6 +1928,19 @@ export default function App() {
       setTimeout(() => setJustApprovedId(null), 900);
       popBbyong('approve', e, bookingId);
     } else {
+      if (targetBooking && targetBooking.status === 'pending' && (targetBooking.opSpent || 0) > 0) {
+        const refundOp = targetBooking.opSpent;
+        setOceanPass((prevOp) => prevOp + refundOp);
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.id === selectedMemberId ? { ...m, oceanPass: (m.oceanPass || 0) + refundOp } : m
+          )
+        );
+        appendCreditLog(
+          `강습 신청 반려 환불 (+${refundOp} OP)`,
+          `${formatMonthDayWeekday(targetBooking.date)} 강습 반려로 ${refundOp} OP 복구`
+        );
+      }
       popBbyong('bbyong', e, bookingId);
     }
   };
@@ -1736,67 +1961,30 @@ export default function App() {
     popBbyong('attend', e, bookingId);
   };
 
-  const handleReset = (e) => {
-    popBbyong('bbyong', e, 'reset-btn');
-    setOceanPass(0);
-    setServicePass(0);
-    setMembers(INITIAL_MEMBERS);
-    setSelectedMemberId(INITIAL_MEMBERS[0].id);
-    setChargeRequests(INITIAL_CHARGE_REQUESTS);
-    setPostLessonReminder(INITIAL_POST_LESSON_REMINDER);
-    setCreditHistory(INITIAL_CREDIT_HISTORY);
-    setCombo(0);
-    setClosedFullDates([]);
-    setClosedSlotMap({});
-    setTours(INITIAL_TOURS);
-    setTrainings(INITIAL_TRAININGS);
-    setLessons(INITIAL_LESSONS);
-    setBookings(INITIAL_BOOKINGS);
-    setConsultations(INITIAL_CONSULTATIONS);
-    setTourFilter('all');
-    setOpenConsultReplyId(null);
-    setConsultReplyInputs({});
-    setSelectedDay(12);
-    setSelectedCourseId('fd-lv12');
-    setSelectedSlotId('slot-am');
-    setSelectedVenueId('suwon');
-    setPeopleCount(2);
-    setModal(null);
-    setPops([]);
-
-    Object.values(STORAGE_KEYS).forEach((k) => {
-      try {
-        window.localStorage.removeItem(k);
-      } catch {
-        // 무시
-      }
-    });
-  };
-
-  const renderStatusBadge = (status) => {
+  const renderStatusBadge = (status, isTrainingPassFree = false) => {
     if (status === 'pending') {
       return (
-        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
           승인 대기
         </span>
       );
     }
     if (status === 'approved') {
       return (
-        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-black bg-emerald-400 text-slate-950 shadow-[0_0_12px_rgba(52,211,153,0.5)]">
-          ✨ 수락 완료
+        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-black bg-emerald-400 text-slate-950 shadow-[0_0_12px_rgba(52,211,153,0.5)] shrink-0">
+          {isTrainingPassFree ? '✨ 참여 확정' : '✨ 수락 완료'}
         </span>
       );
     }
     if (status === 'done') {
       return (
-        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shrink-0">
           출석 완료
         </span>
       );
     }
     return (
-      <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+      <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">
         반려됨
       </span>
     );
@@ -1878,110 +2066,379 @@ export default function App() {
     <div className="bg-slate-950/85 border border-slate-800 rounded-2xl p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-black text-slate-200">
-          {roleView === 'admin' ? '🛡️ 강습 신청 현황 (관리자)' : '📋 강습 신청 현황'}
+          {roleView === 'admin' ? '🛡️ 강습 신청 현황 (관리자 승인)' : '📋 강습 신청 현황'}
         </span>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="text-[10px] text-slate-500 hover:text-slate-300"
-        >
-          초기화
-        </button>
       </div>
 
       <div className="space-y-2">
-        {bookings.map((bk) => {
-          const slotInfo = getSlotObj(bk.slotId);
-          const venueObj = getVenueObj(bk.venueId);
-          const displayTitle = bk.customTitle || CATEGORY_LABELS[bk.category];
-          return (
-            <div
-              key={bk.id}
-              className={`p-2.5 rounded-xl border space-y-1.5 transition-all duration-300 ${
-                bbyongId === bk.id ? 'bbyong-pop' : ''
-              } ${getBookingCardStyle(bk)}`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-white flex items-center gap-1.5 flex-wrap">
-                    <span>{displayTitle}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/30 text-cyan-200">
-                      {venueObj.shortName} · {bk.peopleCount || 1}명
-                    </span>
+        {lessonBookings.length === 0 ? (
+          <div className="text-[11px] text-slate-400 px-2.5 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80">
+            진행 중인 강습 신청이 없습니다.
+          </div>
+        ) : (
+          lessonBookings.map((bk) => {
+            const venueObj = getVenueObj(bk.venueId);
+            const displayTitle = bk.customTitle || CATEGORY_LABELS[bk.category];
+
+            return (
+              <div
+                key={bk.id}
+                className={`p-2.5 rounded-xl border space-y-1.5 transition-all duration-300 ${
+                  bbyongId === bk.id ? 'bbyong-pop' : ''
+                } ${getBookingCardStyle(bk)}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold text-white flex items-center gap-1.5 flex-wrap">
+                      <span>{displayTitle}</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/30 text-cyan-200">
+                        {bk.applicantName || '회원'} · {venueObj.shortName} · {bk.peopleCount || 1}명
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-[10px] text-slate-300/85 mt-0.5">
-                    {bk.date} {bk.category !== 'tour' ? `· ${slotInfo.label}` : ''}
-                  </div>
+                  {renderStatusBadge(bk.status, false)}
                 </div>
-                {renderStatusBadge(bk.status)}
+
+                {bk.status === 'pending' && !isGuest && roleView === 'student' && (
+                  <div className="pt-0.5">
+                    <button
+                      type="button"
+                      onClick={(e) => handleCancelPendingLesson(bk.id, e)}
+                      className="w-full py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black text-[11px] transition"
+                    >
+                      신청 취소
+                    </button>
+                  </div>
+                )}
+
+                {roleView === 'admin' && bk.status === 'pending' && (
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={(e) => handleDecision(bk.id, 'approved', e)}
+                      className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]"
+                    >
+                      수락
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => handleDecision(bk.id, 'declined', e)}
+                      className="py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[11px]"
+                    >
+                      반려
+                    </button>
+                  </div>
+                )}
+
+                {bk.status === 'approved' && !isGuest && (
+                  <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={(e) => handleAttend(bk.id, e)}
+                      className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[10px]"
+                    >
+                      ✅ 출석
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        popBbyong('change', e, `chg-btn-${bk.id}`);
+                        setTargetBookingId(bk.id);
+                        setModal('simple');
+                      }}
+                      className="py-1 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 font-bold text-[10px] truncate"
+                    >
+                      📅 일정 변경(1 SP 또는 1 OP 차감)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        popBbyong('change', e, `same-btn-${bk.id}`);
+                        setTargetBookingId(bk.id);
+                        setModal('sameDay');
+                      }}
+                      className="py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[10px] truncate"
+                    >
+                      ⚡ 당일 취소(2 SP 또는 1 OP 차감)
+                    </button>
+                  </div>
+                )}
               </div>
-
-              {roleView === 'admin' && bk.status === 'pending' && (
-                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={(e) => handleDecision(bk.id, 'approved', e)}
-                    className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]"
-                  >
-                    수락
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => handleDecision(bk.id, 'declined', e)}
-                    className="py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[11px]"
-                  >
-                    반려
-                  </button>
-                </div>
-              )}
-
-              {bk.status === 'approved' && !isGuest && (
-                <div className="grid grid-cols-3 gap-1.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={(e) => handleAttend(bk.id, e)}
-                    className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[10px]"
-                  >
-                    ✅ 출석
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      popBbyong('change', e, `chg-btn-${bk.id}`);
-                      setTargetBookingId(bk.id);
-                      setModal('simple');
-                    }}
-                    className="py-1 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 font-bold text-[10px]"
-                  >
-                    📅 변경(1SP)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      popBbyong('change', e, `same-btn-${bk.id}`);
-                      setTargetBookingId(bk.id);
-                      setModal('sameDay');
-                    }}
-                    className="py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[10px]"
-                  >
-                    ⚡ 당일(2SP)
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
+    </div>
+  );
+
+  const renderSpecialParticipationCard = () => {
+    if (specialParticipations.length === 0) return null;
+    return (
+      <div className="bg-slate-950/85 border border-cyan-500/30 rounded-2xl p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-black text-cyan-200">
+            🌊 정기 트레이닝 & 투어 참여 현황
+          </span>
+          <span className="text-[10px] text-slate-400 font-bold">
+            {specialParticipations.length}건
+          </span>
+        </div>
+
+        <div className="space-y-1.5">
+          {specialParticipations.map((spItem) => {
+            const isTrainingItem = spItem.category === 'training';
+            const dateText = isTrainingItem
+              ? formatMonthDayWeekday(spItem.date)
+              : formatPeriodWithoutYear(spItem.date);
+            return (
+              <div
+                key={spItem.id}
+                className="px-2.5 py-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-white truncate">
+                    {spItem.customTitle || CATEGORY_LABELS[spItem.category]}
+                  </div>
+                  <div className="text-[10px] text-cyan-300 font-bold">
+                    {dateText} · {getVenueObj(spItem.venueId).shortName}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {renderStatusBadge(spItem.status, isTrainingItem)}
+                  {!isGuest && roleView === 'student' && isTrainingItem && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleCancelSpecialItem(spItem, e)}
+                      className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-[10px] font-black transition"
+                    >
+                      취소
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const trainingPageSize = 3;
+  const totalTrainingPages = Math.max(1, Math.ceil(trainings.length / trainingPageSize));
+  const safeTrainingPage = Math.min(trainingPage, totalTrainingPages);
+  const pagedTrainings = trainings.slice(
+    (safeTrainingPage - 1) * trainingPageSize,
+    safeTrainingPage * trainingPageSize
+  );
+
+  const renderRegularTrainingsCard = () => (
+    <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setOpenTrainingsBox((v) => !v)}
+          className="flex-1 flex items-center justify-between text-left text-xs font-black text-cyan-300"
+        >
+          <span>🌊 정기 트레이닝 일정 ({trainings.length}건)</span>
+          <span className="text-[10px] text-slate-400">
+            {openTrainingsBox ? '접기 ▲' : '펼치기 ▼'}
+          </span>
+        </button>
+
+        {openTrainingsBox && totalTrainingPages > 1 && (
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              disabled={safeTrainingPage <= 1}
+              onClick={() => setTrainingPage((p) => Math.max(1, p - 1))}
+              className="px-1.5 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
+            >
+              ‹
+            </button>
+            <span className="text-[10px] font-bold text-slate-300">
+              {safeTrainingPage}/{totalTrainingPages}
+            </span>
+            <button
+              type="button"
+              disabled={safeTrainingPage >= totalTrainingPages}
+              onClick={() => setTrainingPage((p) => Math.min(totalTrainingPages, p + 1))}
+              className="px-1.5 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
+            >
+              ›
+            </button>
+          </div>
+        )}
+      </div>
+
+      {openTrainingsBox && (
+        <div className="space-y-2 pt-0.5">
+          {roleView === 'admin' && (
+            <form
+              onSubmit={handleCreateTraining}
+              className="p-2.5 rounded-xl bg-slate-950/85 border border-amber-400/35 space-y-1.5"
+            >
+              <div className="text-[10px] font-black text-amber-300">
+                ➕ 정기 트레이닝 등록 ({formatMonthDayWeekday(selectedDateKey)})
+              </div>
+              <input
+                type="text"
+                value={trTitle}
+                onChange={(e) => setTrTitle(e.target.value)}
+                placeholder="트레이닝명"
+                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white"
+              />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={trTimeLabel}
+                  onChange={(e) => setTrTimeLabel(e.target.value)}
+                  placeholder="시간 (예: 오후 8시)"
+                  className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-cyan-200"
+                />
+                <select
+                  value={trVenueId}
+                  onChange={(e) => setTrVenueId(e.target.value)}
+                  className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-cyan-200"
+                >
+                  {VENUES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.shortName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-1 text-[10px] font-bold text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={trUnlimited}
+                    onChange={(e) => setTrUnlimited(e.target.checked)}
+                    className="accent-cyan-400"
+                  />
+                  무제한
+                </label>
+                {!trUnlimited && (
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-slate-400 font-bold">정원</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="50"
+                      value={trCapacity}
+                      onChange={(e) => setTrCapacity(e.target.value)}
+                      className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] font-black text-cyan-300 text-center"
+                    />
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  className="py-1 px-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10px] transition"
+                >
+                  등록
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="space-y-1.5">
+            {pagedTrainings.map((tr) => {
+              const isFull = !tr.unlimited && tr.enrolled >= tr.capacity;
+              const isJoined =
+                joinedTrainingIds.includes(tr.id) ||
+                bookings.some(
+                  (b) =>
+                    b.category === 'training' &&
+                    b.status !== 'done' &&
+                    b.status !== 'declined' &&
+                    (b.trainingId === tr.id ||
+                      (b.date === tr.date && (b.customTitle || '').includes(tr.title)))
+                );
+              const dateTime12h = formatTrainingDateTime12h(tr.date, tr.timeLabel);
+              const capacityText = tr.unlimited
+                ? `인원 무제한(${tr.enrolled}명)`
+                : `정원 ${tr.enrolled}/${tr.capacity}명`;
+
+              return (
+                <div
+                  key={tr.id}
+                  className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 text-left space-y-0.5">
+                    <div className="text-[11px] font-extrabold text-white truncate">
+                      {dateTime12h} · {tr.title} · {capacityText}
+                    </div>
+                    <div className="text-[10px] text-cyan-300 font-bold truncate">
+                      {getVenueObj(tr.venueId).shortName}
+                    </div>
+                  </div>
+
+                  {roleView === 'admin' ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => toggleTrainingOpen(tr.id, e)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                          tr.isOpen
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                            : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                        }`}
+                      >
+                        {tr.isOpen ? '오픈중' : '마감됨'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteTraining(tr, e)}
+                        className="px-2 py-1 rounded-lg text-[10px] font-black bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 transition"
+                      >
+                        취소
+                      </button>
+                    </div>
+                  ) : isJoined ? (
+                    <button
+                      type="button"
+                      onClick={(e) => handleCancelTrainingJoin(tr, e)}
+                      className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 shrink-0 transition"
+                    >
+                      참여 취소
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isGuest || !tr.isOpen || isFull}
+                      onClick={(e) => handleJoinTraining(tr, e)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 transition ${
+                        isGuest || !tr.isOpen || isFull
+                          ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                          : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
+                      }`}
+                    >
+                      {isGuest ? '불가' : !tr.isOpen ? '마감' : isFull ? '정원초과' : '참여하기'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {roleView === 'student' && (
+            <div className="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-[10px] text-rose-300 font-bold space-y-0.5">
+              <div>참고: 정기트레이닝 세션에는 강습 신청 불가합니다.</div>
+              <div>인원이 없으면 전 날 낮 12에 마감됩니다.</div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 
   const renderSharedCalendar = (calendarKeyPrefix = 'cal') => (
     <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-2">
       <div className="flex items-center justify-between px-0.5">
-        <span className="text-xs font-black text-white">📆 2026년 12월 일정</span>
-        <div className="flex items-center gap-2 text-[10px] text-slate-400">
-          <span><i className="w-1.5 h-1.5 rounded-full bg-violet-400 inline-block mr-1" />투어/일정</span>
-          <span><i className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block mr-1" />예약완료</span>
+        <span className="text-xs font-black text-white">📆 12월 일정</span>
+        <div className="flex items-center gap-2 text-[10px] text-slate-400 flex-wrap justify-end">
+          <span><i className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block mr-1" />정기트레이닝</span>
+          <span><i className="w-1.5 h-1.5 rounded-full bg-violet-400 inline-block mr-1" />투어</span>
+          <span><i className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block mr-1" />예약</span>
           <span><i className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block mr-1" />마감</span>
         </div>
       </div>
@@ -2001,11 +2458,9 @@ export default function App() {
           const fullClosed = closedFullDates.includes(dk);
           const partialClosed = !fullClosed && (closedSlotMap[dk] || []).length > 0;
           const hasApprovedBooking = Boolean(approvedBookingDateMap[dk]?.length);
-          const hasAnyBooking = bookings.some((b) => b.date === dk);
-          const hasScheduledEvent =
-            Boolean(tourDateMap[dk]?.length) ||
-            Boolean(trainingDateMap[dk]?.length) ||
-            Boolean(lessonDateMap[dk]?.length);
+          const hasAnyBooking = activeBookings.some((b) => b.date === dk);
+          const hasTrainingDay = Boolean(trainingDateMap[dk]?.length);
+          const hasTourDay = Boolean(tourDateMap[dk]?.length);
           const isSelected = selectedDay === day;
 
           return (
@@ -2023,7 +2478,9 @@ export default function App() {
                   ? 'bg-cyan-400 text-slate-950 font-black shadow-sm'
                   : fullClosed
                   ? 'bg-rose-950/55 text-rose-300 border border-rose-500/30'
-                  : hasScheduledEvent
+                  : hasTrainingDay
+                  ? 'bg-cyan-950/60 text-cyan-200 border border-cyan-400/45'
+                  : hasTourDay
                   ? 'bg-violet-950/50 text-violet-200 border border-violet-400/35'
                   : hasApprovedBooking
                   ? 'bg-emerald-950/50 text-emerald-200 border border-emerald-400/35'
@@ -2034,7 +2491,10 @@ export default function App() {
             >
               <span className="leading-none">{day}</span>
               <div className="flex items-center gap-0.5 mt-0.5">
-                {hasScheduledEvent && (
+                {hasTrainingDay && (
+                  <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-slate-950' : 'bg-cyan-400'}`} />
+                )}
+                {hasTourDay && (
                   <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-violet-950' : 'bg-violet-400'}`} />
                 )}
                 {(hasApprovedBooking || hasAnyBooking) && (
@@ -2051,7 +2511,6 @@ export default function App() {
 
       {(dayTours.length > 0 ||
         dayTrainings.length > 0 ||
-        dayLessons.length > 0 ||
         dayApprovedBookings.length > 0) && (
         <div className="space-y-1.5 pt-1.5 border-t border-slate-800">
           {dayTours.map((tr) => (
@@ -2060,7 +2519,7 @@ export default function App() {
               className="px-2.5 py-1.5 rounded-xl bg-violet-500/15 border border-violet-400/40 flex items-center justify-between gap-2"
             >
               <div className="text-[11px] font-bold text-violet-200 truncate">
-                🚤 투어: {tr.title} ({tr.period})
+                🚤 투어: {tr.title} ({formatPeriodWithoutYear(tr.period)})
               </div>
               <span className="text-[10px] text-rose-300 font-black shrink-0">예약불가</span>
             </div>
@@ -2071,20 +2530,9 @@ export default function App() {
               className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-between gap-2"
             >
               <div className="text-[11px] font-bold text-cyan-200 truncate">
-                🌊 {t.title} · {getSlotObj(t.slotId).label} ({t.unlimited ? '인원 무제한' : `${t.enrolled}/${t.capacity}명`})
+                🌊 정기 트레이닝 · {t.title} ({formatTrainingDateTime12h(t.date, t.timeLabel)})
               </div>
-              <span className="text-[10px] text-rose-300 font-black shrink-0">예약불가</span>
-            </div>
-          ))}
-          {dayLessons.map((l) => (
-            <div
-              key={l.id}
-              className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-between gap-2"
-            >
-              <div className="text-[11px] font-bold text-amber-200 truncate">
-                🤿 {l.title} · {getSlotObj(l.slotId).label}
-              </div>
-              <span className="text-[10px] text-rose-300 font-black shrink-0">예약불가</span>
+              <span className="text-[10px] text-cyan-300 font-black shrink-0">트레이닝</span>
             </div>
           ))}
           {dayApprovedBookings.map((b) => (
@@ -2116,10 +2564,28 @@ export default function App() {
     safeScubaPage * pageSize
   );
 
-  const approvedBookingsList = bookings.filter((b) => b.status === 'approved');
-  const filteredTours = tours.filter((tr) =>
-    tourFilter === 'all' ? true : tr.status === tourFilter
+  const filteredTours = tours.filter((tr) => {
+    if (roleView === 'student' && (tr.status === 'cancelled' || tr.status === 'hold')) {
+      return false;
+    }
+    return tourFilter === 'all' ? true : tr.status === tourFilter;
+  });
+
+  const isArchivedOrPastBooking = (b) =>
+    b.status === 'done' || b.status === 'declined' || isPastIsoDate(b.date);
+
+  const currentLessonApplicantsList = bookings.filter(
+    (b) => b.category !== 'training' && !isArchivedOrPastBooking(b)
   );
+
+  const archivedBookingsList = bookings.filter((b) => isArchivedOrPastBooking(b));
+  const pastTrainingsList = trainings.filter(
+    (tr) => !tr.isOpen || isPastIsoDate(tr.date)
+  );
+  const activeTrainingsForAdmin = trainings.filter(
+    (tr) => tr.isOpen && !isPastIsoDate(tr.date)
+  );
+  const totalArchivedAdminCount = archivedBookingsList.length + pastTrainingsList.length;
 
   return (
     <div className="min-h-screen bg-[#071120] text-white flex justify-center font-sans relative overflow-hidden">
@@ -2315,6 +2781,216 @@ export default function App() {
                 </div>
               )}
 
+              {roleView === 'student' && activeBookings.length > 0 && (
+                <div className="bg-slate-900/95 border border-cyan-400/40 rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-cyan-300">
+                      📆 내 예약 일정 ({activeBookings.length}건)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTab('pass')}
+                      className="text-[11px] font-bold text-cyan-300 hover:text-cyan-200"
+                    >
+                      캘린더 →
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {activeBookings.map((sb) => (
+                      <div
+                        key={sb.id}
+                        className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-white truncate">
+                            {sb.customTitle || CATEGORY_LABELS[sb.category]}
+                          </div>
+                          <div className="text-[10px] text-cyan-200 font-bold">
+                            {sb.category === 'tour'
+                              ? formatPeriodWithoutYear(sb.date)
+                              : formatMonthDayWeekday(sb.date)}{' '}
+                            · {getVenueObj(sb.venueId).shortName}
+                          </div>
+                        </div>
+                        {renderStatusBadge(sb.status, sb.category === 'training' || Boolean(sb.isSpecial))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {roleView === 'admin' && (
+                <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-amber-300">
+                      🛡️ 강습 신청자 & 정기 트레이닝 참여자 현황
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-extrabold text-cyan-200">
+                      강습 신청자 ({currentLessonApplicantsList.length}건)
+                    </div>
+                    {currentLessonApplicantsList.length === 0 ? (
+                      <div className="text-[11px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                        진행 중인 강습 신청이 없습니다.
+                      </div>
+                    ) : (
+                      currentLessonApplicantsList.map((item) => (
+                        <div
+                          key={item.id}
+                          className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 text-[11px]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-black text-white">
+                                {item.applicantName || '회원'}
+                              </span>
+                              <span className="text-cyan-300 font-bold ml-1.5">
+                                {item.customTitle || CATEGORY_LABELS[item.category]}
+                              </span>
+                              <div className="text-[10px] text-slate-400">
+                                {item.category === 'tour'
+                                  ? formatPeriodWithoutYear(item.date)
+                                  : formatMonthDayWeekday(item.date)}{' '}
+                                · {getVenueObj(item.venueId).shortName} · {item.peopleCount || 1}명
+                              </div>
+                            </div>
+                            {renderStatusBadge(item.status)}
+                          </div>
+                          {item.status === 'pending' && (
+                            <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={(e) => handleDecision(item.id, 'approved', e)}
+                                className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]"
+                              >
+                                수락
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => handleDecision(item.id, 'declined', e)}
+                                className="py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[11px]"
+                              >
+                                반려
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                    <div className="text-[11px] font-extrabold text-cyan-200">
+                      정기 트레이닝 참여 명단
+                    </div>
+                    {activeTrainingsForAdmin.length === 0 ? (
+                      <div className="text-[11px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                        진행·예정된 정기 트레이닝이 없습니다.
+                      </div>
+                    ) : (
+                      activeTrainingsForAdmin.map((tr) => (
+                        <div
+                          key={tr.id}
+                          className="px-2.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1 text-[11px]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-black text-white truncate">{tr.title}</span>
+                            <span className="text-[10px] font-bold text-cyan-300 shrink-0">
+                              {formatTrainingDateTime12h(tr.date, tr.timeLabel)}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-amber-200 font-bold">
+                            참여자 ({tr.enrolled}명):{' '}
+                            {tr.participants && tr.participants.length > 0
+                              ? tr.participants.join(', ')
+                              : '아직 참여자 없음'}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="pt-1 border-t border-slate-800 space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setOpenArchivedAdminEventsBox((v) => !v)}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/70 hover:bg-slate-950 border border-slate-800 text-left text-[11px] font-extrabold text-slate-300 transition"
+                    >
+                      <span>🗂️ 지난·취소 일정 관리 ({totalArchivedAdminCount}건)</span>
+                      <span className="text-[10px] text-slate-400">
+                        {openArchivedAdminEventsBox ? '접기 ▲' : '펼치기 ▼'}
+                      </span>
+                    </button>
+
+                    {openArchivedAdminEventsBox && (
+                      <div className="space-y-1.5 pt-0.5">
+                        {totalArchivedAdminCount === 0 ? (
+                          <div className="text-[10px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                            지난 일정이나 취소된 일정이 없습니다.
+                          </div>
+                        ) : (
+                          <>
+                            {archivedBookingsList.map((ab) => (
+                              <div
+                                key={ab.id}
+                                className="px-2.5 py-2 rounded-xl bg-slate-950/85 border border-slate-800 flex items-center justify-between gap-2 text-[10px]"
+                              >
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-200 truncate">
+                                    {ab.applicantName || '회원'} · {ab.customTitle || CATEGORY_LABELS[ab.category]}
+                                  </div>
+                                  <div className="text-slate-400">
+                                    {formatMonthDayWeekday(ab.date)} · {getVenueObj(ab.venueId).shortName} ·{' '}
+                                    {ab.status === 'declined'
+                                      ? '취소/반려'
+                                      : ab.status === 'done'
+                                      ? '출석완료'
+                                      : '지난일정'}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleRemoveArchivedBooking(ab.id, e)}
+                                  className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black shrink-0"
+                                >
+                                  삭제
+                                </button>
+                              </div>
+                            ))}
+
+                            {pastTrainingsList.map((pt) => (
+                              <div
+                                key={pt.id}
+                                className="px-2.5 py-2 rounded-xl bg-slate-950/85 border border-slate-800 flex items-center justify-between gap-2 text-[10px]"
+                              >
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-200 truncate">
+                                    [트레이닝] {pt.title}
+                                  </div>
+                                  <div className="text-slate-400">
+                                    {formatTrainingDateTime12h(pt.date, pt.timeLabel)} ·{' '}
+                                    {!pt.isOpen ? '마감/취소' : '지난일정'}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDeleteTraining(pt, e)}
+                                  className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black shrink-0"
+                                >
+                                  삭제
+                                </button>
+                              </div>
+                            ))}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="bg-gradient-to-br from-cyan-950/90 via-slate-900 to-indigo-950/80 border border-cyan-400/35 rounded-2xl p-4 space-y-3 shadow-[0_0_24px_rgba(34,211,238,0.14)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200 border border-cyan-300/40 font-black tracking-wider">
@@ -2409,55 +3085,300 @@ export default function App() {
                   </button>
                 ))}
               </div>
-
-              <div className="bg-slate-900/95 border border-emerald-500/35 rounded-2xl p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-emerald-300">
-                    ✅ 예약 완료 & 일정 연동 ({approvedBookingsList.length}건)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setTab('pass')}
-                    className="text-[11px] font-bold text-cyan-300 hover:text-cyan-200"
-                  >
-                    캘린더 →
-                  </button>
-                </div>
-
-                {approvedBookingsList.length === 0 ? (
-                  <div className="text-[11px] text-slate-400">
-                    아직 완료된 예약이 없습니다.
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    {approvedBookingsList.map((ab) => (
-                      <div
-                        key={ab.id}
-                        className="px-3 py-2 rounded-xl bg-slate-950/80 border border-emerald-500/25 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-white truncate">
-                            {ab.customTitle || CATEGORY_LABELS[ab.category]}
-                          </div>
-                          <div className="text-[10px] text-emerald-300 font-bold">
-                            {ab.date} · {getVenueObj(ab.venueId).shortName}
-                          </div>
-                        </div>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black shrink-0">
-                          연동 완료
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           ) : tab === 'pass' ? (
             <>
               {renderSharedCalendar('cal-main')}
 
+              {renderRegularTrainingsCard()}
+
+              <div className="bg-slate-900/95 border-2 border-emerald-400/65 rounded-2xl p-3.5 space-y-3 shadow-[0_0_24px_rgba(52,211,153,0.16)]">
+                <button
+                  type="button"
+                  onClick={() => setOpenPassLessonTab((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 text-left"
+                >
+                  <span className="text-sm font-black text-emerald-300">
+                    🎟️ 강습 신청
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-cyan-300 font-black">
+                      보유 {oceanPass} OP · {servicePass} SP
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {openPassLessonTab ? '접기 ▲' : '펼치기 ▼'}
+                    </span>
+                  </div>
+                </button>
+
+                {openPassLessonTab && (
+                  <div className="space-y-3 pt-0.5">
+                    {renderLessonApplicationsCard()}
+
+                    {renderSpecialParticipationCard()}
+
+                    <div className="bg-gradient-to-br from-slate-800/90 to-slate-950 border border-cyan-500/30 rounded-2xl p-2.5 space-y-1.5">
+                      <div className="flex items-center justify-center gap-2">
+                        {[1, 2, 3].map((slotIndex) => {
+                          const isSpent = slotIndex <= spentOpSlots;
+                          const isPoppingNow = poppingSlot === slotIndex;
+                          return (
+                            <div
+                              key={`op-slot-${slotIndex}`}
+                              ref={(el) => { passSlotRefs.current[slotIndex] = el; }}
+                              className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all duration-300 ${
+                                isPoppingNow ? 'pass-pop-anim' : ''
+                              } ${
+                                !isSpent
+                                  ? 'bg-gradient-to-b from-cyan-300 to-cyan-500 text-slate-950 border-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                                  : 'bg-slate-950/80 text-slate-600 border-slate-800 scale-90'
+                              }`}
+                            >
+                              {!isSpent ? 'P' : '×'}
+                            </div>
+                          );
+                        })}
+
+                        <div className="w-px h-6 bg-slate-700 mx-0.5" />
+
+                        {[1, 2].map((num) => {
+                          const active = num <= servicePass;
+                          return (
+                            <div
+                              key={`sp-slot-${num}`}
+                              className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all duration-300 ${
+                                active
+                                  ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.5)]'
+                                  : 'bg-slate-950/80 text-slate-700 border-slate-800 scale-90'
+                              }`}
+                            >
+                              {active ? 'SP' : '×'}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="text-center text-[10px] text-slate-400 font-bold">
+                        오션 패스(P) <strong className="text-cyan-300">{oceanPass}</strong> · 서비스 패스(SP) <strong className="text-amber-300">{servicePass}</strong> · 🔥 {combo} 콤보
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-slate-300">🕒 부별 시간대 선택</span>
+                        <span className="font-black text-cyan-300">{formatMonthDayWeekday(selectedDateKey)}</span>
+                      </div>
+                      <div className="space-y-1">
+                        {TIME_SLOTS.map((slot) => {
+                          const closed = isFullClosed || closedSlotsForDay.includes(slot.id);
+                          const active = selectedSlotId === slot.id && !closed;
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              disabled={closed}
+                              onClick={() => setSelectedSlotId(slot.id)}
+                              className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between border transition ${
+                                closed
+                                  ? 'bg-slate-950/40 border-rose-500/25 text-slate-500 line-through'
+                                  : active
+                                  ? 'bg-slate-800 border-cyan-400 text-white'
+                                  : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
+                              }`}
+                            >
+                              <span>{slot.label}</span>
+                              {closed ? (
+                                <span className="text-[10px] text-rose-300 font-black no-underline">마감</span>
+                              ) : active ? (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-black">
+                                  선택됨
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isGuest || oceanPass < 1 || isFullClosed || closedSlotsForDay.includes(selectedSlotId)}
+                      onClick={handleApplyLessonWithOp}
+                      className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
+                        isGuest || oceanPass < 1 || isFullClosed || closedSlotsForDay.includes(selectedSlotId)
+                          ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                          : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
+                      }`}
+                    >
+                      ✨ 강습 신청 (1 오션 패스 사용)
+                    </button>
+
+                    <div className="bg-gradient-to-br from-slate-900 via-cyan-950/55 to-slate-900 border border-cyan-400/40 rounded-2xl p-3 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setOpenPassGuideBox((v) => !v)}
+                        className="w-full flex items-center justify-between text-left text-xs font-black text-cyan-300"
+                      >
+                        <span>🌊 오션 패스(Ocean Pass) 제도 안내</span>
+                        <span className="text-[10px] text-slate-400">
+                          {openPassGuideBox ? '접기 ▲' : '펼치기 ▼'}
+                        </span>
+                      </button>
+                      {openPassGuideBox && (
+                        <div className="space-y-1.5 pt-0.5">
+                          <p className="text-[11px] text-slate-200 leading-relaxed">
+                            디오션51은 모든 강습을 프라이빗 교육으로 진행하고 있습니다.
+                          </p>
+                          <p className="text-[11px] text-slate-300 leading-relaxed">
+                            잦은 예약 변경으로 인한 일정 운영의 어려움을 개선하고, 모든 회원님께 공정한 강습 기회를 제공하기 위해 오션 패스 제도를 도입합니다.
+                          </p>
+                          <p className="text-[11px] text-cyan-200 font-semibold leading-relaxed">
+                            서로의 소중한 시간을 존중하고 보다 체계적인 교육 환경을 만들어 가기 위한 변화이니, 너른 이해와 협조 부탁드립니다. 😊
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 space-y-2 text-[11px] text-slate-300">
+                      <button
+                        type="button"
+                        onClick={() => setOpenPassRulesBox((v) => !v)}
+                        className="w-full flex items-center justify-between text-left font-black text-cyan-300"
+                      >
+                        <span>📌 오션 패스 사용 규칙 & 충전</span>
+                        <span className="text-[10px] text-slate-400">
+                          {openPassRulesBox ? '접기 ▲' : '펼치기 ▼'}
+                        </span>
+                      </button>
+                      {openPassRulesBox && (
+                        <div className="space-y-1.5 pt-0.5">
+                          <div>• 잔여 크레딧 : <strong className="text-white">{oceanPass} OP {servicePass} SP</strong></div>
+                          <div>• 강습 예약 : <strong className="text-cyan-300">1 OP 사용</strong></div>
+                          <div>• 강습 취소 : <strong className="text-amber-300">1 SP 상실</strong>, 당일 취소 또는 노쇼(<strong className="text-rose-300">2 SP 상실</strong>)</div>
+                          <div>• 서비스 패스 모두 상실 시 <strong className="text-cyan-300">오션 패스 1씩 차감</strong>(변경, 취소 동일)</div>
+                          <div>• 크레딧 충전 : <strong className="text-cyan-300">오션 패스 충전(1 OP = 50,000)</strong></div>
+
+                          <div className="mt-2 p-2.5 rounded-xl bg-amber-400/10 border border-amber-300/40 text-[11px] font-bold text-amber-100 leading-relaxed">
+                            오션 패스 충전 계좌: 100-167-990275 케이뱅크 최창민
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={openChargeRequestModal}
+                            className="mt-2 w-full py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs transition"
+                          >
+                            💳 오션 패스 충전(1 OP = 50,000)
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {chargeRequests.length > 0 && (
+                      <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            roleView === 'student'
+                              ? setOpenChargeRequestsBox((v) => !v)
+                              : undefined
+                          }
+                          className="w-full flex items-center justify-between text-left text-[11px] font-black text-amber-300"
+                        >
+                          <span>📩 오션 패스 충전 요청 내역 ({chargeRequests.length}건)</span>
+                          {roleView === 'student' && (
+                            <span className="text-[10px] text-slate-400">
+                              {openChargeRequestsBox ? '접기 ▲' : '펼치기 ▼'}
+                            </span>
+                          )}
+                        </button>
+                        {(roleView === 'admin' || openChargeRequestsBox) && (
+                          <div className="space-y-1 pt-1">
+                            {chargeRequests.map((cr) => (
+                              <div
+                                key={cr.id}
+                                className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800/80 flex items-center justify-between gap-2 text-[10px]"
+                              >
+                                <span className="font-bold text-slate-200">
+                                  +{cr.count} OP ({cr.amount.toLocaleString()}원) · {cr.createdAt}
+                                </span>
+                                {renderStatusBadge(cr.status)}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          roleView === 'student'
+                            ? setOpenCreditHistoryBox((v) => !v)
+                            : undefined
+                        }
+                        className="w-full flex items-center justify-between text-left text-[11px] font-black text-cyan-300"
+                      >
+                        <span>🧾 패스 이용 내역 ({creditHistory.length}건)</span>
+                        {roleView === 'student' && (
+                          <span className="text-[10px] text-slate-400">
+                            {openCreditHistoryBox ? '접기 ▲' : '펼치기 ▼'}
+                          </span>
+                        )}
+                      </button>
+                      {(roleView === 'admin' || openCreditHistoryBox) && (
+                        <div className="space-y-1 max-h-36 overflow-y-auto pt-1">
+                          {creditHistory.map((item) => (
+                            <div
+                              key={item.id}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800/80 text-[10px]"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-extrabold text-white">{item.label}</span>
+                                <span className="text-slate-400 shrink-0">{item.time}</span>
+                              </div>
+                              <div className="text-cyan-200/90 mt-0.5">{item.detail}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-gradient-to-br from-amber-400/25 via-amber-500/15 to-cyan-500/20 border-2 border-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,0.22)] space-y-1.5 text-[11px] text-center">
+                      <button
+                        type="button"
+                        onClick={() => setOpenSpDiscountBox((v) => !v)}
+                        className="w-full flex items-center justify-center gap-2"
+                      >
+                        <span className="text-xs font-black text-amber-300">
+                          ✨ 잔여 SP 연속 강습 특별 할인
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">
+                          적용 {consecutiveDiscountPct}%
+                        </span>
+                        <span className="text-[10px] text-amber-200">
+                          {openSpDiscountBox ? '▲' : '▼'}
+                        </span>
+                      </button>
+                      {openSpDiscountBox && (
+                        <div className="space-y-1 pt-1">
+                          <p className="text-xs font-extrabold text-white leading-snug">
+                            소중한 약속이 새로운 성장의 혜택으로 이어집니다.
+                          </p>
+                          <p className="text-[11px] font-bold text-amber-300 leading-relaxed whitespace-pre-line">
+                            {'남은 서비스 패스 1개당 5%, 최대 10%의 할인 혜택이\n다음 강습에 적용됩니다.'}
+                          </p>
+                          <p className="text-[10px] text-cyan-200 font-semibold pt-0.5">
+                            ※ 잔여 서비스 패스의 유효기간은 강습 종료일로부터 3개월입니다.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {roleView === 'admin' && chargeRequests.length > 0 && (
-                <div className="bg-slate-900/95 border border-cyan-400/45 rounded-2xl p-3.5 space-y-2">
+                <div className="bg-slate-900/95 border border-cyan-400/45 rounded-2xl p-3 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-cyan-300">
                       💳 오션 패스 충전 요청 ({chargeRequests.filter((r) => r.status === 'pending').length}건 대기)
@@ -2467,7 +3388,7 @@ export default function App() {
                     {chargeRequests.map((req) => (
                       <div
                         key={req.id}
-                        className="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5 text-[11px]"
+                        className="p-2 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1 text-[11px]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
@@ -2486,14 +3407,14 @@ export default function App() {
                             <button
                               type="button"
                               onClick={(e) => handleDecideChargeRequest(req.id, 'approved', e)}
-                              className="py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]"
+                              className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]"
                             >
                               충전 수락 (+{req.count} OP)
                             </button>
                             <button
                               type="button"
                               onClick={(e) => handleDecideChargeRequest(req.id, 'declined', e)}
-                              className="py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[11px]"
+                              className="py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[11px]"
                             >
                               반려
                             </button>
@@ -2506,7 +3427,7 @@ export default function App() {
               )}
 
               {roleView === 'admin' && (
-                <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3.5 space-y-2.5">
+                <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-amber-300">
                       🪙 가입 회원 확인 · 코스별 지급 / 패스 차감
@@ -2526,7 +3447,7 @@ export default function App() {
                           setServicePass(found.servicePass ?? 0);
                         }
                       }}
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-white"
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white"
                     >
                       {members.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -2549,7 +3470,7 @@ export default function App() {
                           setGrantSpInput(String(pr.sp));
                         }
                       }}
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-cyan-200"
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-cyan-200"
                     >
                       {COURSE_COIN_PRESETS.map((pr) => (
                         <option key={pr.id} value={pr.id}>
@@ -2560,24 +3481,24 @@ export default function App() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                    <div className="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between">
                       <span className="text-[11px] font-bold text-cyan-300">지급 OP</span>
                       <input
                         type="number"
                         min="0"
                         value={grantOpInput}
                         onChange={(e) => setGrantOpInput(e.target.value)}
-                        className="w-14 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-black text-white text-center"
+                        className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-black text-white text-center"
                       />
                     </div>
-                    <div className="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                    <div className="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between">
                       <span className="text-[11px] font-bold text-amber-300">지급 SP</span>
                       <input
                         type="number"
                         min="0"
                         value={grantSpInput}
                         onChange={(e) => setGrantSpInput(e.target.value)}
-                        className="w-14 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-black text-white text-center"
+                        className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-black text-white text-center"
                       />
                     </div>
                   </div>
@@ -2585,39 +3506,39 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleGrantCourseCoins}
-                    className="w-full py-2.5 px-3 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs transition"
+                    className="w-full py-2 px-3 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs transition"
                   >
                     🪙 선택한 회원에게 코인 지급
                   </button>
 
-                  <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                  <div className="pt-1.5 border-t border-slate-800 space-y-1">
                     <div className="text-[10px] font-bold text-rose-300">3. 특정 회원 패스 차감</div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="bg-slate-950 border border-rose-500/25 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                      <div className="bg-slate-950 border border-rose-500/25 rounded-xl px-2.5 py-1 flex items-center justify-between">
                         <span className="text-[11px] font-bold text-rose-200">차감 OP</span>
                         <input
                           type="number"
                           min="0"
                           value={deductOpInput}
                           onChange={(e) => setDeductOpInput(e.target.value)}
-                          className="w-14 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-black text-white text-center"
+                          className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-black text-white text-center"
                         />
                       </div>
-                      <div className="bg-slate-950 border border-rose-500/25 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                      <div className="bg-slate-950 border border-rose-500/25 rounded-xl px-2.5 py-1 flex items-center justify-between">
                         <span className="text-[11px] font-bold text-rose-200">차감 SP</span>
                         <input
                           type="number"
                           min="0"
                           value={deductSpInput}
                           onChange={(e) => setDeductSpInput(e.target.value)}
-                          className="w-14 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-black text-white text-center"
+                          className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-black text-white text-center"
                         />
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={handleDeductMemberCoins}
-                      className="w-full py-2 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black text-xs transition"
+                      className="w-full py-1.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black text-xs transition"
                     >
                       ✂️ 선택한 회원 패스 차감
                     </button>
@@ -2625,350 +3546,16 @@ export default function App() {
                 </div>
               )}
 
-              <div className="bg-slate-900/95 border border-emerald-400/40 rounded-2xl p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black text-emerald-300">
-                    🎟️ 강습 신청
-                  </span>
-                  <span className="text-[10px] text-cyan-300 font-extrabold">
-                    보유 {oceanPass} OP · {servicePass} SP
-                  </span>
-                </div>
-
-                {renderLessonApplicationsCard()}
-
-                <div className="bg-gradient-to-br from-slate-800/90 to-slate-950 border border-cyan-500/30 rounded-2xl p-2.5 space-y-1.5">
-                  <div className="flex items-center justify-center gap-2">
-                    {[1, 2, 3].map((slotIndex) => {
-                      const isSpent = slotIndex <= spentOpSlots;
-                      const isPoppingNow = poppingSlot === slotIndex;
-                      return (
-                        <div
-                          key={`op-slot-${slotIndex}`}
-                          ref={(el) => { passSlotRefs.current[slotIndex] = el; }}
-                          className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all duration-300 ${
-                            isPoppingNow ? 'pass-pop-anim' : ''
-                          } ${
-                            !isSpent
-                              ? 'bg-gradient-to-b from-cyan-300 to-cyan-500 text-slate-950 border-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                              : 'bg-slate-950/80 text-slate-600 border-slate-800 scale-90'
-                          }`}
-                        >
-                          {!isSpent ? 'P' : '×'}
-                        </div>
-                      );
-                    })}
-
-                    <div className="w-px h-6 bg-slate-700 mx-0.5" />
-
-                    {[1, 2].map((num) => {
-                      const active = num <= servicePass;
-                      return (
-                        <div
-                          key={`sp-slot-${num}`}
-                          className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all duration-300 ${
-                            active
-                              ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.5)]'
-                              : 'bg-slate-950/80 text-slate-700 border-slate-800 scale-90'
-                          }`}
-                        >
-                          {active ? 'SP' : '×'}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="text-center text-[10px] text-slate-400 font-bold">
-                    오션 패스(P) <strong className="text-cyan-300">{oceanPass}</strong> · 서비스 패스(SP) <strong className="text-amber-300">{servicePass}</strong> · 🔥 {combo} 콤보
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-slate-300">🕒 시간대 선택</span>
-                    <span className="font-black text-cyan-300">{selectedDateKey}</span>
-                  </div>
-                  <div className="space-y-1">
-                    {TIME_SLOTS.map((slot) => {
-                      const closed = isFullClosed || closedSlotsForDay.includes(slot.id);
-                      const active = selectedSlotId === slot.id && !closed;
-                      return (
-                        <button
-                          key={slot.id}
-                          type="button"
-                          disabled={closed}
-                          onClick={() => setSelectedSlotId(slot.id)}
-                          className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between border transition ${
-                            closed
-                              ? 'bg-slate-950/40 border-rose-500/25 text-slate-500 line-through'
-                              : active
-                              ? 'bg-slate-800 border-cyan-400 text-white'
-                              : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                          }`}
-                        >
-                          <span>{slot.label}</span>
-                          {closed ? (
-                            <span className="text-[10px] text-rose-300 font-black no-underline">마감</span>
-                          ) : active ? (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-black">
-                              선택됨
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isGuest || oceanPass < 1 || isFullClosed || closedSlotsForDay.includes(selectedSlotId)}
-                  onClick={handleApplyLessonWithOp}
-                  className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
-                    isGuest || oceanPass < 1 || isFullClosed || closedSlotsForDay.includes(selectedSlotId)
-                      ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                      : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
-                  }`}
-                >
-                  ✨ 강습 신청 (1 오션 패스 사용)
-                </button>
-
-                <div className="bg-gradient-to-br from-slate-900 via-cyan-950/55 to-slate-900 border border-cyan-400/40 rounded-2xl p-3.5 space-y-2">
-                  <div className="text-xs font-black text-cyan-300">
-                    🌊 오션 패스(Ocean Pass) 제도 안내
-                  </div>
-                  <p className="text-[11px] text-slate-200 leading-relaxed">
-                    디오션51은 모든 강습을 프라이빗 교육으로 진행하고 있습니다.
-                  </p>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
-                    잦은 예약 변경으로 인한 일정 운영의 어려움을 개선하고, 모든 회원님께 공정한 강습 기회를 제공하기 위해 오션 패스 제도를 도입합니다.
-                  </p>
-                  <p className="text-[11px] text-cyan-200 font-semibold leading-relaxed">
-                    서로의 소중한 시간을 존중하고 보다 체계적인 교육 환경을 만들어 가기 위한 변화이니, 너른 이해와 협조 부탁드립니다. 😊
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5 text-[11px] text-slate-300">
-                  <div className="font-black text-cyan-300 mb-1">📌 오션 패스 사용 규칙</div>
-                  <div>• 잔여 크레딧 : <strong className="text-white">{oceanPass} OP {servicePass} SP</strong></div>
-                  <div>• 강습 예약 : <strong className="text-cyan-300">1 OP 사용</strong></div>
-                  <div>• 강습 취소 : <strong className="text-amber-300">1 SP 상실</strong>, 당일 취소 또는 노쇼(<strong className="text-rose-300">2 SP 상실</strong>)</div>
-                  <div>• 서비스 패스 모두 상실 시 <strong className="text-cyan-300">오션 패스 1씩 차감</strong>(변경, 취소 동일)</div>
-                  <div>• 크레딧 충전 : <strong className="text-cyan-300">오션 패스 충전(1 OP = 50,000)</strong></div>
-
-                  <div className="mt-2.5 p-3.5 rounded-2xl bg-gradient-to-br from-amber-400/25 via-amber-500/15 to-cyan-500/20 border-2 border-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,0.22)] space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-black text-amber-300">
-                        ✨ 잔여 SP 연속 강습 특별 할인
-                      </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">
-                        적용 {consecutiveDiscountPct}%
-                      </span>
-                    </div>
-                    <p className="text-xs font-extrabold text-white leading-snug">
-                      소중한 약속이 새로운 성장의 혜택으로 이어집니다.
-                    </p>
-                    <p className="text-[11px] font-bold text-amber-100 leading-relaxed">
-                      남은 서비스 패스 1개당 5%, 최대 10%의 할인 혜택으로 다음 강습을 만나 보세요.
-                    </p>
-                    <p className="text-[10px] text-cyan-200 font-semibold pt-0.5">
-                      ※ 잔여 서비스 패스의 유효기간은 강습 종료일로부터 3개월입니다.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={openChargeRequestModal}
-                    className="mt-2.5 w-full py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs transition"
-                  >
-                    💳 오션 패스 충전(1 OP = 50,000)
-                  </button>
-                </div>
-
-                {chargeRequests.length > 0 && (
-                  <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5">
-                    <div className="text-[11px] font-black text-amber-300">📩 오션 패스 충전 요청 내역</div>
-                    <div className="space-y-1">
-                      {chargeRequests.map((cr) => (
-                        <div
-                          key={cr.id}
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800/80 flex items-center justify-between gap-2 text-[10px]"
-                        >
-                          <span className="font-bold text-slate-200">
-                            +{cr.count} OP ({cr.amount.toLocaleString()}원) · {cr.createdAt}
-                          </span>
-                          {renderStatusBadge(cr.status)}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5">
-                  <div className="text-[11px] font-black text-cyan-300">🧾 크레딧 이용 내역</div>
-                  <div className="space-y-1 max-h-36 overflow-y-auto">
-                    {creditHistory.map((item) => (
-                      <div
-                        key={item.id}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800/80 text-[10px]"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-extrabold text-white">{item.label}</span>
-                          <span className="text-slate-400 shrink-0">{item.time}</span>
-                        </div>
-                        <div className="text-cyan-200/90 mt-0.5">{item.detail}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-cyan-300">
-                    🌊 정기 트레이닝 일정 ({selectedDateKey})
-                  </span>
-                  <span className="text-[10px] text-rose-300 font-bold">
-                    일정 등록 시 일반 예약 불가
-                  </span>
-                </div>
-
-                {roleView === 'admin' && (
-                  <form
-                    onSubmit={handleCreateTraining}
-                    className="p-3 rounded-xl bg-slate-950/85 border border-amber-400/35 space-y-2"
-                  >
-                    <div className="text-[11px] font-black text-amber-300">
-                      ➕ 정기 트레이닝 오픈 ({selectedDateKey})
-                    </div>
-                    <input
-                      type="text"
-                      value={trTitle}
-                      onChange={(e) => setTrTitle(e.target.value)}
-                      placeholder="트레이닝명"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                    />
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <select
-                        value={trSlotId}
-                        onChange={(e) => setTrSlotId(e.target.value)}
-                        className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-bold text-cyan-200"
-                      >
-                        {TIME_SLOTS.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.label}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={trVenueId}
-                        onChange={(e) => setTrVenueId(e.target.value)}
-                        className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-bold text-cyan-200"
-                      >
-                        {VENUES.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {v.shortName}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-200 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={trUnlimited}
-                          onChange={(e) => setTrUnlimited(e.target.checked)}
-                          className="accent-cyan-400"
-                        />
-                        인원수 제한 없음
-                      </label>
-                      {!trUnlimited && (
-                        <div className="flex items-center gap-1">
-                          <span className="text-[10px] text-slate-400 font-bold">정원:</span>
-                          <input
-                            type="number"
-                            min="1"
-                            max="50"
-                            value={trCapacity}
-                            onChange={(e) => setTrCapacity(e.target.value)}
-                            className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-black text-cyan-300 text-center"
-                          />
-                          <span className="text-[10px] text-slate-400">명</span>
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="submit"
-                      className="w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition"
-                    >
-                      ✨ 정기 트레이닝 오픈 & 캘린더 반영
-                    </button>
-                  </form>
-                )}
-
-                <div className="space-y-1.5">
-                  {trainings.map((tr) => {
-                    const isFull = !tr.unlimited && tr.enrolled >= tr.capacity;
-                    return (
-                      <div
-                        key={tr.id}
-                        className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-white truncate">
-                            {tr.title}
-                          </div>
-                          <div className="text-[10px] text-cyan-300 font-bold mt-0.5">
-                            {tr.date} · {getSlotObj(tr.slotId).label} · {getVenueObj(tr.venueId).shortName}
-                          </div>
-                          <div className="text-[10px] text-amber-200 font-bold">
-                            {tr.unlimited
-                              ? `인원수 제한 없음 (현재 ${tr.enrolled}명 참여)`
-                              : `정원 ${tr.enrolled} / ${tr.capacity}명`}
-                          </div>
-                        </div>
-
-                        {roleView === 'admin' ? (
-                          <button
-                            type="button"
-                            onClick={(e) => toggleTrainingOpen(tr.id, e)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-black border shrink-0 ${
-                              tr.isOpen
-                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                                : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                            }`}
-                          >
-                            {tr.isOpen ? '오픈중' : '마감됨'}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={isGuest || !tr.isOpen || isFull}
-                            onClick={(e) => handleJoinTraining(tr, e)}
-                            className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black shrink-0 ${
-                              isGuest || !tr.isOpen || isFull
-                                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
-                            }`}
-                          >
-                            {isGuest ? '불가' : !tr.isOpen ? '마감' : isFull ? '정원초과' : '참여하기'}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
               {roleView === 'admin' && (
-                <div className="bg-slate-900/95 border border-amber-400/35 rounded-2xl p-3.5 space-y-2.5">
+                <div className="bg-slate-900/95 border border-amber-400/35 rounded-2xl p-3 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-amber-300">
-                      🛡️ 일정 오픈/마감 관리 ({selectedDateKey})
+                      🛡️ 일정 오픈/마감 관리 ({formatMonthDayWeekday(selectedDateKey)})
                     </span>
                     <button
                       type="button"
                       onClick={(e) => toggleFullDateClosed(selectedDateKey, e)}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
                         isFullClosed
                           ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
                           : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
@@ -2984,7 +3571,7 @@ export default function App() {
                       return (
                         <div
                           key={slot.id}
-                          className="px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between text-[11px]"
+                          className="px-2.5 py-1 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between text-[11px]"
                         >
                           <span className="text-slate-200 font-bold">{slot.label}</span>
                           <button
@@ -2999,140 +3586,88 @@ export default function App() {
                                 : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
                             }`}
                           >
-                            {isFullClosed ? '전체마감중' : partialClosed ? '오픈하기' : '시간마감'}
+                            {isFullClosed ? '전체마감중' : partialClosed ? '마감 해제' : '마감 체크'}
                           </button>
                         </div>
                       );
                     })}
                   </div>
-
-                  <form
-                    onSubmit={handleCreateLesson}
-                    className="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5"
-                  >
-                    <div className="text-[11px] font-black text-cyan-200">
-                      ➕ 강습 일정 등록 ({selectedDateKey})
-                    </div>
-                    <input
-                      type="text"
-                      value={lsnTitle}
-                      onChange={(e) => setLsnTitle(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white"
-                    />
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <select
-                        value={lsnSlotId}
-                        onChange={(e) => setLsnSlotId(e.target.value)}
-                        className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-cyan-200"
-                      >
-                        {TIME_SLOTS.map((s) => (
-                          <option key={s.id} value={s.id}>{s.label}</option>
-                        ))}
-                      </select>
-                      <select
-                        value={lsnVenueId}
-                        onChange={(e) => setLsnVenueId(e.target.value)}
-                        className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-cyan-200"
-                      >
-                        {VENUES.map((v) => (
-                          <option key={v.id} value={v.id}>{v.shortName}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <button
-                      type="submit"
-                      className="w-full py-1.5 rounded-lg bg-cyan-400 text-slate-950 font-black text-[11px]"
-                    >
-                      강습 일정 등록
-                    </button>
-                  </form>
-
-                  <div className="space-y-1">
-                    {lessons.map((ls) => (
-                      <div
-                        key={ls.id}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between text-[10px]"
-                      >
-                        <span className="text-slate-200 font-bold truncate">
-                          {ls.date} · {ls.title} ({getSlotObj(ls.slotId).label})
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => toggleLessonOpen(ls.id, e)}
-                          className={`px-2 py-0.5 rounded font-black border shrink-0 ${
-                            ls.isOpen
-                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                              : 'bg-slate-800 text-slate-400 border-slate-700'
-                          }`}
-                        >
-                          {ls.isOpen ? '등록됨' : '숨김'}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               )}
 
-              <div className="bg-slate-900/95 border border-amber-400/35 rounded-2xl p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-amber-300">
-                    💬 상담 신청 내역 ({consultations.length}건)
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  {consultations.map((cns) => (
-                    <div
-                      key={cns.id}
-                      className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1 text-[11px]"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-white">{cns.courseName}</span>
-                        <span className="text-[10px] text-slate-400">{cns.date}</span>
+              <div className="bg-slate-900/95 border border-amber-400/35 rounded-2xl p-3 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    roleView === 'student'
+                      ? setOpenConsultationsBox((v) => !v)
+                      : undefined
+                  }
+                  className="w-full flex items-center justify-between text-left text-xs font-black text-amber-300"
+                >
+                  <span>💬 상담 신청 내역 ({consultations.length}건)</span>
+                  {roleView === 'student' && (
+                    <span className="text-[10px] text-slate-400">
+                      {openConsultationsBox ? '접기 ▲' : '펼치기 ▼'}
+                    </span>
+                  )}
+                </button>
+                {(roleView === 'admin' || openConsultationsBox) && (
+                  <div className="space-y-1.5 pt-1">
+                    {consultations.map((cns) => (
+                      <div
+                        key={cns.id}
+                        className="p-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1 text-[11px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-white">{cns.courseName}</span>
+                          <span className="text-[10px] text-slate-400">{formatMonthDayWeekday(cns.date)}</span>
+                        </div>
+                        <pre className="whitespace-pre-wrap font-sans text-slate-200 bg-slate-900/90 p-2 rounded-lg border border-slate-800/80 text-[11px]">
+                          {cns.analogText}
+                        </pre>
+                        {cns.adminReply && (
+                          <div className="text-[10px] text-cyan-300 font-bold pt-0.5">
+                            ↳ 답변: {cns.adminReply}
+                          </div>
+                        )}
+                        {roleView === 'admin' && (
+                          <div className="pt-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenConsultReplyId((prev) => (prev === cns.id ? null : cns.id))
+                              }
+                              className="px-2 py-0.5 rounded bg-amber-300/20 text-amber-200 border border-amber-300/35 text-[10px] font-black"
+                            >
+                              답장 메모
+                            </button>
+                          </div>
+                        )}
+                        {openConsultReplyId === cns.id && (
+                          <div className="pt-1 space-y-1">
+                            <input
+                              type="text"
+                              value={consultReplyInputs[cns.id] ?? ''}
+                              onChange={(e) =>
+                                setConsultReplyInputs((prev) => ({ ...prev, [cns.id]: e.target.value }))
+                              }
+                              placeholder="상담 답변 메모 입력"
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => handleSaveConsultReply(cns.id, e)}
+                              className="w-full py-1 rounded-lg bg-amber-300 text-slate-950 font-black text-[10px]"
+                            >
+                              저장
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <pre className="whitespace-pre-wrap font-sans text-slate-200 bg-slate-900/90 p-2 rounded-lg border border-slate-800/80 text-[11px]">
-                        {cns.analogText}
-                      </pre>
-                      {cns.adminReply && (
-                        <div className="text-[10px] text-cyan-300 font-bold pt-0.5">
-                          ↳ 답변: {cns.adminReply}
-                        </div>
-                      )}
-                      {roleView === 'admin' && (
-                        <div className="pt-1 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setOpenConsultReplyId((prev) => (prev === cns.id ? null : cns.id))
-                            }
-                            className="px-2 py-0.5 rounded bg-amber-300/20 text-amber-200 border border-amber-300/35 text-[10px] font-black"
-                          >
-                            답장 메모
-                          </button>
-                        </div>
-                      )}
-                      {openConsultReplyId === cns.id && (
-                        <div className="pt-1 space-y-1">
-                          <input
-                            type="text"
-                            value={consultReplyInputs[cns.id] ?? ''}
-                            onChange={(e) =>
-                              setConsultReplyInputs((prev) => ({ ...prev, [cns.id]: e.target.value }))
-                            }
-                            placeholder="상담 답변 메모 입력"
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={(e) => handleSaveConsultReply(cns.id, e)}
-                            className="w-full py-1 rounded-lg bg-amber-300 text-slate-950 font-black text-[10px]"
-                          >
-                            저장
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </>
           ) : tab === 'courses' ? (
@@ -3143,7 +3678,7 @@ export default function App() {
                   모든 과정은 1:1 프라이빗 진행됩니다.
                 </p>
                 <p className="text-[11px] text-cyan-200/90 font-semibold">
-                  카카오채널 &apos;디오션51&apos; 또는 010-7128-8253
+                  카카오채널 '디오션51' 또는 010-7128-8253
                 </p>
               </div>
 
@@ -3152,7 +3687,7 @@ export default function App() {
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black text-white">
-                    🕒 {selectedDateKey} 시간대 현황
+                    🕒 {formatMonthDayWeekday(selectedDateKey)} 시간대 현황
                   </span>
                   <span className="text-[10px] font-black text-cyan-300">
                     일정 둘러보기
@@ -3266,34 +3801,36 @@ export default function App() {
             </div>
           ) : tab === 'tours' ? (
             <div className="space-y-3">
-              <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-black text-cyan-400">🚤 펀다이빙 투어 일정</h2>
-                  <span className="text-[10px] text-rose-300 font-bold">투어 기간 일반 예약 불가</span>
+              {roleView === 'admin' && (
+                <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-black text-cyan-400">🚤 펀다이빙 투어 일정</h2>
+                    <span className="text-[10px] text-rose-300 font-bold">투어 기간 일반 예약 불가</span>
+                  </div>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {[
+                      { key: 'all', label: '전체' },
+                      { key: 'published', label: '게시' },
+                      { key: 'hold', label: '보류' },
+                      { key: 'cancelled', label: '취소' },
+                      { key: 'past', label: '지난 일정' }
+                    ].map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        onClick={() => setTourFilter(f.key)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition ${
+                          tourFilter === f.key
+                            ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                            : 'bg-slate-950/70 text-slate-400 border-slate-800 hover:text-white'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 flex-wrap">
-                  {[
-                    { key: 'all', label: '전체' },
-                    { key: 'published', label: '게시' },
-                    { key: 'hold', label: '보류' },
-                    { key: 'cancelled', label: '취소' },
-                    { key: 'past', label: '지난 일정' }
-                  ].map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={() => setTourFilter(f.key)}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition ${
-                        tourFilter === f.key
-                          ? 'bg-cyan-400 text-slate-950 border-cyan-300'
-                          : 'bg-slate-950/70 text-slate-400 border-slate-800 hover:text-white'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
 
               {roleView === 'admin' && (
                 <form
@@ -3331,67 +3868,77 @@ export default function App() {
                 </form>
               )}
 
-              <div className="space-y-2.5">
-                {filteredTours.map((tr) => (
-                  <div
-                    key={tr.id}
-                    className={`bg-slate-900/95 border rounded-2xl p-3.5 space-y-2 ${
-                      tr.status === 'cancelled'
-                        ? 'border-rose-500/30 opacity-75'
-                        : 'border-slate-800'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-black text-white">{tr.title}</div>
-                        <div className="text-[11px] font-bold text-violet-300 mt-0.5">
-                          🗓️ {tr.period}
+              <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                <div className="text-xs font-black text-cyan-300">🚤 투어 일정</div>
+                <div className="space-y-2.5">
+                  {filteredTours.map((tr) => (
+                    <div
+                      key={tr.id}
+                      className={`bg-slate-950/85 border rounded-2xl p-3.5 space-y-2 ${
+                        tr.status === 'cancelled'
+                          ? 'border-rose-500/30 opacity-75'
+                          : 'border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-black text-white">{tr.title}</div>
+                          <div className="text-[11px] font-bold text-violet-300 mt-0.5">
+                            🗓️ {formatPeriodWithoutYear(tr.period)}
+                          </div>
                         </div>
+                        {renderTourStatusBadge(tr.status)}
                       </div>
-                      {renderTourStatusBadge(tr.status)}
-                    </div>
 
-                    <p className="text-xs text-slate-300 leading-relaxed">{tr.description}</p>
+                      <p className="text-xs text-slate-300 leading-relaxed">{tr.description}</p>
 
-                    {roleView === 'admin' && (
-                      <div className="grid grid-cols-4 gap-1 pt-1">
-                        {Object.keys(TOUR_STATUS_LABELS).map((stKey) => (
+                      {roleView === 'admin' && (
+                        <div className="grid grid-cols-5 gap-1 pt-1">
+                          {Object.keys(TOUR_STATUS_LABELS).map((stKey) => (
+                            <button
+                              key={stKey}
+                              type="button"
+                              onClick={(e) => handleTourStatusChange(tr.id, stKey, e)}
+                              className={`py-1 rounded-lg text-[10px] font-black border transition ${
+                                tr.status === stKey
+                                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                  : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                              }`}
+                            >
+                              {TOUR_STATUS_LABELS[stKey]}
+                            </button>
+                          ))}
                           <button
-                            key={stKey}
                             type="button"
-                            onClick={(e) => handleTourStatusChange(tr.id, stKey, e)}
-                            className={`py-1 rounded-lg text-[10px] font-black border transition ${
-                              tr.status === stKey
-                                ? 'bg-amber-400 text-slate-950 border-amber-300'
-                                : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
-                            }`}
+                            onClick={(e) => handleDeleteTour(tr.id, e)}
+                            className="py-1 rounded-lg text-[10px] font-black border bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border-rose-500/40 transition"
                           >
-                            {TOUR_STATUS_LABELS[stKey]}
+                            삭제
                           </button>
-                        ))}
-                      </div>
-                    )}
+                        </div>
+                      )}
 
-                    {roleView === 'student' && (
-                      <button
-                        type="button"
-                        disabled={isGuest || tr.status !== 'published'}
-                        onClick={(e) => handleRequestTour(tr, e)}
-                        className={`w-full py-2 rounded-xl font-black text-xs transition ${
-                          isGuest || tr.status !== 'published'
-                            ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                            : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
-                        }`}
-                      >
-                        {isGuest
-                          ? '🔒 게스트 투어 불가'
-                          : tr.status === 'published'
-                          ? `✨ 투어 참여 요청 (${peopleCount}명)`
-                          : `${TOUR_STATUS_LABELS[tr.status]} 상태 투어`}
-                      </button>
-                    )}
-                  </div>
-                ))}
+                      {roleView === 'student' && (
+                        <button
+                          type="button"
+                          disabled={isGuest || tr.status !== 'published'}
+                          onClick={(e) => handleRequestTour(tr, e)}
+                          className={`w-full py-2 rounded-xl font-black text-xs transition ${
+                            isGuest || tr.status !== 'published'
+                              ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+                          }`}
+                        >
+                          {isGuest
+                            ? '🔒 게스트 투어 불가'
+                            : tr.status === 'published'
+                            ? `✨ 투어 참여 요청 (${peopleCount}명)`
+                            : `${TOUR_STATUS_LABELS[tr.status]} 상태 투어`}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           ) : (
@@ -3399,9 +3946,6 @@ export default function App() {
               <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-black text-cyan-400">📓 다이빙 로그북</h2>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/35 font-black">
-                    {isGuest ? '게스트 보기 전용' : '✨ 이펙트 모드 ON'}
-                  </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -3496,6 +4040,37 @@ export default function App() {
                         {isGuest ? '🔒 게스트 기록 저장 불가' : '✨ 로그 저장 및 다이브 스타 반영'}
                       </button>
                     </form>
+                  </div>
+
+                  <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setOpenFreedivingLogsBox((v) => !v)}
+                      className="w-full flex items-center justify-between text-left text-xs font-black text-cyan-300"
+                    >
+                      <span>📖 프리다이빙 로그 목록 ({freedivingLogs.length}건)</span>
+                      <span className="text-[10px] text-slate-400">
+                        {openFreedivingLogsBox ? '접기 ▲' : '펼치기 ▼'}
+                      </span>
+                    </button>
+                    {openFreedivingLogsBox && (
+                      <div className="space-y-1.5 pt-1">
+                        {freedivingLogs.map((fdItem) => (
+                          <div
+                            key={fdItem.id}
+                            className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-0.5"
+                          >
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-extrabold text-white">{fdItem.record}</span>
+                              <span className="text-[10px] text-cyan-300 font-bold">
+                                {formatMonthDayWeekday(fdItem.date)} · {fdItem.site}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-300 truncate">{fdItem.note}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="bg-gradient-to-br from-indigo-950/85 via-slate-900 to-cyan-950/75 border border-indigo-400/40 rounded-2xl p-3.5 space-y-2.5">
@@ -3662,50 +4237,60 @@ export default function App() {
                   </form>
 
                   <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-white">
-                        📖 로그 목록 ({scubaLogs.length}장)
+                    <button
+                      type="button"
+                      onClick={() => setOpenScubaLogsBox((v) => !v)}
+                      className="w-full flex items-center justify-between text-left text-xs font-black text-white"
+                    >
+                      <span>📖 로그 목록 ({scubaLogs.length}장)</span>
+                      <span className="text-[10px] text-slate-400">
+                        {openScubaLogsBox ? '접기 ▲' : '펼치기 ▼'}
                       </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={safeScubaPage <= 1}
-                          onClick={() => setScubaPage((p) => Math.max(1, p - 1))}
-                          className="px-2 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
-                        >
-                          ‹ 이전
-                        </button>
-                        <span className="text-[10px] font-bold text-slate-300">
-                          {safeScubaPage} / {totalScubaPages}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={safeScubaPage >= totalScubaPages}
-                          onClick={() => setScubaPage((p) => Math.min(totalScubaPages, p + 1))}
-                          className="px-2 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
-                        >
-                          다음 ›
-                        </button>
-                      </div>
-                    </div>
+                    </button>
 
-                    <div className="space-y-1.5">
-                      {pagedScubaLogs.map((item) => (
-                        <div
-                          key={item.id}
-                          className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-0.5"
-                        >
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-extrabold text-white">{item.site}</span>
-                            <span className="text-[10px] text-cyan-300 font-bold">{item.date}</span>
-                          </div>
-                          <div className="text-[10px] text-cyan-200 font-bold">
-                            {item.depth} · {item.time} · {item.tank}
-                          </div>
-                          <div className="text-[11px] text-slate-300 truncate">{item.note}</div>
+                    {openScubaLogsBox && (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={safeScubaPage <= 1}
+                            onClick={() => setScubaPage((p) => Math.max(1, p - 1))}
+                            className="px-2 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
+                          >
+                            ‹ 이전
+                          </button>
+                          <span className="text-[10px] font-bold text-slate-300">
+                            {safeScubaPage} / {totalScubaPages}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={safeScubaPage >= totalScubaPages}
+                            onClick={() => setScubaPage((p) => Math.min(totalScubaPages, p + 1))}
+                            className="px-2 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
+                          >
+                            다음 ›
+                          </button>
                         </div>
-                      ))}
-                    </div>
+
+                        <div className="space-y-1.5">
+                          {pagedScubaLogs.map((item) => (
+                            <div
+                              key={item.id}
+                              className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-0.5"
+                            >
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="font-extrabold text-white">{item.site}</span>
+                                <span className="text-[10px] text-cyan-300 font-bold">{formatMonthDayWeekday(item.date)}</span>
+                              </div>
+                              <div className="text-[10px] text-cyan-200 font-bold">
+                                {item.depth} · {item.time} · {item.tank}
+                              </div>
+                              <div className="text-[11px] text-slate-300 truncate">{item.note}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="bg-slate-900/95 border border-sky-500/35 rounded-2xl p-3.5 space-y-2">
@@ -3871,7 +4456,7 @@ export default function App() {
                     <div className="text-2xl">💬</div>
                     <h3 className="text-sm font-black text-emerald-300">상담 요청이 접수되었습니다!</h3>
                     <p className="text-xs text-slate-300 leading-relaxed">
-                      모든 과정은 1:1 프라이빗 진행됩니다. 카카오채널 &apos;디오션51&apos; 또는 010-7128-8253
+                      모든 과정은 1:1 프라이빗 진행됩니다. 카카오채널 '디오션51' 또는 010-7128-8253
                     </p>
                     <button
                       type="button"
@@ -3922,8 +4507,8 @@ export default function App() {
                     <h3 className="text-sm font-black text-amber-300">
                       오션 패스 충전(1 OP = 50,000)
                     </h3>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
-                      충전할 오션 패스 개수를 정해 관리자에게 요청하세요. 관리자 수락 후 반영됩니다.
+                    <p className="text-[11px] text-slate-200 mt-1 leading-relaxed">
+                      오션 패스 충전 계좌: 100-167-990275 케이뱅크 최창민
                     </p>
                   </div>
 
@@ -3980,12 +4565,12 @@ export default function App() {
               ) : (
                 <>
                   <h3 className="text-sm font-black text-white">
-                    {modal === 'simple' ? '강습 일정을 변경하시겠어요?' : '⚠️ 당일 취소 또는 노쇼 안내'}
+                    {modal === 'simple' ? '일정 변경(1 SP 또는 1 OP 차감)' : '당일 취소(2 SP 또는 1 OP 차감)'}
                   </h3>
                   <p className="text-xs text-slate-300">
                     {modal === 'simple'
-                      ? '서비스 패스(SP) 1개가 상실됩니다. (SP 모두 상실 시 오션 패스 1 차감)'
-                      : '당일 취소 또는 노쇼로 서비스 패스(SP) 2개가 상실됩니다. (SP 부족 시 오션 패스 차감)'}
+                      ? '서비스 패스(SP) 1개가 차감됩니다. SP가 없으면 오션 패스(OP) 1개가 차감됩니다.'
+                      : '당일 취소로 서비스 패스(SP) 2개가 차감됩니다. SP가 부족하면 오션 패스(OP) 1개가 차감됩니다.'}
                   </p>
                   <div className="space-y-1.5">
                     <button
