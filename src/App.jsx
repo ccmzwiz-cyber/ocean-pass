@@ -22,7 +22,6 @@ const STORAGE_KEYS = {
   postLessonReminder: 'ocean51_v2_post_lesson_reminder'
 };
 
-// 지정된 관리자 Google 이메일 목록 (소문자로 관리, 실제 관리자 구글 메일로 교체하세요)
 const ADMIN_GOOGLE_EMAILS = ['ccmzwizard@gmail.com'];
 
 const CAFE_COMMUNITY_URL = 'https://cafe.naver.com/theocean51';
@@ -737,12 +736,14 @@ export default function App() {
   const passSlotRefs = useRef({});
   const isGuest = memberType === 'guest' && roleView === 'student';
 
-  const normalizedAllowedAdmins = ADMIN_GOOGLE_EMAILS.map((e) => e.trim().toLowerCase());
+  const normalizedAllowedAdmins = ADMIN_GOOGLE_EMAILS.map((e) =>
+    e.trim().toLowerCase()
+  );
+  const currentUserEmail = (authUser?.email || '').trim().toLowerCase();
   const isDesignatedAdminAccount = Boolean(
-    authUser?.email && normalizedAllowedAdmins.includes(authUser.email.trim().toLowerCase())
+    currentUserEmail && normalizedAllowedAdmins.includes(currentUserEmail)
   );
 
-  // 관리자 화면 전환은 지정된 관리자 Google 계정만 허용
   const handleRoleSwitchClick = (e) => {
     popBbyong('bbyong', e, 'role-btn');
 
@@ -751,7 +752,7 @@ export default function App() {
       return;
     }
 
-    if (!authUser?.email) {
+    if (!currentUserEmail) {
       setGuestNotice('지정된 관리자 Google 계정으로 먼저 로그인해 주세요.');
       return;
     }
@@ -800,11 +801,14 @@ export default function App() {
       user.user_metadata?.name ||
       user.email?.split('@')[0] ||
       '다이버';
+    const userEmailLower = (user.email || '').trim().toLowerCase();
 
     let isFirstSignup = false;
     setMembers((prev) => {
       const idx = prev.findIndex(
-        (m) => m.id === user.id || (user.email && m.email === user.email)
+        (m) =>
+          m.id === user.id ||
+          (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
       );
       if (idx >= 0) {
         const target = prev[idx];
@@ -890,13 +894,9 @@ export default function App() {
     popBbyong('bbyong', e, 'google-auth-btn');
 
     if (!isSupabaseConfigured || !supabase) {
-      const demoUser = {
-        id: 'google-demo-user',
-        email: 'ocean51.member@gmail.com',
-        user_metadata: { full_name: '디오션 회원' }
-      };
-      setAuthUser(demoUser);
-      applyAuthenticatedMember(demoUser);
+      setGuestNotice(
+        'Supabase 환경 변수(VITE_SUPABASE_URL, 키)가 설정되지 않아 Google 로그인을 시작할 수 없습니다.'
+      );
       return;
     }
 
@@ -919,8 +919,8 @@ export default function App() {
     }
     setAuthUser(null);
     setIsLoggedInSession(false);
-    setMemberType('guest');
     setRoleView('student');
+    setMemberType('guest');
   };
 
   const openNicknameModal = (e) => {
@@ -937,7 +937,8 @@ export default function App() {
     setNickname(cleaned);
     setMembers((prev) =>
       prev.map((m) =>
-        m.id === selectedMemberId || (authUser && m.email === authUser.email)
+        m.id === selectedMemberId ||
+        (currentUserEmail && (m.email || '').trim().toLowerCase() === currentUserEmail)
           ? { ...m, nickname: cleaned, name: cleaned }
           : m
       )
@@ -1017,7 +1018,9 @@ export default function App() {
   const getActiveRequesterMember = () => {
     if (authUser) {
       const matched = members.find(
-        (m) => m.id === authUser.id || (authUser.email && m.email === authUser.email)
+        (m) =>
+          m.id === authUser.id ||
+          (currentUserEmail && (m.email || '').trim().toLowerCase() === currentUserEmail)
       );
       if (matched) return matched;
       return {
@@ -1064,6 +1067,7 @@ export default function App() {
   const handleDecideChargeRequest = (reqId, decision, e) => {
     const targetReq = chargeRequests.find((r) => r.id === reqId);
     if (!targetReq) return;
+    const reqEmailLower = (targetReq.memberEmail || '').trim().toLowerCase();
 
     setChargeRequests((prev) =>
       prev.map((r) => (r.id === reqId ? { ...r, status: decision } : r))
@@ -1074,7 +1078,7 @@ export default function App() {
       setMembers((prev) =>
         prev.map((m) =>
           m.id === targetReq.memberId ||
-          (targetReq.memberEmail && m.email === targetReq.memberEmail)
+          (reqEmailLower && (m.email || '').trim().toLowerCase() === reqEmailLower)
             ? { ...m, oceanPass: (m.oceanPass || 0) + addQty }
             : m
         )
@@ -1083,7 +1087,7 @@ export default function App() {
       const isCurrentMember =
         !authUser ||
         authUser.id === targetReq.memberId ||
-        (targetReq.memberEmail && authUser.email === targetReq.memberEmail) ||
+        (reqEmailLower && currentUserEmail === reqEmailLower) ||
         selectedMemberId === targetReq.memberId;
 
       if (isCurrentMember) {
@@ -1114,6 +1118,7 @@ export default function App() {
     if (targetMember) {
       const updatedOp = (targetMember.oceanPass || 0) + addOp;
       const updatedSp = (targetMember.servicePass || 0) + addSp;
+      const targetEmailLower = (targetMember.email || '').trim().toLowerCase();
 
       setMembers((prev) =>
         prev.map((m) =>
@@ -1131,7 +1136,7 @@ export default function App() {
       if (
         !authUser ||
         authUser.id === targetMember.id ||
-        authUser.email === targetMember.email
+        (targetEmailLower && currentUserEmail === targetEmailLower)
       ) {
         setOceanPass(updatedOp);
         setServicePass(updatedSp);
@@ -1157,6 +1162,7 @@ export default function App() {
     if (targetMember) {
       const updatedOp = Math.max(0, (targetMember.oceanPass || 0) - subOp);
       const updatedSp = Math.max(0, (targetMember.servicePass || 0) - subSp);
+      const targetEmailLower = (targetMember.email || '').trim().toLowerCase();
 
       setMembers((prev) =>
         prev.map((m) =>
@@ -1173,7 +1179,7 @@ export default function App() {
       if (
         !authUser ||
         authUser.id === targetMember.id ||
-        authUser.email === targetMember.email
+        (targetEmailLower && currentUserEmail === targetEmailLower)
       ) {
         setOceanPass(updatedOp);
         setServicePass(updatedSp);
@@ -1465,7 +1471,8 @@ export default function App() {
     setOceanPass(nextOp);
     setMembers((prev) =>
       prev.map((m) =>
-        m.id === selectedMemberId || (authUser && m.email === authUser.email)
+        m.id === selectedMemberId ||
+        (currentUserEmail && (m.email || '').trim().toLowerCase() === currentUserEmail)
           ? { ...m, oceanPass: nextOp }
           : m
       )
@@ -1525,7 +1532,8 @@ export default function App() {
     setOceanPass(nextOp);
     setMembers((prev) =>
       prev.map((m) =>
-        m.id === selectedMemberId || (authUser && m.email === authUser.email)
+        m.id === selectedMemberId ||
+        (currentUserEmail && (m.email || '').trim().toLowerCase() === currentUserEmail)
           ? { ...m, oceanPass: nextOp, servicePass: nextSp }
           : m
       )
