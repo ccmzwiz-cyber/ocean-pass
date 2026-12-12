@@ -3093,7 +3093,7 @@ export default function App() {
                 </div>
               )}
 
-              {roleView === 'student' && activeBookings.length > 0 && (
+              {roleView === 'student' && isLoggedInSession && activeBookings.length > 0 && (
                 <div className="bg-slate-900/95 border border-cyan-400/40 rounded-2xl p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-cyan-300">
