@@ -1637,6 +1637,14 @@ export default function App() {
     popBbyong('approve', e, `cns-reply-${consultId}`);
   };
 
+  const handleDeleteConsultation = (consultId, e) => {
+    popBbyong('change', e, `cns-del-${consultId}`);
+    if (openConsultReplyId === consultId) {
+      setOpenConsultReplyId(null);
+    }
+    setConsultations((prev) => prev.filter((c) => c.id !== consultId));
+  };
+
   const handleApplyLessonWithOp = (e) => {
     if (blockRestrictedGuestAction('강습 신청', e)) return;
     if (roleView === 'student' && isSelectedDatePast) {
@@ -2037,6 +2045,14 @@ export default function App() {
     }
   };
 
+  const isTourQuotaFull = (tourItem) => {
+    if (!tourItem || tourItem.unlimited) return false;
+    const cap = Number(tourItem.capacity);
+    if (!Number.isFinite(cap) || cap <= 0) return false;
+    const enrolled = Math.max(0, Number(tourItem.enrolled) || 0);
+    return enrolled >= cap;
+  };
+
   const openTourRequestModal = (tourItem, e, forceWaitlist = false) => {
     if (blockRestrictedGuestAction('투어 참여 신청', e)) return;
     const endMatch = [...String(tourItem.period || '').matchAll(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/g)];
@@ -2050,10 +2066,8 @@ export default function App() {
       return;
     }
     if (tourItem.status !== 'published') return;
-    const remaining = tourItem.unlimited
-      ? 99
-      : Math.max(0, (tourItem.capacity || 1) - (tourItem.enrolled || 0));
-    const isWaitlistMode = forceWaitlist || (!tourItem.unlimited && remaining <= 0);
+    const fullNow = isTourQuotaFull(tourItem);
+    const isWaitlistMode = forceWaitlist || fullNow;
 
     popBbyong('request', e, `open-tour-req-${tourItem.id}`);
     setActiveTourRequest(tourItem);
@@ -2070,11 +2084,14 @@ export default function App() {
     if (!activeTourRequest) return;
 
     const reqCount = Math.max(1, Number(tourReqPeopleCount) || 1);
-    const remaining = activeTourRequest.unlimited
-      ? 99
-      : Math.max(0, (activeTourRequest.capacity || 1) - (activeTourRequest.enrolled || 0));
-    const isWaitlistSubmission =
-      tourReqIsWaitlist || (!activeTourRequest.unlimited && reqCount > remaining);
+    const cap = Number(activeTourRequest.capacity);
+    const enrolled = Math.max(0, Number(activeTourRequest.enrolled) || 0);
+    const exceedsCap =
+      !activeTourRequest.unlimited &&
+      Number.isFinite(cap) &&
+      cap > 0 &&
+      enrolled + reqCount > cap;
+    const isWaitlistSubmission = tourReqIsWaitlist || exceedsCap;
 
     const applicant = tourReqName.trim() || currentParticipantName;
     const phoneText = tourReqPhone.trim() || '-';
@@ -3356,7 +3373,7 @@ export default function App() {
                                     </span>
                                   </div>
 
-                                  <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="flex items-center gap-1 shrink-0">
                                     <span className="text-[10px] text-slate-400">
                                       {formatMonthDayWeekday(cns.date)}
                                     </span>
@@ -3366,6 +3383,13 @@ export default function App() {
                                       className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-cyan-200"
                                     >
                                       {isCardOpen ? '접기 ▲' : '펼치기 ▼'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleDeleteConsultation(cns.id, e)}
+                                      className="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-[10px] font-black text-rose-200 border border-rose-500/40"
+                                    >
+                                      삭제
                                     </button>
                                   </div>
                                 </div>
@@ -4341,8 +4365,8 @@ export default function App() {
                       lastDate &&
                         isPastDateKey(buildDateKey(Number(lastDate[1]), Number(lastDate[2]), Number(lastDate[3])))
                     );
-                    const enrolledCount = tr.enrolled || 0;
-                    const isFull = !tr.unlimited && enrolledCount >= (tr.capacity || 0);
+                    const enrolledCount = Math.max(0, Number(tr.enrolled) || 0);
+                    const isFull = isTourQuotaFull(tr);
                     const quotaLabel = tr.unlimited
                       ? `인원 제한 없음 (현재 ${enrolledCount}명)`
                       : `인원 ${enrolledCount}/${tr.capacity || 8}명`;
@@ -4471,7 +4495,7 @@ export default function App() {
                               ? `${TOUR_STATUS_LABELS[tr.status]} 상태 투어`
                               : isFull
                               ? '🔥모집 마감! 참여 가능 여부 문의 요청!🌊'
-                              : '✨ 투어 참여 요청'}
+                              : '투어 참여 요청 🔥'}
                           </button>
                         )}
                       </div>
