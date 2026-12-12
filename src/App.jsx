@@ -407,21 +407,30 @@ const INITIAL_TOURS = [
     title: '발리 누사페니다 만타 & 드리프트 투어',
     period: '2026.12.26 ~ 2026.12.28',
     description: '만타레이 포인트와 크리스탈 베이 중심 3일 집중 펀다이빙 투어입니다.',
-    status: 'published'
+    status: 'published',
+    unlimited: false,
+    capacity: 8,
+    enrolled: 0
   },
   {
     id: 'tour-2',
     title: '연말 스페셜 펀다이빙 투어',
     period: '2026.12.29 ~ 2026.12.31',
     description: '시즌 마무리 투어로, 해당 기간에는 투어 일정이 캘린더에 함께 표시됩니다.',
-    status: 'published'
+    status: 'published',
+    unlimited: true,
+    capacity: null,
+    enrolled: 0
   },
   {
     id: 'tour-past',
     title: '12월 초 시즌 오프닝 펀다이빙',
     period: '2026.12.05 ~ 2026.12.06',
     description: '완료된 지난 투어 기록입니다.',
-    status: 'past'
+    status: 'past',
+    unlimited: false,
+    capacity: 6,
+    enrolled: 4
   }
 ];
 
@@ -473,6 +482,7 @@ const INITIAL_CONSULTATIONS = [
   {
     id: 'cns-init-1',
     date: '2026-12-12',
+    category: 'course',
     courseName: '★ Level 1+2 · 290,000원',
     analogText: '성명:\n연락처:\n등록 상담 코스: ★ Level 1+2 (290,000원)',
     isGuest: false,
@@ -736,7 +746,6 @@ export default function App() {
   const [selectedCourseId, setSelectedCourseId] = useState('fd-lv12');
   const [selectedSlotId, setSelectedSlotId] = useState('slot-1');
   const [selectedVenueId, setSelectedVenueId] = useState('suwon');
-  const [peopleCount, setPeopleCount] = useState(2);
 
   const [oceanPass, setOceanPass] = useState(() => {
     const v = readStorageJson(STORAGE_KEYS.oceanPass, 0);
@@ -778,6 +787,9 @@ export default function App() {
   const [consultations, setConsultations] = useState(() =>
     readStorageJson(STORAGE_KEYS.consultations, INITIAL_CONSULTATIONS)
   );
+  const [openAllAdminInquiriesBox, setOpenAllAdminInquiriesBox] = useState(true);
+  const [adminInquiryPage, setAdminInquiryPage] = useState(1);
+  const [manualInquiryToggleMap, setManualInquiryToggleMap] = useState({});
   const [openConsultReplyId, setOpenConsultReplyId] = useState(null);
   const [consultReplyInputs, setConsultReplyInputs] = useState({});
 
@@ -795,6 +807,16 @@ export default function App() {
   const [tourTitle, setTourTitle] = useState('');
   const [tourPeriod, setTourPeriod] = useState('2026.12.22 ~ 2026.12.24');
   const [tourDesc, setTourDesc] = useState('');
+  const [tourUnlimited, setTourUnlimited] = useState(false);
+  const [tourCapacity, setTourCapacity] = useState(8);
+  const [tourInitialEnrolled, setTourInitialEnrolled] = useState(0);
+
+  const [activeTourRequest, setActiveTourRequest] = useState(null);
+  const [tourReqIsWaitlist, setTourReqIsWaitlist] = useState(false);
+  const [tourReqPeopleCount, setTourReqPeopleCount] = useState(1);
+  const [tourReqName, setTourReqName] = useState('');
+  const [tourReqPhone, setTourReqPhone] = useState('');
+  const [tourReqInquiry, setTourReqInquiry] = useState('');
 
   const [bookings, setBookings] = useState(() =>
     readStorageJson(STORAGE_KEYS.bookings, INITIAL_BOOKINGS)
@@ -1572,6 +1594,7 @@ export default function App() {
     const newConsult = {
       id: `cns-${Date.now()}`,
       date: selectedDateKey,
+      category: 'course',
       courseName: `${consultCourse.name} · ${consultCourse.base2Price}`,
       analogText: analogConsultText.trim(),
       isGuest,
@@ -1580,8 +1603,24 @@ export default function App() {
       adminReply: ''
     };
     setConsultations((prev) => [newConsult, ...prev]);
+    setAdminInquiryPage(1);
     setConsultSubmitted(true);
     popBbyong('request', e, 'consult-submit');
+  };
+
+  const isInquiryExpanded = (cns) => {
+    if (Object.prototype.hasOwnProperty.call(manualInquiryToggleMap, cns.id)) {
+      return Boolean(manualInquiryToggleMap[cns.id]);
+    }
+    return !Boolean(cns.adminReply && cns.adminReply.trim());
+  };
+
+  const toggleInquiryCardOpen = (cns) => {
+    const currentlyOpen = isInquiryExpanded(cns);
+    setManualInquiryToggleMap((prev) => ({
+      ...prev,
+      [cns.id]: !currentlyOpen
+    }));
   };
 
   const handleSaveConsultReply = (consultId, e) => {
@@ -1590,6 +1629,10 @@ export default function App() {
     setConsultations((prev) =>
       prev.map((c) => (c.id === consultId ? { ...c, adminReply: draft } : c))
     );
+    setManualInquiryToggleMap((prev) => ({
+      ...prev,
+      [consultId]: false
+    }));
     setOpenConsultReplyId(null);
     popBbyong('approve', e, `cns-reply-${consultId}`);
   };
@@ -1913,16 +1956,22 @@ export default function App() {
   const handleAddTour = (e) => {
     e.preventDefault();
     if (!tourTitle.trim() || !tourPeriod.trim()) return;
+    const numericCap = Math.max(1, Number(tourCapacity) || 1);
+    const numericEnrolled = Math.max(0, Number(tourInitialEnrolled) || 0);
     const created = {
       id: `tour-${Date.now()}`,
       title: tourTitle.trim(),
       period: tourPeriod.trim(),
       description: tourDesc.trim() || '상세 일정은 신청 후 안내드립니다.',
-      status: 'published'
+      status: 'published',
+      unlimited: tourUnlimited,
+      capacity: tourUnlimited ? null : numericCap,
+      enrolled: numericEnrolled
     };
     setTours((prev) => [created, ...prev]);
     setTourTitle('');
     setTourDesc('');
+    setTourInitialEnrolled(0);
     popBbyong('approve', e, created.id);
   };
 
@@ -1930,6 +1979,44 @@ export default function App() {
     popBbyong('bbyong', e, `tour-st-${tourId}-${nextStatus}`);
     setTours((prev) =>
       prev.map((tr) => (tr.id === tourId ? { ...tr, status: nextStatus } : tr))
+    );
+  };
+
+  const toggleTourUnlimited = (tourId, e) => {
+    popBbyong('bbyong', e, `tour-unlim-${tourId}`);
+    setTours((prev) =>
+      prev.map((tr) => {
+        if (tr.id !== tourId) return tr;
+        const nextUnlimited = !tr.unlimited;
+        return {
+          ...tr,
+          unlimited: nextUnlimited,
+          capacity: nextUnlimited ? null : Math.max(tr.capacity || 8, tr.enrolled || 1, 1)
+        };
+      })
+    );
+  };
+
+  const setTourEnrolledManual = (tourId, nextValRaw) => {
+    const nextEnrolled = Math.max(0, Number(nextValRaw) || 0);
+    setTours((prev) =>
+      prev.map((tr) => (tr.id === tourId ? { ...tr, enrolled: nextEnrolled } : tr))
+    );
+  };
+
+  const stepTourEnrolledManual = (tourId, delta, e) => {
+    popBbyong('bbyong', e, `tour-enr-step-${tourId}-${delta}`);
+    setTours((prev) =>
+      prev.map((tr) =>
+        tr.id === tourId ? { ...tr, enrolled: Math.max(0, (tr.enrolled || 0) + delta) } : tr
+      )
+    );
+  };
+
+  const updateTourCapacity = (tourId, nextCapRaw) => {
+    const nextCap = Math.max(1, Number(nextCapRaw) || 1);
+    setTours((prev) =>
+      prev.map((tr) => (tr.id === tourId ? { ...tr, unlimited: false, capacity: nextCap } : tr))
     );
   };
 
@@ -1950,7 +2037,7 @@ export default function App() {
     }
   };
 
-  const handleRequestTour = (tourItem, e) => {
+  const openTourRequestModal = (tourItem, e, forceWaitlist = false) => {
     if (blockRestrictedGuestAction('투어 참여 신청', e)) return;
     const endMatch = [...String(tourItem.period || '').matchAll(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/g)];
     const lastDate = endMatch.length > 0 ? endMatch[endMatch.length - 1] : null;
@@ -1963,22 +2050,81 @@ export default function App() {
       return;
     }
     if (tourItem.status !== 'published') return;
-    const newReq = {
+    const remaining = tourItem.unlimited
+      ? 99
+      : Math.max(0, (tourItem.capacity || 1) - (tourItem.enrolled || 0));
+    const isWaitlistMode = forceWaitlist || (!tourItem.unlimited && remaining <= 0);
+
+    popBbyong('request', e, `open-tour-req-${tourItem.id}`);
+    setActiveTourRequest(tourItem);
+    setTourReqIsWaitlist(isWaitlistMode);
+    setTourReqPeopleCount(1);
+    setTourReqName(nickname || (authUser ? currentParticipantName : ''));
+    setTourReqPhone('');
+    setTourReqInquiry('');
+    setModal('tourRequest');
+  };
+
+  const handleSubmitTourRequest = (e) => {
+    e.preventDefault();
+    if (!activeTourRequest) return;
+
+    const reqCount = Math.max(1, Number(tourReqPeopleCount) || 1);
+    const remaining = activeTourRequest.unlimited
+      ? 99
+      : Math.max(0, (activeTourRequest.capacity || 1) - (activeTourRequest.enrolled || 0));
+    const isWaitlistSubmission =
+      tourReqIsWaitlist || (!activeTourRequest.unlimited && reqCount > remaining);
+
+    const applicant = tourReqName.trim() || currentParticipantName;
+    const phoneText = tourReqPhone.trim() || '-';
+    const inquiryText =
+      tourReqInquiry.trim() || (isWaitlistSubmission ? '투어 대기 요청' : '투어 참여 요청');
+
+    const newBooking = {
       id: `bk-${Date.now()}`,
-      date: tourItem.period,
-      applicantName: currentParticipantName,
+      tourId: activeTourRequest.id,
+      date: activeTourRequest.period,
+      applicantName: applicant,
       category: 'tour',
-      customTitle: tourItem.title,
+      customTitle: isWaitlistSubmission
+        ? `[대기] ${activeTourRequest.title}`
+        : activeTourRequest.title,
+      isWaitlist: isWaitlistSubmission,
       isSpecial: true,
       slotId: 'slot-1',
       venueId: selectedVenueId,
-      peopleCount,
+      peopleCount: reqCount,
       opSpent: 0,
       status: 'pending',
       consultRequired: false
     };
-    setBookings((prev) => [newReq, ...prev]);
-    popBbyong('request', e, tourItem.id);
+
+    const linkedConsult = {
+      id: `cns-${Date.now()}`,
+      date: TODAY_DATE_KEY,
+      category: 'tour',
+      courseName: `[투어${isWaitlistSubmission ? ' 대기' : ''}] ${activeTourRequest.title} (${reqCount}명)`,
+      analogText: `성명: ${applicant}\n연락처: ${phoneText}\n투어: ${activeTourRequest.title} (${reqCount}명)${isWaitlistSubmission ? ' · 대기 요청' : ''}\n문의사항: ${inquiryText}`,
+      isGuest,
+      userEmail: authUser?.email || null,
+      status: 'pending',
+      adminReply: ''
+    };
+
+    setBookings((prev) => [newBooking, ...prev]);
+    setConsultations((prev) => [linkedConsult, ...prev]);
+    setAdminInquiryPage(1);
+
+    setModal(null);
+    setActiveTourRequest(null);
+    setTourReqIsWaitlist(false);
+    setGuestNotice(
+      isWaitlistSubmission
+        ? '정원 초과로 투어 대기 요청 및 상담 신청이 접수되었습니다.'
+        : '투어 참여 요청 및 상담 신청이 접수되었습니다.'
+    );
+    popBbyong('request', e, 'submit-tour-req-btn');
   };
 
   const handleDecision = (bookingId, decision, e) => {
@@ -2024,11 +2170,11 @@ export default function App() {
     popBbyong('attend', e, bookingId);
   };
 
-  const renderStatusBadge = (status, isTrainingPassFree = false) => {
+  const renderStatusBadge = (status, isTrainingPassFree = false, isWaitlist = false) => {
     if (status === 'pending') {
       return (
         <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
-          승인 대기
+          {isWaitlist ? '⏳ 대기 요청' : '승인 대기'}
         </span>
       );
     }
@@ -2159,7 +2305,7 @@ export default function App() {
                       </span>
                     </div>
                   </div>
-                  {renderStatusBadge(bk.status, false)}
+                  {renderStatusBadge(bk.status, false, Boolean(bk.isWaitlist))}
                 </div>
 
                 {bk.status === 'pending' && !isGuest && roleView === 'student' && (
@@ -2264,10 +2410,11 @@ export default function App() {
                   </div>
                   <div className="text-[10px] text-cyan-300 font-bold">
                     {dateText} · {getVenueObj(spItem.venueId).shortName}
+                    {spItem.peopleCount ? ` · ${spItem.peopleCount}명` : ''}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {renderStatusBadge(spItem.status, isTrainingItem)}
+                  {renderStatusBadge(spItem.status, isTrainingItem, Boolean(spItem.isWaitlist))}
                   {!isGuest && roleView === 'student' && isTrainingItem && (
                     <button
                       type="button"
@@ -2704,6 +2851,14 @@ export default function App() {
     safeScubaPage * pageSize
   );
 
+  const inquiryPageSize = 4;
+  const totalInquiryPages = Math.max(1, Math.ceil(consultations.length / inquiryPageSize));
+  const safeInquiryPage = Math.min(adminInquiryPage, totalInquiryPages);
+  const pagedConsultations = consultations.slice(
+    (safeInquiryPage - 1) * inquiryPageSize,
+    safeInquiryPage * inquiryPageSize
+  );
+
   const filteredTours = tours.filter((tr) => {
     if (roleView === 'student' && (tr.status === 'cancelled' || tr.status === 'hold')) {
       return false;
@@ -2952,7 +3107,7 @@ export default function App() {
                             · {getVenueObj(sb.venueId).shortName}
                           </div>
                         </div>
-                        {renderStatusBadge(sb.status, sb.category === 'training' || Boolean(sb.isSpecial))}
+                        {renderStatusBadge(sb.status, sb.category === 'training' || Boolean(sb.isSpecial), Boolean(sb.isWaitlist))}
                       </div>
                     ))}
                   </div>
@@ -2960,175 +3115,319 @@ export default function App() {
               )}
 
               {roleView === 'admin' && (
-                <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-amber-300">
-                      🛡️ 강습 신청자 & 정기 트레이닝 참여자 현황
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-extrabold text-cyan-200">
-                      강습 신청자 ({currentLessonApplicantsList.length}건)
+                <>
+                  <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-amber-300">
+                        🛡️ 강습 신청자 & 정기 트레이닝 참여자 현황
+                      </span>
                     </div>
-                    {currentLessonApplicantsList.length === 0 ? (
-                      <div className="text-[11px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800">
-                        진행 중인 강습 신청이 없습니다.
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-extrabold text-cyan-200">
+                        강습 신청자 ({currentLessonApplicantsList.length}건)
                       </div>
-                    ) : (
-                      currentLessonApplicantsList.map((item) => (
-                        <div
-                          key={item.id}
-                          className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 text-[11px]"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <span className="font-black text-white">
-                                {item.applicantName || '회원'}
-                              </span>
-                              <span className="text-cyan-300 font-bold ml-1.5">
-                                {item.customTitle || CATEGORY_LABELS[item.category]}
-                              </span>
-                              <div className="text-[10px] text-slate-400">
-                                {item.category === 'tour'
-                                  ? formatPeriodWithoutYear(item.date)
-                                  : formatMonthDayWeekday(item.date)}{' '}
-                                · {getVenueObj(item.venueId).shortName} · {item.peopleCount || 1}명
+                      {currentLessonApplicantsList.length === 0 ? (
+                        <div className="text-[11px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                          진행 중인 강습 신청이 없습니다.
+                        </div>
+                      ) : (
+                        currentLessonApplicantsList.map((item) => (
+                          <div
+                            key={item.id}
+                            className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 text-[11px]"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="font-black text-white">
+                                  {item.applicantName || '회원'}
+                                </span>
+                                <span className="text-cyan-300 font-bold ml-1.5">
+                                  {item.customTitle || CATEGORY_LABELS[item.category]}
+                                </span>
+                                <div className="text-[10px] text-slate-400">
+                                  {item.category === 'tour'
+                                    ? formatPeriodWithoutYear(item.date)
+                                    : formatMonthDayWeekday(item.date)}{' '}
+                                  · {getVenueObj(item.venueId).shortName} · {item.peopleCount || 1}명
+                                </div>
                               </div>
+                              {renderStatusBadge(item.status, false, Boolean(item.isWaitlist))}
                             </div>
-                            {renderStatusBadge(item.status)}
+                            {item.status === 'pending' && (
+                              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDecision(item.id, 'approved', e)}
+                                  className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]"
+                                >
+                                  수락
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDecision(item.id, 'declined', e)}
+                                  className="py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[11px]"
+                                >
+                                  반려
+                                </button>
+                              </div>
+                            )}
                           </div>
-                          {item.status === 'pending' && (
-                            <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                              <button
-                                type="button"
-                                onClick={(e) => handleDecision(item.id, 'approved', e)}
-                                className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]"
-                              >
-                                수락
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => handleDecision(item.id, 'declined', e)}
-                                className="py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[11px]"
-                              >
-                                반려
-                              </button>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                      <div className="text-[11px] font-extrabold text-cyan-200">
+                        정기 트레이닝 참여 명단
+                      </div>
+                      {activeTrainingsForAdmin.length === 0 ? (
+                        <div className="text-[11px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                          진행·예정된 정기 트레이닝이 없습니다.
+                        </div>
+                      ) : (
+                        activeTrainingsForAdmin.map((tr) => (
+                          <div
+                            key={tr.id}
+                            className="px-2.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1 text-[11px]"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-black text-white truncate">{tr.title}</span>
+                              <span className="text-[10px] font-bold text-cyan-300 shrink-0">
+                                {formatTrainingDateTime12h(tr.date, tr.timeLabel)}
+                              </span>
                             </div>
+                            <div className="text-[10px] text-amber-200 font-bold">
+                              참여자 ({tr.enrolled}명):{' '}
+                              {tr.participants && tr.participants.length > 0
+                                ? tr.participants.join(', ')
+                                : '아직 참여자 없음'}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="pt-1 border-t border-slate-800 space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setOpenArchivedAdminEventsBox((v) => !v)}
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/70 hover:bg-slate-950 border border-slate-800 text-left text-[11px] font-extrabold text-slate-300 transition"
+                      >
+                        <span>🗂️ 지난·취소 일정 관리 ({totalArchivedAdminCount}건)</span>
+                        <span className="text-[10px] text-slate-400">
+                          {openArchivedAdminEventsBox ? '접기 ▲' : '펼치기 ▼'}
+                        </span>
+                      </button>
+
+                      {openArchivedAdminEventsBox && (
+                        <div className="space-y-1.5 pt-0.5">
+                          {totalArchivedAdminCount === 0 ? (
+                            <div className="text-[10px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                              지난 일정이나 취소된 일정이 없습니다.
+                            </div>
+                          ) : (
+                            <>
+                              {archivedBookingsList.map((ab) => (
+                                <div
+                                  key={ab.id}
+                                  className="px-2.5 py-2 rounded-xl bg-slate-950/85 border border-slate-800 flex items-center justify-between gap-2 text-[10px]"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-slate-200 truncate">
+                                      {ab.applicantName || '회원'} · {ab.customTitle || CATEGORY_LABELS[ab.category]}
+                                    </div>
+                                    <div className="text-slate-400">
+                                      {formatMonthDayWeekday(ab.date)} · {getVenueObj(ab.venueId).shortName} ·{' '}
+                                      {ab.status === 'declined'
+                                        ? '취소/반려'
+                                        : ab.status === 'done'
+                                        ? '출석완료'
+                                        : '지난일정'}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleRemoveArchivedBooking(ab.id, e)}
+                                    className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black shrink-0"
+                                  >
+                                    삭제
+                                  </button>
+                                </div>
+                              ))}
+
+                              {pastTrainingsList.map((pt) => (
+                                <div
+                                  key={pt.id}
+                                  className="px-2.5 py-2 rounded-xl bg-slate-950/85 border border-slate-800 flex items-center justify-between gap-2 text-[10px]"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-slate-200 truncate">
+                                      [트레이닝] {pt.title}
+                                    </div>
+                                    <div className="text-slate-400">
+                                      {formatTrainingDateTime12h(pt.date, pt.timeLabel)} ·{' '}
+                                      {!pt.isOpen ? '마감/취소' : '지난일정'}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleDeleteTraining(pt, e)}
+                                    className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black shrink-0"
+                                  >
+                                    삭제
+                                  </button>
+                                </div>
+                              ))}
+                            </>
                           )}
                         </div>
-                      ))
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5 pt-1 border-t border-slate-800">
-                    <div className="text-[11px] font-extrabold text-cyan-200">
-                      정기 트레이닝 참여 명단
+                      )}
                     </div>
-                    {activeTrainingsForAdmin.length === 0 ? (
-                      <div className="text-[11px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800">
-                        진행·예정된 정기 트레이닝이 없습니다.
-                      </div>
-                    ) : (
-                      activeTrainingsForAdmin.map((tr) => (
-                        <div
-                          key={tr.id}
-                          className="px-2.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1 text-[11px]"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-black text-white truncate">{tr.title}</span>
-                            <span className="text-[10px] font-bold text-cyan-300 shrink-0">
-                              {formatTrainingDateTime12h(tr.date, tr.timeLabel)}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-amber-200 font-bold">
-                            참여자 ({tr.enrolled}명):{' '}
-                            {tr.participants && tr.participants.length > 0
-                              ? tr.participants.join(', ')
-                              : '아직 참여자 없음'}
-                          </div>
-                        </div>
-                      ))
-                    )}
                   </div>
 
-                  <div className="pt-1 border-t border-slate-800 space-y-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setOpenArchivedAdminEventsBox((v) => !v)}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/70 hover:bg-slate-950 border border-slate-800 text-left text-[11px] font-extrabold text-slate-300 transition"
-                    >
-                      <span>🗂️ 지난·취소 일정 관리 ({totalArchivedAdminCount}건)</span>
-                      <span className="text-[10px] text-slate-400">
-                        {openArchivedAdminEventsBox ? '접기 ▲' : '펼치기 ▼'}
-                      </span>
-                    </button>
+                  <div className="bg-slate-900/95 border border-cyan-400/40 rounded-2xl p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOpenAllAdminInquiriesBox((v) => !v)}
+                        className="flex-1 flex items-center justify-between text-left text-xs font-black text-cyan-300"
+                      >
+                        <span>💬 전체 문의 내역 ({consultations.length}건)</span>
+                        <span className="text-[10px] text-slate-400">
+                          {openAllAdminInquiriesBox ? '접기 ▲' : '펼치기 ▼'}
+                        </span>
+                      </button>
 
-                    {openArchivedAdminEventsBox && (
+                      {openAllAdminInquiriesBox && totalInquiryPages > 1 && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={safeInquiryPage <= 1}
+                            onClick={() => setAdminInquiryPage((p) => Math.max(1, p - 1))}
+                            className="px-1.5 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
+                          >
+                            ‹ 이전
+                          </button>
+                          <span className="text-[10px] font-bold text-slate-300">
+                            {safeInquiryPage}/{totalInquiryPages}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={safeInquiryPage >= totalInquiryPages}
+                            onClick={() => setAdminInquiryPage((p) => Math.min(totalInquiryPages, p + 1))}
+                            className="px-1.5 py-0.5 rounded bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
+                          >
+                            다음 ›
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {openAllAdminInquiriesBox && (
                       <div className="space-y-1.5 pt-0.5">
-                        {totalArchivedAdminCount === 0 ? (
-                          <div className="text-[10px] text-slate-400 px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
-                            지난 일정이나 취소된 일정이 없습니다.
+                        {pagedConsultations.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 px-2.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800">
+                            접수된 문의가 없습니다.
                           </div>
                         ) : (
-                          <>
-                            {archivedBookingsList.map((ab) => (
+                          pagedConsultations.map((cns) => {
+                            const hasReply = Boolean(cns.adminReply && cns.adminReply.trim());
+                            const isCardOpen = isInquiryExpanded(cns);
+                            return (
                               <div
-                                key={ab.id}
-                                className="px-2.5 py-2 rounded-xl bg-slate-950/85 border border-slate-800 flex items-center justify-between gap-2 text-[10px]"
+                                key={cns.id}
+                                className="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5 text-[11px]"
                               >
-                                <div className="min-w-0">
-                                  <div className="font-bold text-slate-200 truncate">
-                                    {ab.applicantName || '회원'} · {ab.customTitle || CATEGORY_LABELS[ab.category]}
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-extrabold text-white truncate">
+                                      {cns.category === 'tour' ? '🚤 ' : ''}
+                                      {cns.courseName}
+                                    </span>
+                                    <span
+                                      className={`text-[9px] px-1.5 py-0.5 rounded font-black ${
+                                        hasReply
+                                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                                          : 'bg-amber-400/20 text-amber-200 border border-amber-300/30'
+                                      }`}
+                                    >
+                                      {hasReply ? '답장완료' : '미답변'}
+                                    </span>
                                   </div>
-                                  <div className="text-slate-400">
-                                    {formatMonthDayWeekday(ab.date)} · {getVenueObj(ab.venueId).shortName} ·{' '}
-                                    {ab.status === 'declined'
-                                      ? '취소/반려'
-                                      : ab.status === 'done'
-                                      ? '출석완료'
-                                      : '지난일정'}
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleRemoveArchivedBooking(ab.id, e)}
-                                  className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black shrink-0"
-                                >
-                                  삭제
-                                </button>
-                              </div>
-                            ))}
 
-                            {pastTrainingsList.map((pt) => (
-                              <div
-                                key={pt.id}
-                                className="px-2.5 py-2 rounded-xl bg-slate-950/85 border border-slate-800 flex items-center justify-between gap-2 text-[10px]"
-                              >
-                                <div className="min-w-0">
-                                  <div className="font-bold text-slate-200 truncate">
-                                    [트레이닝] {pt.title}
-                                  </div>
-                                  <div className="text-slate-400">
-                                    {formatTrainingDateTime12h(pt.date, pt.timeLabel)} ·{' '}
-                                    {!pt.isOpen ? '마감/취소' : '지난일정'}
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span className="text-[10px] text-slate-400">
+                                      {formatMonthDayWeekday(cns.date)}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleInquiryCardOpen(cns)}
+                                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-black text-cyan-200"
+                                    >
+                                      {isCardOpen ? '접기 ▲' : '펼치기 ▼'}
+                                    </button>
                                   </div>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleDeleteTraining(pt, e)}
-                                  className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black shrink-0"
-                                >
-                                  삭제
-                                </button>
+
+                                {isCardOpen && (
+                                  <div className="space-y-1.5 pt-0.5">
+                                    <pre className="whitespace-pre-wrap font-sans text-slate-200 bg-slate-900/90 p-2 rounded-lg border border-slate-800/80 text-[11px]">
+                                      {cns.analogText}
+                                    </pre>
+
+                                    {hasReply && (
+                                      <div className="px-2.5 py-1.5 rounded-lg bg-emerald-950/35 border border-emerald-400/30 text-[10px] text-cyan-200 font-bold">
+                                        ↳ 답변: {cns.adminReply}
+                                      </div>
+                                    )}
+
+                                    <div className="pt-0.5 flex justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOpenConsultReplyId((prev) => (prev === cns.id ? null : cns.id));
+                                          setConsultReplyInputs((prev) => ({
+                                            ...prev,
+                                            [cns.id]: prev[cns.id] ?? cns.adminReply ?? ''
+                                          }));
+                                        }}
+                                        className="px-2 py-0.5 rounded bg-amber-300/20 text-amber-200 border border-amber-300/35 text-[10px] font-black"
+                                      >
+                                        답장 메모
+                                      </button>
+                                    </div>
+
+                                    {openConsultReplyId === cns.id && (
+                                      <div className="pt-1 space-y-1">
+                                        <input
+                                          type="text"
+                                          value={consultReplyInputs[cns.id] ?? ''}
+                                          onChange={(e) =>
+                                            setConsultReplyInputs((prev) => ({ ...prev, [cns.id]: e.target.value }))
+                                          }
+                                          placeholder="답장 메모 입력"
+                                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={(e) => handleSaveConsultReply(cns.id, e)}
+                                          className="w-full py-1 rounded-lg bg-amber-300 text-slate-950 font-black text-[10px]"
+                                        >
+                                          저장
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
                               </div>
-                            ))}
-                          </>
+                            );
+                          })
                         )}
                       </div>
                     )}
                   </div>
-                </div>
+                </>
               )}
 
               <div className="bg-gradient-to-br from-cyan-950/90 via-slate-900 to-indigo-950/80 border border-cyan-400/35 rounded-2xl p-4 space-y-3 shadow-[0_0_24px_rgba(34,211,238,0.14)]">
@@ -3688,7 +3987,7 @@ export default function App() {
                           min="0"
                           value={deductSpInput}
                           onChange={(e) => setDeductSpInput(e.target.value)}
-                          className="w-12 bg-slate-900 border border-rose-500/25 rounded px-1.5 py-0.5 text-xs font-black text-white text-center"
+                          className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-black text-white text-center"
                         />
                       </div>
                     </div>
@@ -3777,7 +4076,10 @@ export default function App() {
                         className="p-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1 text-[11px]"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-extrabold text-white">{cns.courseName}</span>
+                          <span className="font-extrabold text-white">
+                            {cns.category === 'tour' ? '🚤 ' : ''}
+                            {cns.courseName}
+                          </span>
                           <span className="text-[10px] text-slate-400">{formatMonthDayWeekday(cns.date)}</span>
                         </div>
                         <pre className="whitespace-pre-wrap font-sans text-slate-200 bg-slate-900/90 p-2 rounded-lg border border-slate-800/80 text-[11px]">
@@ -3786,39 +4088,6 @@ export default function App() {
                         {cns.adminReply && (
                           <div className="text-[10px] text-cyan-300 font-bold pt-0.5">
                             ↳ 답변: {cns.adminReply}
-                          </div>
-                        )}
-                        {roleView === 'admin' && (
-                          <div className="pt-1 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setOpenConsultReplyId((prev) => (prev === cns.id ? null : cns.id))
-                              }
-                              className="px-2 py-0.5 rounded bg-amber-300/20 text-amber-200 border border-amber-300/35 text-[10px] font-black"
-                            >
-                              답장 메모
-                            </button>
-                          </div>
-                        )}
-                        {openConsultReplyId === cns.id && (
-                          <div className="pt-1 space-y-1">
-                            <input
-                              type="text"
-                              value={consultReplyInputs[cns.id] ?? ''}
-                              onChange={(e) =>
-                                setConsultReplyInputs((prev) => ({ ...prev, [cns.id]: e.target.value }))
-                              }
-                              placeholder="상담 답변 메모 입력"
-                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white"
-                            />
-                            <button
-                              type="button"
-                              onClick={(e) => handleSaveConsultReply(cns.id, e)}
-                              className="w-full py-1 rounded-lg bg-amber-300 text-slate-950 font-black text-[10px]"
-                            >
-                              저장
-                            </button>
                           </div>
                         )}
                       </div>
@@ -4009,6 +4278,43 @@ export default function App() {
                     placeholder="투어 기간 (예: 2026.12.22 ~ 2026.12.24)"
                     className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-500"
                   />
+                  <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
+                    <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={tourUnlimited}
+                        onChange={(e) => setTourUnlimited(e.target.checked)}
+                        className="accent-cyan-400"
+                      />
+                      인원 제한 없음
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[11px] text-slate-300 font-bold">현재 인원</span>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={tourInitialEnrolled}
+                          onChange={(e) => setTourInitialEnrolled(e.target.value)}
+                          className="w-14 bg-slate-950 border border-slate-700 rounded-lg px-1.5 py-1 text-xs font-black text-amber-300 text-center"
+                        />
+                      </div>
+                      {!tourUnlimited && (
+                        <div className="flex items-center gap-1">
+                          <span className="text-[11px] text-slate-300 font-bold">정원</span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={tourCapacity}
+                            onChange={(e) => setTourCapacity(e.target.value)}
+                            className="w-14 bg-slate-950 border border-slate-700 rounded-lg px-1.5 py-1 text-xs font-black text-cyan-300 text-center"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
                   <textarea
                     rows={2}
                     value={tourDesc}
@@ -4035,6 +4341,12 @@ export default function App() {
                       lastDate &&
                         isPastDateKey(buildDateKey(Number(lastDate[1]), Number(lastDate[2]), Number(lastDate[3])))
                     );
+                    const enrolledCount = tr.enrolled || 0;
+                    const isFull = !tr.unlimited && enrolledCount >= (tr.capacity || 0);
+                    const quotaLabel = tr.unlimited
+                      ? `인원 제한 없음 (현재 ${enrolledCount}명)`
+                      : `인원 ${enrolledCount}/${tr.capacity || 8}명`;
+
                     return (
                       <div
                         key={tr.id}
@@ -4048,7 +4360,7 @@ export default function App() {
                           <div>
                             <div className="text-xs font-black text-white">{tr.title}</div>
                             <div className="text-[11px] font-bold text-violet-300 mt-0.5">
-                              🗓️ {formatPeriodWithoutYear(tr.period)}
+                              🗓️ {formatPeriodWithoutYear(tr.period)} · <span className="text-cyan-300">{quotaLabel}</span>
                             </div>
                           </div>
                           {renderTourStatusBadge(tr.status)}
@@ -4057,28 +4369,84 @@ export default function App() {
                         <p className="text-xs text-slate-300 leading-relaxed">{tr.description}</p>
 
                         {roleView === 'admin' && (
-                          <div className="grid grid-cols-5 gap-1 pt-1">
-                            {Object.keys(TOUR_STATUS_LABELS).map((stKey) => (
+                          <div className="space-y-1.5 pt-1">
+                            <div className="flex items-center justify-between gap-2 px-1.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-[10px] flex-wrap">
                               <button
-                                key={stKey}
                                 type="button"
-                                onClick={(e) => handleTourStatusChange(tr.id, stKey, e)}
-                                className={`py-1 rounded-lg text-[10px] font-black border transition ${
-                                  tr.status === stKey
-                                    ? 'bg-amber-400 text-slate-950 border-amber-300'
-                                    : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                                onClick={(e) => toggleTourUnlimited(tr.id, e)}
+                                className={`px-2 py-0.5 rounded font-black border ${
+                                  tr.unlimited
+                                    ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                                    : 'bg-slate-800 text-slate-300 border-slate-700'
                                 }`}
                               >
-                                {TOUR_STATUS_LABELS[stKey]}
+                                {tr.unlimited ? '제한 없음 활성' : '정원 제한 중'}
                               </button>
-                            ))}
-                            <button
-                              type="button"
-                              onClick={(e) => handleDeleteTour(tr.id, e)}
-                              className="py-1 rounded-lg text-[10px] font-black border bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border-rose-500/40 transition"
-                            >
-                              삭제
-                            </button>
+
+                              <div className="flex items-center gap-1">
+                                <span className="text-slate-400 font-bold">현재 인원</span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => stepTourEnrolledManual(tr.id, -1, e)}
+                                  className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-black"
+                                >
+                                  -
+                                </button>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  value={enrolledCount}
+                                  onChange={(e) => setTourEnrolledManual(tr.id, e.target.value)}
+                                  className="w-11 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-black text-amber-300 text-center"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={(e) => stepTourEnrolledManual(tr.id, 1, e)}
+                                  className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-black"
+                                >
+                                  +
+                                </button>
+                              </div>
+
+                              {!tr.unlimited && (
+                                <div className="flex items-center gap-1">
+                                  <span className="text-slate-400 font-bold">정원</span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max="100"
+                                    value={tr.capacity || 8}
+                                    onChange={(e) => updateTourCapacity(tr.id, e.target.value)}
+                                    className="w-11 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-black text-cyan-300 text-center"
+                                  />
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-5 gap-1">
+                              {Object.keys(TOUR_STATUS_LABELS).map((stKey) => (
+                                <button
+                                  key={stKey}
+                                  type="button"
+                                  onClick={(e) => handleTourStatusChange(tr.id, stKey, e)}
+                                  className={`py-1 rounded-lg text-[10px] font-black border transition ${
+                                    tr.status === stKey
+                                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                                  }`}
+                                >
+                                  {TOUR_STATUS_LABELS[stKey]}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeleteTour(tr.id, e)}
+                                className="py-1 rounded-lg text-[10px] font-black border bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border-rose-500/40 transition"
+                              >
+                                삭제
+                              </button>
+                            </div>
                           </div>
                         )}
 
@@ -4086,10 +4454,12 @@ export default function App() {
                           <button
                             type="button"
                             disabled={isGuest || isPastTour || tr.status !== 'published'}
-                            onClick={(e) => handleRequestTour(tr, e)}
+                            onClick={(e) => openTourRequestModal(tr, e, isFull)}
                             className={`w-full py-2 rounded-xl font-black text-xs transition ${
                               isGuest || isPastTour || tr.status !== 'published'
                                 ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                : isFull
+                                ? 'bg-amber-300 hover:bg-amber-200 text-slate-950'
                                 : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
                             }`}
                           >
@@ -4097,9 +4467,11 @@ export default function App() {
                               ? '🔒 게스트 투어 불가'
                               : isPastTour
                               ? '지난 일정 예약 불가'
-                              : tr.status === 'published'
-                              ? `✨ 투어 참여 요청 (${peopleCount}명)`
-                              : `${TOUR_STATUS_LABELS[tr.status]} 상태 투어`}
+                              : tr.status !== 'published'
+                              ? `${TOUR_STATUS_LABELS[tr.status]} 상태 투어`
+                              : isFull
+                              ? '🔥모집 마감! 참여 가능 여부 문의 요청!🌊'
+                              : '✨ 투어 참여 요청'}
                           </button>
                         )}
                       </div>
@@ -4546,7 +4918,82 @@ export default function App() {
         {modal && (
           <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-5 z-50">
             <div className="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-2xl bbyong-pop">
-              {modal === 'nickname' ? (
+              {modal === 'tourRequest' && activeTourRequest ? (
+                <form onSubmit={handleSubmitTourRequest} className="space-y-2.5">
+                  <div>
+                    <h3 className="text-sm font-black text-cyan-300">
+                      {tourReqIsWaitlist ? '⏳ 투어 대기 요청' : '🚤 투어 참여 요청'}
+                    </h3>
+                    <p className="text-[11px] text-amber-200 font-bold mt-0.5">
+                      {activeTourRequest.title}
+                      {tourReqIsWaitlist ? ' · 정원 초과 대기 접수' : ''}
+                    </p>
+                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                      문의사항, 성명, 연락처 등을 기입해 주시면 답변 드리겠습니다.
+                    </p>
+                  </div>
+
+                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-300">신청 인원 (명)</span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        required
+                        value={tourReqPeopleCount}
+                        onChange={(e) => setTourReqPeopleCount(e.target.value)}
+                        className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-black text-cyan-300 text-center"
+                      />
+                    </div>
+
+                    <input
+                      type="text"
+                      required
+                      value={tourReqName}
+                      onChange={(e) => setTourReqName(e.target.value)}
+                      placeholder="성명"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500"
+                    />
+
+                    <input
+                      type="text"
+                      required
+                      value={tourReqPhone}
+                      onChange={(e) => setTourReqPhone(e.target.value)}
+                      placeholder="연락처"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500"
+                    />
+
+                    <textarea
+                      rows={3}
+                      required
+                      value={tourReqInquiry}
+                      onChange={(e) => setTourReqInquiry(e.target.value)}
+                      placeholder="문의사항"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs transition"
+                  >
+                    {tourReqIsWaitlist ? '대기 요청 및 상담 등록' : '참여 요청 및 상담 등록'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModal(null);
+                      setActiveTourRequest(null);
+                      setTourReqIsWaitlist(false);
+                    }}
+                    className="w-full py-1 text-xs text-slate-400"
+                  >
+                    닫기
+                  </button>
+                </form>
+              ) : modal === 'nickname' ? (
                 <form onSubmit={handleSaveNickname} className="space-y-2.5 text-center">
                   <div>
                     <div className="text-xl mb-1">🫧✨</div>
