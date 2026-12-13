@@ -124,7 +124,7 @@ const FREEDIVING_COURSES = [
 const SCUBA_COURSES = [
   { id: 'sc-trial', category: 'scuba', name: '스쿠버 체험', scheduleText: '3시간 진행', base2Price: '70,000원', soloAddText: '3시간 진행 · 1인 개인 등록 +30,000원', featured: false },
   { id: 'sc-ow', category: 'scuba', name: '오픈 워터 다이버', scheduleText: '3일 과정', base2Price: '490,000원', soloAddText: '3일 과정 · 1인 개인 등록 +70,000원', featured: false },
-  { id: 'sc-aow', category: 'scuba', name: '어드밴스드 오픈 워터', scheduleText: '2일 과정', base2Price: '450,000원', soloAddText: '2일 과정 · 1인 개인 등록 +100,000원', featured: false },
+  { id: 'sc-aow', category: 'scuba', name: '어드밴스드 오픈 워터', scheduleText: '2일 과정', base2Price: '450,000원', soloAddText: '2일 과정 · 1인 개인 등록 +40,000원', featured: false },
   { id: 'sc-oa', category: 'scuba', name: '★ 오픈+어드 패키지', scheduleText: '5일 과정', base2Price: '890,000원', soloAddText: '5일 과정 · 1인 개인 등록 +100,000원', featured: true }
 ];
 
