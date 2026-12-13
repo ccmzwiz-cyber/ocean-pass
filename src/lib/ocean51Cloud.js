@@ -11,6 +11,7 @@ export function mapMemberRow(row) {
     authUserId: row.auth_user_id,
     email: row.email || '',
     name: row.name || '',
+    grade: row.grade ?? null,
     nickname: row.nickname || '',
     provider: row.provider || 'google',
     oceanPass: row.ocean_pass ?? 0,
@@ -61,7 +62,11 @@ export function mapTourRow(row) {
   return {
     id: row.id,
     title: row.title,
+    version: row.updated_at,
     period: row.period,
+    recruitmentNotice: row.recruitment_notice,
+    depositLabel: row.deposit_label,
+    totalFeeLabel: row.total_fee_label,
     description: row.description || '',
     status: row.status || 'published',
     unlimited: Boolean(row.unlimited),
@@ -73,6 +78,7 @@ export function mapTourRow(row) {
 export function mapConsultationRow(row) {
   return {
     id: row.id,
+    authUserId: row.auth_user_id,
     date: row.inquiry_date,
     category: row.category || 'course',
     courseName: row.course_name || '',
@@ -88,6 +94,8 @@ export function mapChargeRequestRow(row, fallbackTime = '') {
   return {
     id: row.id,
     memberId: row.member_id,
+    authUserId: row.auth_user_id,
+    chargeType: row.charge_type,
     memberName: row.member_name || '',
     memberEmail: row.member_email || '',
     count: row.count ?? 1,
@@ -102,64 +110,57 @@ export function mapChargeRequestRow(row, fallbackTime = '') {
   };
 }
 
-// --- members ---
-export async function upsertMemberCloud(member, authUser) {
-  if (!canSyncCloud(authUser)) return null;
-  const payload = {
-    auth_user_id: authUser.id,
-    email: authUser.email || member.email || null,
-    name: member.name || '',
-    nickname: member.nickname || '',
-    provider: member.provider || 'google',
-    ocean_pass: Math.max(0, Number(member.oceanPass) || 0),
-    service_pass: Math.max(0, Number(member.servicePass) || 0),
-    granted_courses: member.grantedCourses || []
-  };
-
-  const { data, error } = await supabase
-    .from('members')
-    .upsert(payload, { onConflict: 'auth_user_id' })
-    .select()
-    .single();
-
-  if (error) {
-    console.error('[ocean51Cloud] upsertMemberCloud:', error.message);
-    return null;
+async function fetchRows(table, order, owner) {
+  const all = [];
+  const size = 500;
+  for (;;) {
+    let query = supabase.from(table).select('*').order(order, {ascending:false}).order('id');
+    if (owner) query = query.eq('auth_user_id', owner);
+    const {data,error} = await query.range(all.length, all.length + size - 1);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < size) return all;
   }
+}
+
+// --- members ---
+export async function ensureMemberCloud(user) {
+  const { error } = await supabase.from('members').upsert({
+    auth_user_id: user.id,
+    email: user.email,
+    name: user.user_metadata?.full_name || user.email?.split('@')[0] || '회원'
+  }, { onConflict: 'auth_user_id', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export async function saveNicknameCloud(user, nickname) {
+  const { data, error } = await supabase.from('members').update({ nickname, name: nickname })
+    .eq('auth_user_id', user.id).select().single();
+  if (error) throw error;
+  return mapMemberRow(data);
+}
+
+export async function setGradeCloud(id, grade) {
+  const { data, error } = await supabase.rpc('o51_set_grade', { p_id: id, p_grade: grade });
+  if (error) throw error;
   return mapMemberRow(data);
 }
 
 export async function fetchMembersCloud(authUser) {
-  if (!canSyncCloud(authUser)) return null;
-  const { data, error } = await supabase
-    .from('members')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('[ocean51Cloud] fetchMembersCloud:', error.message);
-    return null;
-  }
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const data = await fetchRows('members', 'created_at');
   return (data || []).map(mapMemberRow);
 }
 
 // --- bookings ---
 export async function fetchBookingsCloud(authUser) {
-  if (!canSyncCloud(authUser)) return null;
-  const { data, error } = await supabase
-    .from('bookings')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('[ocean51Cloud] fetchBookingsCloud:', error.message);
-    return null;
-  }
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const data = await fetchRows('bookings', 'created_at');
   return (data || []).map(mapBookingRow);
 }
 
 export async function insertBookingCloud(booking, authUser) {
-  if (!canSyncCloud(authUser)) return null;
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase
     .from('bookings')
     .insert({
@@ -183,15 +184,12 @@ export async function insertBookingCloud(booking, authUser) {
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] insertBookingCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapBookingRow(data);
 }
 
 export async function updateBookingCloud(bookingId, patch) {
-  if (!isSupabaseConfigured || !supabase || !bookingId) return null;
+  if (!isSupabaseConfigured || !supabase || !bookingId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const dbPatch = {};
   if (patch.status !== undefined) dbPatch.status = patch.status;
   if (patch.date !== undefined) dbPatch.booking_date = patch.date;
@@ -204,40 +202,26 @@ export async function updateBookingCloud(bookingId, patch) {
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] updateBookingCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapBookingRow(data);
 }
 
 export async function deleteBookingCloud(bookingId) {
-  if (!isSupabaseConfigured || !supabase || !bookingId) return false;
-  const { error } = await supabase.from('bookings').delete().eq('id', bookingId);
-  if (error) {
-    console.error('[ocean51Cloud] deleteBookingCloud:', error.message);
-    return false;
-  }
+  if (!isSupabaseConfigured || !supabase || !bookingId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const { error } = await supabase.from('bookings').delete().eq('id', bookingId).select('id').single();
+  if (error) throw error;
   return true;
 }
 
 // --- trainings ---
 export async function fetchTrainingsCloud() {
-  if (!isSupabaseConfigured || !supabase) return null;
-  const { data, error } = await supabase
-    .from('trainings')
-    .select('*')
-    .order('training_date', { ascending: false });
-
-  if (error) {
-    console.error('[ocean51Cloud] fetchTrainingsCloud:', error.message);
-    return null;
-  }
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const data = await fetchRows('trainings', 'training_date');
   return (data || []).map(mapTrainingRow);
 }
 
 export async function insertTrainingCloud(tr, authUser) {
-  if (!canSyncCloud(authUser)) return null;
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase
     .from('trainings')
     .insert({
@@ -254,15 +238,12 @@ export async function insertTrainingCloud(tr, authUser) {
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] insertTrainingCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapTrainingRow(data);
 }
 
 export async function updateTrainingCloud(trainingId, patch) {
-  if (!isSupabaseConfigured || !supabase || !trainingId) return null;
+  if (!isSupabaseConfigured || !supabase || !trainingId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const dbPatch = {};
   if (patch.title !== undefined) dbPatch.title = patch.title;
   if (patch.date !== undefined) dbPatch.training_date = patch.date;
@@ -281,45 +262,34 @@ export async function updateTrainingCloud(trainingId, patch) {
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] updateTrainingCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapTrainingRow(data);
 }
 
 export async function deleteTrainingCloud(trainingId) {
-  if (!isSupabaseConfigured || !supabase || !trainingId) return false;
-  const { error } = await supabase.from('trainings').delete().eq('id', trainingId);
-  if (error) {
-    console.error('[ocean51Cloud] deleteTrainingCloud:', error.message);
-    return false;
-  }
+  if (!isSupabaseConfigured || !supabase || !trainingId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const { error } = await supabase.from('trainings').delete().eq('id', trainingId).select('id').single();
+  if (error) throw error;
   return true;
 }
 
 // --- tours ---
 export async function fetchToursCloud() {
-  if (!isSupabaseConfigured || !supabase) return null;
-  const { data, error } = await supabase
-    .from('tours')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('[ocean51Cloud] fetchToursCloud:', error.message);
-    return null;
-  }
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const data = await fetchRows('tours', 'created_at');
   return (data || []).map(mapTourRow);
 }
 
 export async function insertTourCloud(tour, authUser) {
-  if (!canSyncCloud(authUser)) return null;
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase
     .from('tours')
     .insert({
       title: tour.title,
       period: tour.period,
+      recruitment_notice: tour.recruitmentNotice,
+      deposit_label: tour.depositLabel,
+      total_fee_label: tour.totalFeeLabel,
       description: tour.description || '',
       status: tour.status || 'published',
       unlimited: Boolean(tour.unlimited),
@@ -329,17 +299,17 @@ export async function insertTourCloud(tour, authUser) {
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] insertTourCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapTourRow(data);
 }
 
 export async function updateTourCloud(tourId, patch) {
-  if (!isSupabaseConfigured || !supabase || !tourId) return null;
+  if (!isSupabaseConfigured || !supabase || !tourId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const dbPatch = {};
   if (patch.title !== undefined) dbPatch.title = patch.title;
+  dbPatch.recruitment_notice = patch.recruitmentNotice;
+  dbPatch.deposit_label = patch.depositLabel;
+  dbPatch.total_fee_label = patch.totalFeeLabel;
   if (patch.period !== undefined) dbPatch.period = patch.period;
   if (patch.description !== undefined) dbPatch.description = patch.description;
   if (patch.status !== undefined) dbPatch.status = patch.status;
@@ -351,44 +321,31 @@ export async function updateTourCloud(tourId, patch) {
     .from('tours')
     .update(dbPatch)
     .eq('id', tourId)
+    .eq('updated_at', patch.version)
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] updateTourCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapTourRow(data);
 }
 
 export async function deleteTourCloud(tourId) {
-  if (!isSupabaseConfigured || !supabase || !tourId) return false;
-  const { error } = await supabase.from('tours').delete().eq('id', tourId);
-  if (error) {
-    console.error('[ocean51Cloud] deleteTourCloud:', error.message);
-    return false;
-  }
+  if (!isSupabaseConfigured || !supabase || !tourId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const { error } = await supabase.from('tours').delete().eq('id', tourId).select('id').single();
+  if (error) throw error;
   return true;
 }
 
 // --- consultations ---
 export async function fetchConsultationsCloud(authUser) {
-  if (!canSyncCloud(authUser)) return null;
-  const { data, error } = await supabase
-    .from('consultations')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('[ocean51Cloud] fetchConsultationsCloud:', error.message);
-    return null;
-  }
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const data = await fetchRows('consultations', 'created_at');
   return (data || []).map(mapConsultationRow);
 }
 
 export async function insertConsultationCloud(cns, authUser) {
-  if (!isSupabaseConfigured || !supabase) return null;
-  const { data, error } = await supabase
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const request = supabase
     .from('consultations')
     .insert({
       auth_user_id: authUser?.id || null,
@@ -400,19 +357,20 @@ export async function insertConsultationCloud(cns, authUser) {
       is_guest: Boolean(cns.isGuest),
       status: 'pending',
       admin_reply: ''
-    })
-    .select()
-    .single();
-
-  if (error) {
-    console.error('[ocean51Cloud] insertConsultationCloud:', error.message);
+    });
+  if (!authUser) {
+    const { error } = await request;
+    if (error) throw error;
     return null;
   }
+  const { data, error } = await request.select().single();
+
+  if (error) throw error;
   return mapConsultationRow(data);
 }
 
 export async function updateConsultationCloud(consultId, patch) {
-  if (!isSupabaseConfigured || !supabase || !consultId) return null;
+  if (!isSupabaseConfigured || !supabase || !consultId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const dbPatch = {};
   if (patch.adminReply !== undefined) dbPatch.admin_reply = patch.adminReply;
   if (patch.status !== undefined) dbPatch.status = patch.status;
@@ -424,40 +382,26 @@ export async function updateConsultationCloud(consultId, patch) {
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] updateConsultationCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapConsultationRow(data);
 }
 
 export async function deleteConsultationCloud(consultId) {
-  if (!isSupabaseConfigured || !supabase || !consultId) return false;
-  const { error } = await supabase.from('consultations').delete().eq('id', consultId);
-  if (error) {
-    console.error('[ocean51Cloud] deleteConsultationCloud:', error.message);
-    return false;
-  }
+  if (!isSupabaseConfigured || !supabase || !consultId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const { error } = await supabase.from('consultations').delete().eq('id', consultId).select('id').single();
+  if (error) throw error;
   return true;
 }
 
 // --- charge_requests ---
 export async function fetchChargeRequestsCloud(authUser) {
-  if (!canSyncCloud(authUser)) return null;
-  const { data, error } = await supabase
-    .from('charge_requests')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('[ocean51Cloud] fetchChargeRequestsCloud:', error.message);
-    return null;
-  }
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const data = await fetchRows('charge_requests', 'created_at');
   return (data || []).map((row) => mapChargeRequestRow(row));
 }
 
 export async function insertChargeRequestCloud(req, authUser) {
-  if (!canSyncCloud(authUser)) return null;
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase
     .from('charge_requests')
     .insert({
@@ -465,22 +409,20 @@ export async function insertChargeRequestCloud(req, authUser) {
       member_id: req.memberId || null,
       member_name: req.memberName || '',
       member_email: req.memberEmail || authUser.email || null,
-      count: Math.max(1, Number(req.count) || 1),
+      charge_type: req.chargeType,
+      count: req.count,
       amount: Math.max(0, Number(req.amount) || 0),
       status: 'pending'
     })
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] insertChargeRequestCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapChargeRequestRow(data, req.createdAt);
 }
 
 export async function updateChargeRequestCloud(requestId, patch) {
-  if (!isSupabaseConfigured || !supabase || !requestId) return null;
+  if (!isSupabaseConfigured || !supabase || !requestId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const dbPatch = {};
   if (patch.status !== undefined) dbPatch.status = patch.status;
 
@@ -491,25 +433,14 @@ export async function updateChargeRequestCloud(requestId, patch) {
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] updateChargeRequestCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return mapChargeRequestRow(data);
 }
 
 // --- dive_logs ---
 export async function fetchDiveLogsCloud(authUser) {
-  if (!canSyncCloud(authUser)) return null;
-  const { data, error } = await supabase
-    .from('dive_logs')
-    .select('*')
-    .order('log_date', { ascending: false });
-
-  if (error) {
-    console.error('[ocean51Cloud] fetchDiveLogsCloud:', error.message);
-    return null;
-  }
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
+  const data = await fetchRows('dive_logs', 'log_date', authUser.id);
 
   const freediving = [];
   const scuba = [];
@@ -519,6 +450,8 @@ export async function fetchDiveLogsCloud(authUser) {
         id: row.id,
         date: row.log_date,
         site: row.site || '',
+        statKey: row.stat_key,
+        statValue: Number(row.stat_value),
         record: row.record_label || '',
         note: row.note || ''
       });
@@ -538,7 +471,7 @@ export async function fetchDiveLogsCloud(authUser) {
 }
 
 export async function insertDiveLogCloud(entry, authUser) {
-  if (!canSyncCloud(authUser)) return null;
+  if (!canSyncCloud(authUser)) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase
     .from('dive_logs')
     .insert({
@@ -557,16 +490,13 @@ export async function insertDiveLogCloud(entry, authUser) {
     .select()
     .single();
 
-  if (error) {
-    console.error('[ocean51Cloud] insertDiveLogCloud:', error.message);
-    return null;
-  }
+  if (error) throw error;
   return data;
 }
 
 // --- 원자적 RPC 래퍼 ---
 export async function joinTrainingAtomicCloud(trainingId, participantName, customTitle) {
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase.rpc('join_training_atomic', {
     p_training_id: trainingId,
     p_participant_name: participantName,
@@ -574,13 +504,14 @@ export async function joinTrainingAtomicCloud(trainingId, participantName, custo
   });
   if (error) throw error;
   return {
+    member: data?.member ? mapMemberRow(data.member) : null,
     training: data?.training ? mapTrainingRow(data.training) : null,
     booking: data?.booking ? mapBookingRow(data.booking) : null
   };
 }
 
 export async function cancelTrainingAtomicCloud(trainingId, participantName) {
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase.rpc('cancel_training_atomic', {
     p_training_id: trainingId,
     p_participant_name: participantName || null
@@ -590,7 +521,7 @@ export async function cancelTrainingAtomicCloud(trainingId, participantName) {
 }
 
 export async function adjustMemberPassesAtomicCloud(memberId, deltaOp, deltaSp, courseNote = null) {
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase.rpc('adjust_member_passes_atomic', {
     p_member_id: memberId,
     p_delta_op: deltaOp,
@@ -602,7 +533,7 @@ export async function adjustMemberPassesAtomicCloud(memberId, deltaOp, deltaSp, 
 }
 
 export async function approveChargeRequestAtomicCloud(requestId) {
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase.rpc('approve_charge_request_atomic', {
     p_request_id: requestId
   });
@@ -622,7 +553,7 @@ export async function requestLessonBookingAtomicCloud({
   peopleCount = 1,
   consultRequired = false
 }) {
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase.rpc('request_lesson_booking_atomic', {
     p_booking_date: bookingDate,
     p_applicant_name: applicantName,
@@ -640,7 +571,7 @@ export async function requestLessonBookingAtomicCloud({
 }
 
 export async function cancelPendingLessonAtomicCloud(bookingId) {
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase.rpc('cancel_pending_lesson_atomic', {
     p_booking_id: bookingId
   });
@@ -653,7 +584,7 @@ export async function cancelPendingLessonAtomicCloud(bookingId) {
 }
 
 export async function applyLessonRuleAtomicCloud(bookingId, modeType, changeDate = null) {
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const { data, error } = await supabase.rpc('apply_lesson_rule_atomic', {
     p_booking_id: bookingId,
     p_mode_type: modeType,
@@ -668,55 +599,12 @@ export async function applyLessonRuleAtomicCloud(bookingId, modeType, changeDate
   };
 }
 
-// --- Realtime 구독 ---
-export function subscribeOcean51Realtime({
-  authUser,
-  onMemberChange,
-  onBookingChange,
-  onTrainingChange,
-  onTourChange,
-  onConsultationChange,
-  onChargeRequestChange
-}) {
-  if (!canSyncCloud(authUser)) {
-    return () => {};
+// Re-fetch under the current RLS policy instead of merging raw change payloads.
+export function subscribeOcean51Realtime(user, refresh) {
+  const channel = supabase.channel('ocean51-sync-' + user.id);
+  for (const table of ['members','bookings','trainings','tours','consultations','charge_requests']) {
+    channel.on('postgres_changes', { event: '*', schema: 'public', table }, refresh);
   }
-
-  const channel = supabase
-    .channel(`ocean51-sync-${authUser.id}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'members' },
-      (payload) => onMemberChange?.(payload)
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'bookings' },
-      (payload) => onBookingChange?.(payload)
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'trainings' },
-      (payload) => onTrainingChange?.(payload)
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'tours' },
-      (payload) => onTourChange?.(payload)
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'consultations' },
-      (payload) => onConsultationChange?.(payload)
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'charge_requests' },
-      (payload) => onChargeRequestChange?.(payload)
-    )
-    .subscribe();
-
-  return () => {
-    supabase.removeChannel(channel);
-  };
+  channel.subscribe();
+  return () => { supabase.removeChannel(channel); };
 }

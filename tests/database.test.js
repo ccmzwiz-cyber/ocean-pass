@@ -1,0 +1,94 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {PGlite} from '@electric-sql/pglite'
+
+// Synthetic, isolated baseline matching the production columns used in the migrations.
+test('DB migrations, roles, debits, charge approvals and reservation invariants', async t=>{
+  const db=new PGlite()
+  t.after(()=>db.close())
+  const exec=sql=>db.exec(sql)
+  const one=async sql=>(await db.query(sql)).rows[0]
+  const a='00000000-0000-4000-8000-000000000001'
+  const b='00000000-0000-4000-8000-000000000002'
+  await exec(`
+  create role authenticated;create role anon;create role service_role;
+  create schema auth;
+  create table auth.users(id uuid primary key);
+  insert into auth.users values ('${a}'),('${b}');
+  create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
+  create function auth.jwt() returns jsonb language sql as $$select '{}'::jsonb$$;
+  create function is_ocean51_admin() returns boolean language sql as $$select current_setting('test.admin')='yes'$$;
+  set test.admin='no'; set test.uid='${a}';
+  create table members(id uuid primary key default gen_random_uuid(),auth_user_id uuid unique,ocean_pass int,service_pass int,granted_courses jsonb,email text,nickname text,name text,joined_at date,created_at timestamptz);
+  insert into members(id,auth_user_id,ocean_pass,service_pass,granted_courses,nickname) values ('${a}','${a}',12,4,'["a"]','original');
+  create table bookings(id uuid primary key default gen_random_uuid(),member_id uuid,auth_user_id uuid,training_id uuid,booking_date text,category text,slot_id text,status text,applicant_name text,tour_id uuid,op_spent int,people_count int,custom_title text,is_special boolean,venue_id text,consult_required boolean);
+  create table charge_requests(id uuid primary key default gen_random_uuid(),auth_user_id uuid,member_id uuid,status text,count int,amount int);
+  create table trainings(id uuid primary key,enrolled int,participants jsonb,title text,training_date date,capacity int,is_open bool,unlimited bool,venue_id text);
+  create table tours(id uuid primary key,enrolled int,capacity int,status text,unlimited bool,period text);
+  create table dive_logs(auth_user_id uuid,log_date date,log_type text,stat_key text,stat_value numeric);
+  create table consultations(auth_user_id uuid,user_email text,analog_text text,is_guest bool,status text,admin_reply text);
+  create function apply_lesson_rule_atomic(p_booking_id uuid,p_mode_type text,p_change_date text default null) returns jsonb language sql as $$select '{}'::jsonb$$;
+  create function adjust_member_passes_atomic(p_member_id text,p_delta_op integer default 0,p_delta_sp integer default 0,p_course_note text default null) returns members language sql as $$select * from members limit 1$$;
+  create function approve_charge_request_atomic(p_request_id uuid) returns jsonb language sql as $$select '{}'::jsonb$$;
+  create function cancel_training_atomic(p_training_id uuid,p_participant_name text default null) returns jsonb language sql as $$select '{}'::jsonb$$;
+  create function join_training_atomic(p_training_id uuid,p_participant_name text,p_custom_title text default null) returns jsonb language sql as $$select '{}'::jsonb$$;
+  grant usage on schema auth to authenticated;
+  grant select,insert,update,delete on all tables in schema public to authenticated;
+  `)
+  for(const file of ['supabase/20261213_v1_applied.sql','supabase/migrations/202612130002_ocean51.sql']) await exec(readFileSync(file,'utf8'))
+  await exec(`insert into trainings values ('${a}',0,'[]','Dive','2099-02-12',2,true,false,'site');
+  set role authenticated;
+  insert into members(auth_user_id,nickname,ocean_pass,service_pass,granted_courses) values('${a}','',0,4,'[]')
+    on conflict(auth_user_id) do update set nickname=excluded.nickname,ocean_pass=excluded.ocean_pass,service_pass=excluded.service_pass,granted_courses=excluded.granted_courses;`)
+  const check=async (op,sp)=>{
+    const m=await one(`select * from members where id='${a}'`)
+    assert.deepEqual([m.ocean_pass,m.service_pass,m.nickname,m.granted_courses],[op,sp,'original',['a']])
+  }
+  await check(12,4)
+  await assert.rejects(exec(`select adjust_member_passes_atomic('${a}',1,1)`),/관리자/)
+  await assert.rejects(exec(`select o51_set_grade('${a}','regular')`),/관리자/)
+  const join=`select join_training_atomic('${a}','nick','title')`
+  await exec(join)
+  await assert.rejects(exec(join),/duplicate key/)
+  await check(12,3)
+  await exec(`set test.uid='${b}';insert into members(id,auth_user_id) values('${b}','${b}')`)
+  await assert.rejects(exec(`select cancel_training_atomic('${a}')`),/no rows/)
+  assert.equal((await one('select count(*)::int n from o51_pass_history')).n,1)
+  await exec(`set test.uid='${a}';select cancel_training_atomic('${a}');set test.admin='yes';select o51_set_grade('${a}','regular');set test.admin='no';`)
+  await exec(join)
+  await check(12,3)
+  await exec(`insert into charge_requests(auth_user_id,status,count,amount) values ('${a}','pending',2,20000),('${a}','pending',3,150000)`)
+  await assert.rejects(exec(`insert into charge_requests(auth_user_id,status,count,amount,charge_type) values ('${a}','pending',3,30000,'op')`),/check constraint/)
+  const approve='select approve_charge_request_atomic(id) from charge_requests'
+  await assert.rejects(exec(approve),/Admin required/)
+  await exec("set test.admin='yes';"+approve)
+  await check(15,5)
+  await assert.rejects(exec(approve),/already processed/)
+  const lesson=(id,date)=>`insert into bookings(member_id,auth_user_id,category,op_spent,status,booking_date,slot_id,people_count) values ('${id}','${id}','freediving',1,'pending','${date}','slot-1',1)`
+  await exec('reset role')
+  await assert.rejects(exec(lesson(a,'2001-01-01')),/지난 날짜/)
+  await exec(lesson(a,'2099-01-01'))
+  await assert.rejects(exec(lesson(b,'2099-01-01')),/duplicate key/)
+  assert.equal((await one('select * from o51_closures()')).day,'2099-01-01')
+  await exec("set role authenticated;update bookings set status='declined' where status='pending'")
+  await check(16,5)
+  await assert.rejects(exec("update bookings set status='declined' where category='freediving'"),/Invalid decision/)
+  await exec(`reset role;insert into tours(id,enrolled,capacity,status,unlimited,period) values('${a}',0,1,'published',false,'2099.04.01 ~ 2099.04.05')`)
+  await assert.rejects(exec(lesson(a,'2099-04-03')),/투어 기간/)
+  const tour=id=>`insert into bookings(auth_user_id,category,status,op_spent,people_count,tour_id,booking_date) values('${id}','tour','pending',0,1,'${a}','2099-04-01')`
+  await exec('set role authenticated;'+tour(a))
+  await exec(`set test.uid='${b}'`)
+  await assert.rejects(exec(tour(b)),/Tour unavailable/)
+  await exec(`set test.uid='${a}';delete from bookings where category='tour'`)
+  assert.equal((await one('select enrolled from tours')).enrolled,0)
+  await assert.rejects(exec(`insert into dive_logs values ('${a}',current_date,'freediving','sta',-1)`),/check constraint/)
+  await exec('reset role;'+lesson(a,'2099-10-01')+";set role authenticated;update bookings set status='approved' where status='pending'")
+  const cancel="select apply_lesson_rule_atomic(id,'simple') from bookings where booking_date='2099-10-01'"
+  await assert.rejects(exec(cancel.replace('simple','sameDay')),/취소 날짜/)
+  await exec(cancel)
+  await assert.rejects(exec(cancel),/no rows/)
+  await check(17,4)
+  await exec('set role anon')
+  await assert.rejects(exec(join),/permission denied/)
+})

@@ -164,7 +164,7 @@ export default function App() {
   const [selectedDay, setSelectedDay] = useState(12);
   const [alwaysCourse, setAlwaysCourse] = useState('freediving');
   const [selectedCourseValue, setSelectedCourseValue] = useState('fd-lv12');
-  const [selectedSlotId, setSelectedSlotId] = useState('slot-am');
+  const [preferredSlotId, setSelectedSlotId] = useState('slot-am');
   const [selectedVenueId, setSelectedVenueId] = useState('suwon');
   const [peopleCount, setPeopleCount] = useState(2);
 
@@ -197,6 +197,9 @@ export default function App() {
   const selectedDateKey = formatDateKey(selectedDay);
   const isFullClosed = closedFullDates.includes(selectedDateKey);
   const closedSlotsForDay = closedSlotMap[selectedDateKey] || [];
+  const selectedSlotId = !isFullClosed && closedSlotsForDay.includes(preferredSlotId)
+    ? TIME_SLOTS.find(slot => !closedSlotsForDay.includes(slot.id))?.id ?? preferredSlotId
+    : preferredSlotId;
   const isCurrentSlotClosed =
     isFullClosed || closedSlotsForDay.includes(selectedSlotId);
 
@@ -225,12 +228,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [pops]);
 
-  useEffect(() => {
-    if (isCurrentSlotClosed && !isFullClosed) {
-      const openSlot = TIME_SLOTS.find((s) => !closedSlotsForDay.includes(s.id));
-      if (openSlot) setSelectedSlotId(openSlot.id);
-    }
-  }, [selectedDateKey, isFullClosed, closedSlotsForDay, isCurrentSlotClosed]);
+
 
   const spawnPopAtElement = (type = 'attend', el, fallbackX, fallbackY) => {
     const emojis = POP_THEMES[type] || POP_THEMES.attend;

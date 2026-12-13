@@ -1,8 +1,21 @@
 export const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
-export const TODAY_YEAR = 2026;
-export const TODAY_MONTH = 12;
-export const TODAY_DAY = 13;
-export const TODAY_DATE_KEY = '2026-12-13';
+export function todayInSeoul(now = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(now);
+}
+
+export function bestStats(entries) {
+  const best = { sta: 0, dyn: 0, fim: 0, cwt: 0, rescue: 0 };
+  for (const {statKey, statValue} of entries) {
+    if (Object.hasOwn(best, statKey) && Number.isFinite(statValue)) best[statKey] = Math.max(best[statKey], statValue);
+  }
+  return best;
+}
+
+export function mergeById(rows, row) {
+  return [row, ...rows.filter(item => item.id !== row.id)];
+}
 
 export const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -32,7 +45,7 @@ export function isPastDateKey(dateStr) {
   const m = String(dateStr || '').match(/^(\d{4})[.-](\d{1,2})[.-](\d{1,2})$/);
   if (!m) return false;
   const norm = `${m[1]}-${pad2(Number(m[2]))}-${pad2(Number(m[3]))}`;
-  return norm < TODAY_DATE_KEY;
+  return norm < todayInSeoul();
 }
 
 export function formatMonthDayWeekday(dateStr) {
@@ -125,4 +138,15 @@ export function getTourDatesInPeriod(periodStr) {
     guard += 1;
   }
   return keys;
+}
+export function validTourPeriod(value) {
+  const dates = value.trim().split(/\s*~\s*/);
+  if (dates.length > 2) return false;
+  const keys = dates.map(day => day.replaceAll('.', '-'));
+  for (const key of keys) {
+    const date = new Date(key);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== key) return false;
+  }
+  return keys.length === 1 || (keys[0] <= keys[1] && Date.parse(keys[1])-Date.parse(keys[0]) < 90*86400000);
 }

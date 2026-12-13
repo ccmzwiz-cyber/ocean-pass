@@ -109,3 +109,18 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+nav.fixed { inset-inline: 0; margin-inline: auto; padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
+main.flex-1 { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+.fixed.inset-0 > .bbyong-pop { max-height: calc(100dvh - 3rem); overflow-y: auto; }
+@media (max-width: 480px) {
+  input:not([type=checkbox]), textarea, select { font-size: 16px !important; min-width: 0; }
+  header > div { min-width: 0; overflow-wrap: anywhere; }
+  header > button { flex-shrink: 0; }
+}
+
+@media (max-width: 350px) { main button.truncate { white-space: normal; overflow-wrap: anywhere; } }

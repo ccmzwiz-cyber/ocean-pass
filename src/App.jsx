@@ -2,13 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import {
   canSyncCloud,
-  mapMemberRow,
-  mapBookingRow,
-  mapTrainingRow,
-  mapTourRow,
-  mapConsultationRow,
-  mapChargeRequestRow,
-  upsertMemberCloud,
+  ensureMemberCloud,
+  saveNicknameCloud,
+  setGradeCloud,
   fetchMembersCloud,
   fetchBookingsCloud,
   insertBookingCloud,
@@ -42,10 +38,7 @@ import {
 } from './lib/ocean51Cloud';
 import {
   WEEKDAY_NAMES,
-  TODAY_YEAR,
-  TODAY_MONTH,
-  TODAY_DAY,
-  TODAY_DATE_KEY,
+  todayInSeoul, bestStats, mergeById, validTourPeriod,
   buildDateKey,
   readStorageJson,
   writeStorageJson,
@@ -55,33 +48,12 @@ import {
   getTourDatesInPeriod
 } from './utils/ocean51Helpers';
 
-const STORAGE_KEYS = {
-  bookings: 'ocean51_v2_bookings',
-  consultations: 'ocean51_v2_consultations',
-  chargeRequests: 'ocean51_v2_charge_requests',
-  members: 'ocean51_v2_members',
-  nickname: 'ocean51_v2_nickname',
-  oceanPass: 'ocean51_v2_ocean_pass',
-  servicePass: 'ocean51_v2_service_pass',
-  creditHistory: 'ocean51_v2_credit_history',
-  trainings: 'ocean51_v2_trainings',
-  tours: 'ocean51_v2_tours',
-  closedFullDates: 'ocean51_v2_closed_full_dates',
-  closedSlotMap: 'ocean51_v2_closed_slot_map',
-  stats: 'ocean51_v2_stats',
-  quests: 'ocean51_v2_quests',
-  scubaLogs: 'ocean51_v2_scuba_logs',
-  freedivingLogs: 'ocean51_v2_freediving_logs',
-  specialties: 'ocean51_v2_specialties',
-  postLessonReminder: 'ocean51_v2_post_lesson_reminder'
-};
-
-const ADMIN_GOOGLE_EMAILS = ['ccmzwizard@gmail.com'];
+const gradeLabel = grade => grade === 'regular' ? '정회원' : grade === 'associate' ? '준회원' : '등급 미지정';
+const accountKey = (id, field) => 'ocean51_v3_' + id + '_' + field;
 const CAFE_COMMUNITY_URL = 'https://cafe.naver.com/theocean51';
 const BLOG_URL = 'https://blog.naver.com/the_ocean51_freedive';
 const SMART_STORE_URL = 'https://mkt.shopping.naver.com/link/6afeb44cf072e06bc99b4ea3';
 
-const ASSOCIATE_INITIAL_SP = 4;
 const SP_CHARGE_UNIT_PRICE = 10000;
 
 const OCEAN51_SERVICES = [
@@ -158,22 +130,10 @@ const INITIAL_QUESTS = [
   { id: 'q-5', title: '레스큐 수심 10m 완수', targetLabel: '레스큐 10m+', statKey: 'rescue', threshold: 10, done: false }
 ];
 
-const INITIAL_FREEDIVING_LOGS = [
-  { id: 'fdl-1', date: '2026-12-04', site: '수원 스포츠아일랜드', record: 'STA 105초', note: '이완 호흡 및 릴랙스 유지' },
-  { id: 'fdl-2', date: '2026-12-08', site: '오산 테마잠수풀', record: 'DYN 28m', note: '덕다이빙 진입 각도 개선' },
-  { id: 'fdl-3', date: '2026-12-11', site: '용인 딥스테이션', record: 'CWT 16m', note: '이퀄라이징 타이밍 안정' }
-];
-
-const INITIAL_SCUBA_LOGS = [
-  { id: 'scl-1', date: '2026-12-01', site: '수원 스포츠아일랜드', depth: '12m', time: '40분', tank: '200→90bar', note: '중성부력 기본 연습' },
-  { id: 'scl-2', date: '2026-12-03', site: '오산 테마잠수풀', depth: '18m', time: '45분', tank: '200→75bar', note: '트림 자세 교정' },
-  { id: 'scl-3', date: '2026-12-05', site: '용인 딥스테이션', depth: '22m', time: '38분', tank: '200→70bar', note: '호흡 페이스 안정' }
-];
-
 const INITIAL_SPECIALTIES = [
   { id: 'sp-1', koName: '엔리치드 에어 (나이트록스) 다이버', reason: '잠수시간 연장', cleared: false },
   { id: 'sp-2', koName: '딥 다이버', reason: '심해 수심 확장', cleared: false },
-  { id: 'sp-3', koName: '픽 퍼포먼스 보얀시 (정밀 중성부력)', reason: '부력 정밀 제어', cleared: true },
+  { id: 'sp-3', koName: '픽 퍼포먼스 보얀시 (정밀 중성부력)', reason: '부력 정밀 제어', cleared: false },
   { id: 'sp-4', koName: '드라이슈트 다이버', reason: '저수온 보온', cleared: false },
   { id: 'sp-5', koName: '난파선 (렉) 다이버', reason: '침몰선 탐사', cleared: false }
 ];
@@ -197,74 +157,6 @@ const POP_THEMES = {
   bbyong: ['🫧', '✨', '💫', '🌊', '⭐']
 };
 
-const CYCLE_YEARS = [2025, 2026, 2027];
-
-const INITIAL_TOURS = [
-  {
-    id: 'tour-1',
-    title: '발리 누사페니다 만타 & 드리프트 투어',
-    period: '2026.12.26 ~ 2026.12.28',
-    recruitmentNotice: '최대 8인 모집',
-    depositLabel: '100,000원',
-    totalFeeLabel: '890,000원',
-    description: '만타레이 포인트와 크리스탈 베이 중심 3일 집중 펀다이빙 투어입니다.',
-    status: 'published',
-    unlimited: false,
-    capacity: 8,
-    enrolled: 0
-  },
-  {
-    id: 'tour-2',
-    title: '연말 스페셜 펀다이빙 투어',
-    period: '2026.12.29 ~ 2026.12.31',
-    recruitmentNotice: '인원 제한 없음',
-    depositLabel: '100,000원',
-    totalFeeLabel: '650,000원',
-    description: '시즌 마무리 투어로, 해당 기간에는 투어 일정이 캘린더에 함께 표시됩니다.',
-    status: 'published',
-    unlimited: true,
-    capacity: null,
-    enrolled: 0
-  }
-];
-
-function createSafeUuid() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
-
-function isValidUuid(value) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    String(value || '').trim()
-  );
-}
-
-function normalizeTrainingListIds(list) {
-  if (!Array.isArray(list)) return [];
-  return list.map((item) => ({
-    ...item,
-    id: isValidUuid(item?.id) ? item.id : createSafeUuid()
-  }));
-}
-
-const INITIAL_TRAININGS = normalizeTrainingListIds([
-  { date: '2026-12-13', timeLabel: '07:00', venueId: 'suwon', title: '정기 트레이닝 (스테틱 & 다이나믹)', unlimited: false, capacity: 8, enrolled: 3, participants: ['김민지', '이서준', '박도윤'], isOpen: true },
-  { date: '2026-12-13', timeLabel: '20:00', venueId: 'osan', title: '정기 트레이닝 (심도·버디 스킬)', unlimited: true, capacity: null, enrolled: 2, participants: ['최하늘', '정유진'], isOpen: true }
-]);
-
-const INITIAL_BOOKINGS = [];
-const INITIAL_CONSULTATIONS = [];
-const INITIAL_CHARGE_REQUESTS = [];
-const INITIAL_MEMBERS = [];
-const INITIAL_CREDIT_HISTORY = [
-  { id: 'ch-init-1', label: '잔여 크레딧 시작 (0 OP + 0 SP)', detail: '회원 가입 확인 후 코스에 맞는 코인을 관리자가 지급합니다.', time: '초기 설정' }
-];
 const INITIAL_POST_LESSON_REMINDER = { active: false, cycleCount: 0, elapsedDays: 1, lastUpdatedAt: '' };
 
 function formatMonthDayOnlyPart(partStr) {
@@ -343,21 +235,61 @@ function DiveStarChart({ stats, pulseKey }) {
 }
 
 export default function App() {
+  const [user, setUser] = useState(isSupabaseConfigured ? undefined : null);
+  useEffect(() => {
+    if (!supabase) return;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  return <OceanApp key={user?.id ?? 'guest'} authUser={user} />;
+}
+
+function OceanApp({authUser}) {
+  const [today, setToday] = useState(todayInSeoul);
+  const [TODAY_YEAR, TODAY_MONTH, TODAY_DAY] = today.split('-').map(Number);
+  const TODAY_DATE_KEY = today;
+  const userId = authUser?.id;
+  const [ready, setReady] = useState(false);
+  const [isDesignatedAdminAccount, setAdmin] = useState(false);
+  const authLoading = authUser === undefined || Boolean(userId && !ready);
+  const isLoggedInSession = Boolean(userId && ready);
+  const isGuest = !isLoggedInSession;
+  const [loadError, setLoadError] = useState(isSupabaseConfigured ? '' : 'Supabase 연결 설정이 필요합니다.');
+  const saving = useRef(false);
+  const reload = useRef(() => {});
+  const action = (fn, needsSync = true) => async (...args) => {
+    args.at(-1)?.preventDefault?.();
+    if (saving.current) return;
+    if (needsSync && (!ready || loadError)) {
+      setGuestNotice('서버 연결을 확인한 후 다시 시도해 주세요.');
+      reload.current();
+      return;
+    }
+    saving.current = true;
+    try {
+      await fn(...args);
+    } catch (error) {
+      setGuestNotice(error.code === '23505' ? '이미 신청했거나 마감된 시간입니다.' :
+        error.code === '23503' ? '연결된 예약 내역이 있어 변경할 수 없습니다.' :
+        error.code === 'P0001' ? error.message : '저장 결과를 확인할 수 없습니다. 내역을 확인해 주세요.');
+    } finally {
+      saving.current = false;
+      reload.current();
+    }
+  };
   const [tab, setTab] = useState('home');
   const [roleView, setRoleView] = useState('student');
-  const [memberType, setMemberType] = useState('member');
-  const [guestNotice, setGuestNotice] = useState('');
 
-  const [authUser, setAuthUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
-  const [isLoggedInSession, setIsLoggedInSession] = useState(false);
+  const [guestNotice, setGuestNotice] = useState('');
 
   const [nickname, setNickname] = useState('');
   const [nicknameInput, setNicknameInput] = useState('');
   const [isSignupNicknamePrompt, setIsSignupNicknamePrompt] = useState(false);
 
-  const [members, setMembers] = useState(() => readStorageJson(STORAGE_KEYS.members, INITIAL_MEMBERS));
-  const [memberGrade, setMemberGrade] = useState('associate');
+  const [members, setMembers] = useState([]);
+  const [memberGrade, setMemberGrade] = useState(null);
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState(COURSE_COIN_PRESETS[2].id);
   const [grantOpInput, setGrantOpInput] = useState(String(COURSE_COIN_PRESETS[2].op));
@@ -370,48 +302,48 @@ export default function App() {
   const [requestChargeCount, setRequestChargeCount] = useState('1');
   const [chargeMode, setChargeMode] = useState('op');
 
-  const [postLessonReminder, setPostLessonReminder] = useState(() => readStorageJson(STORAGE_KEYS.postLessonReminder, INITIAL_POST_LESSON_REMINDER));
+  const [postLessonReminder, setPostLessonReminder] = useState(() => readStorageJson(accountKey(userId, 'reminder'), INITIAL_POST_LESSON_REMINDER));
 
+  const [logDate,setLogDate] = useState(today);
+  const [logSite,setLogSite] = useState('');
   const [logMode, setLogMode] = useState('freediving');
-  const [stats, setStats] = useState(() => readStorageJson(STORAGE_KEYS.stats, { sta: 105, dyn: 28, fim: 15, cwt: 16, rescue: 8 }));
+
   const [targetStat, setTargetStat] = useState('sta');
-  const [newStatValue, setNewStatValue] = useState('125');
+  const [newStatValue, setNewStatValue] = useState('');
   const [sessionNote, setSessionNote] = useState('');
   const [lastGainBanner, setLastGainBanner] = useState('로그를 올려 내 기록을 갱신해 보세요.');
   const [starPulseKey, setStarPulseKey] = useState(0);
   const [bbyongId, setBbyongId] = useState(null);
-  const [quests, setQuests] = useState(() => readStorageJson(STORAGE_KEYS.quests, INITIAL_QUESTS));
+  const [quests, setQuests] = useState(() => readStorageJson(accountKey(userId,'quests'), INITIAL_QUESTS));
 
   const [federation, setFederation] = useState('PADI');
-  const [selectedLevelIdx, setSelectedLevelIdx] = useState(1);
+  const [selectedLevelIdx, setSelectedLevelIdx] = useState(0);
 
-  const [freedivingLogs, setFreedivingLogs] = useState(() => readStorageJson(STORAGE_KEYS.freedivingLogs, INITIAL_FREEDIVING_LOGS));
-  const [scubaLogs, setScubaLogs] = useState(() => readStorageJson(STORAGE_KEYS.scubaLogs, INITIAL_SCUBA_LOGS));
+  const [freedivingLogs, setFreedivingLogs] = useState([]);
+  const [scubaLogs, setScubaLogs] = useState([]);
+  const stats = bestStats(freedivingLogs);
   const [scubaPage, setScubaPage] = useState(1);
   const [openScubaLogsBox, setOpenScubaLogsBox] = useState(false);
   const [scDate, setScDate] = useState(TODAY_DATE_KEY);
-  const [scSite, setScSite] = useState('수원 스포츠아일랜드');
-  const [scDepth, setScDepth] = useState('18m');
-  const [scTime, setScTime] = useState('40분');
-  const [scTank, setScTank] = useState('200→75bar');
+  const [scSite, setScSite] = useState('');
+  const [scDepth, setScDepth] = useState('');
+  const [scTime, setScTime] = useState('');
+  const [scTank, setScTank] = useState('');
   const [scNote, setScNote] = useState('');
 
-  const [specialties, setSpecialties] = useState(() => readStorageJson(STORAGE_KEYS.specialties, INITIAL_SPECIALTIES));
+  const [specialties, setSpecialties] = useState(() => readStorageJson(accountKey(userId,'specialties'), INITIAL_SPECIALTIES));
 
   const [selectedYear, setSelectedYear] = useState(TODAY_YEAR);
   const [selectedMonth, setSelectedMonth] = useState(TODAY_MONTH);
   const [selectedDay, setSelectedDay] = useState(TODAY_DAY);
   const [selectedCourseId, setSelectedCourseId] = useState('fd-lv12');
-  const [selectedSlotId, setSelectedSlotId] = useState('slot-1');
+  const [preferredSlot, setSelectedSlotId] = useState('slot-1');
   const [selectedVenueId] = useState('suwon');
 
   const [oceanPass, setOceanPass] = useState(0);
   const [servicePass, setServicePass] = useState(0);
-  const [creditHistory, setCreditHistory] = useState(INITIAL_CREDIT_HISTORY);
-
-  const [trainings, setTrainings] = useState(() =>
-    normalizeTrainingListIds(readStorageJson(STORAGE_KEYS.trainings, INITIAL_TRAININGS))
-  );
+  const [creditHistory, setCreditHistory] = useState([]);
+  const [trainings, setTrainings] = useState([]);
   const [openTrainingsBox, setOpenTrainingsBox] = useState(false);
 
   const [openPassGuideBox, setOpenPassGuideBox] = useState(false);
@@ -421,7 +353,7 @@ export default function App() {
   const [openConsultationsBox, setOpenConsultationsBox] = useState(false);
 
   const [trainingPage, setTrainingPage] = useState(1);
-  const [joinedTrainingIds, setJoinedTrainingIds] = useState([]);
+
   const [trTitle, setTrTitle] = useState('정기 트레이닝 세션');
   const [trTimeLabel, setTrTimeLabel] = useState('오후 8시');
   const [trVenueId, setTrVenueId] = useState('suwon');
@@ -431,16 +363,15 @@ export default function App() {
   const [consultCourse, setConsultCourse] = useState(null);
   const [analogConsultText, setAnalogConsultText] = useState('');
   const [consultSubmitted, setConsultSubmitted] = useState(false);
-  const [consultations, setConsultations] = useState([]);
+  const [allConsultations, setConsultations] = useState([]);
+  const consultations = roleView === 'admin' ? allConsultations : allConsultations.filter(c => c.authUserId === userId);
   const [openConsultReplyId, setOpenConsultReplyId] = useState(null);
   const [consultReplyInputs, setConsultReplyInputs] = useState({});
 
-  const [closedFullDates, setClosedFullDates] = useState(() => readStorageJson(STORAGE_KEYS.closedFullDates, []));
-  const [closedSlotMap, setClosedSlotMap] = useState(() => readStorageJson(STORAGE_KEYS.closedSlotMap, {}));
-
-  const [tours, setTours] = useState(() => readStorageJson(STORAGE_KEYS.tours, INITIAL_TOURS));
+  const [closedSlotMap, setClosedSlotMap] = useState({});
+  const [tours, setTours] = useState([]);
   const [tourTitle, setTourTitle] = useState('');
-  const [tourPeriod, setTourPeriod] = useState('2026.12.22 ~ 2026.12.24');
+  const [tourPeriod, setTourPeriod] = useState('');
   const [tourRecruitmentNotice, setTourRecruitmentNotice] = useState('최대 8인 모집');
   const [tourDepositLabel, setTourDepositLabel] = useState('100,000원');
   const [tourTotalFeeLabel, setTourTotalFeeLabel] = useState('890,000원');
@@ -449,6 +380,7 @@ export default function App() {
   const [tourCapacity, setTourCapacity] = useState(8);
   const [tourInitialEnrolled, setTourInitialEnrolled] = useState(0);
 
+  const [editingVersion, setEditingVersion] = useState(null);
   const [editingTourId, setEditingTourId] = useState(null);
   const [editTourTitle, setEditTourTitle] = useState('');
   const [editTourPeriod, setEditTourPeriod] = useState('');
@@ -460,8 +392,9 @@ export default function App() {
   const [editTourCapacity, setEditTourCapacity] = useState(8);
   const [editTourEnrolled, setEditTourEnrolled] = useState(0);
 
-  const [bookings, setBookings] = useState([]);
-  const [openHomeBookingsBox, setOpenHomeBookingsBox] = useState(false);
+  const [allBookings, setBookings] = useState([]);
+  const bookings = roleView === 'admin' ? allBookings : allBookings.filter(b => b.authUserId === userId);
+  const [openHomeBookingsBox, setOpenHomeBookingsBox] = useState(true);
 
   const [combo, setCombo] = useState(0);
   const [modal, setModal] = useState(null);
@@ -470,12 +403,7 @@ export default function App() {
   const [poppingSlot, setPoppingSlot] = useState(null);
   const [justApprovedId, setJustApprovedId] = useState(null);
 
-  const passSlotRefs = useRef({});
-  const isGuest = memberType === 'guest' && roleView === 'student';
-
-  const normalizedAllowedAdmins = ADMIN_GOOGLE_EMAILS.map((e) => e.trim().toLowerCase());
-  const currentUserEmail = (authUser?.email || '').trim().toLowerCase();
-  const isDesignatedAdminAccount = Boolean(currentUserEmail && normalizedAllowedAdmins.includes(currentUserEmail));
+  const currentUserEmail = authUser?.email;
 
   const currentParticipantName =
     nickname ||
@@ -526,17 +454,8 @@ export default function App() {
     return true;
   };
 
-  const appendCreditLog = (label, detail) => {
-    setCreditHistory((prev) => [
-      {
-        id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        label,
-        detail,
-        time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
-      },
-      ...prev
-    ]);
-  };
+  // The balance ledger is authoritative. Status messages are transient.
+  const notifyPassChange = (label, detail) => setGuestNotice(label + ' · ' + detail);
 
   const activateFreshPostLessonCycle = () => {
     setPostLessonReminder((prev) => ({
@@ -545,21 +464,6 @@ export default function App() {
       elapsedDays: 0,
       lastUpdatedAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
     }));
-  };
-
-  const resetAccountSessionState = () => {
-    setNickname('');
-    setNicknameInput('');
-    setIsSignupNicknamePrompt(false);
-    setMemberGrade('associate');
-    setSelectedMemberId('');
-    setOceanPass(0);
-    setServicePass(0);
-    setBookings([]);
-    setChargeRequests([]);
-    setConsultations([]);
-    setJoinedTrainingIds([]);
-    setCreditHistory(INITIAL_CREDIT_HISTORY);
   };
 
   const handleRoleSwitchClick = (e) => {
@@ -580,350 +484,114 @@ export default function App() {
     setRoleView('admin');
   };
 
+  // A new authenticated identity remounts this component, including all drafts.
   useEffect(() => {
-    if (roleView === 'admin' && !isDesignatedAdminAccount) setRoleView('student');
-  }, [roleView, isDesignatedAdminAccount]);
-
-  useEffect(() => {
-    if (oceanPass > 0) setPostLessonReminder((prev) => (prev.active ? { ...prev, active: false } : prev));
-  }, [oceanPass]);
-
-  const applyAuthenticatedMember = (user) => {
-    if (!user?.id) return;
-    const googleDefaultName =
-      user.user_metadata?.full_name ||
-      user.user_metadata?.name ||
-      user.email?.split('@')[0] ||
-      '다이버';
-    const userEmailLower = (user.email || '').trim().toLowerCase();
-
-    const matchedMember = members.find(
-      (m) =>
-        m.authUserId === user.id ||
-        m.id === user.id ||
-        (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
-    );
-
-    if (matchedMember) {
-      const nextNick = (matchedMember.nickname || '').trim();
-      const resolvedGrade = matchedMember.grade === 'regular' ? 'regular' : 'associate';
-      const resolvedSp =
-        matchedMember.servicePass !== undefined && matchedMember.servicePass !== null
-          ? Math.max(0, Number(matchedMember.servicePass) || 0)
-          : resolvedGrade === 'associate'
-          ? ASSOCIATE_INITIAL_SP
-          : 0;
-      setSelectedMemberId(matchedMember.id);
-      setMemberGrade(resolvedGrade);
-      setOceanPass(Math.max(0, Number(matchedMember.oceanPass) || 0));
-      setServicePass(resolvedSp);
-      setNickname(nextNick);
-      setNicknameInput(nextNick);
-      setIsLoggedInSession(true);
-      setMemberType('member');
-
-      if (!nextNick) {
-        setIsSignupNicknamePrompt(true);
-        setModal('nickname');
-      } else {
-        setIsSignupNicknamePrompt(false);
-      }
-      return;
-    }
-
-    const created = {
-      id: user.id,
-      authUserId: user.id,
-      name: googleDefaultName,
-      nickname: '',
-      email: user.email || '',
-      provider: 'google',
-      grade: 'associate',
-      oceanPass: 0,
-      servicePass: ASSOCIATE_INITIAL_SP,
-      grantedCourses: [],
-      joinedAt: TODAY_DATE_KEY
-    };
-
-    setMembers((prev) => [created, ...prev]);
-    setSelectedMemberId(created.id);
-    setMemberGrade('associate');
-    setOceanPass(0);
-    setServicePass(ASSOCIATE_INITIAL_SP);
-    setNickname('');
-    setNicknameInput('');
-    setIsLoggedInSession(true);
-    setMemberType('member');
-    setIsSignupNicknamePrompt(true);
-    setModal('nickname');
-  };
-
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) {
-      setAuthLoading(false);
-      return;
-    }
-    let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      const user = data?.session?.user ?? null;
-      setAuthUser(user);
-      if (user) applyAuthenticatedMember(user);
-      setAuthLoading(false);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      const user = session?.user ?? null;
-      setAuthUser(user);
-      if (user) applyAuthenticatedMember(user);
-      else {
-        setIsLoggedInSession(false);
-        resetAccountSessionState();
-      }
-      setAuthLoading(false);
-    });
-    return () => {
-      mounted = false;
-      listener?.subscription?.unsubscribe();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!canSyncCloud(authUser)) return;
+    if (authUser === undefined || !supabase) return;
     let active = true;
-    const userEmailLower = (authUser.email || '').trim().toLowerCase();
-    const isAdminUser = normalizedAllowedAdmins.includes(userEmailLower);
-
-    (async () => {
-      const fallbackName =
-        authUser.user_metadata?.full_name ||
-        authUser.user_metadata?.name ||
-        authUser.email?.split('@')[0] ||
-        '회원';
-
-      const existingLocalMember = members.find(
-        (m) =>
-          m.authUserId === authUser.id ||
-          m.id === authUser.id ||
-          (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
-      );
-
-      const initialSpForNew = existingLocalMember?.servicePass ?? ASSOCIATE_INITIAL_SP;
-
-      const me = await upsertMemberCloud(
-        {
-          name: existingLocalMember?.nickname || existingLocalMember?.name || fallbackName,
-          nickname: existingLocalMember?.nickname || '',
-          email: authUser.email,
-          oceanPass: existingLocalMember?.oceanPass ?? 0,
-          servicePass: initialSpForNew
-        },
-        authUser
-      );
-
-      if (!active) return;
-
-      if (me) {
-        const syncedNick = (me.nickname || '').trim();
-        setSelectedMemberId(me.id);
-        setOceanPass(Math.max(0, Number(me.oceanPass) || 0));
-        setServicePass(Math.max(0, Number(me.servicePass) ?? initialSpForNew));
-        setNickname(syncedNick);
-        setNicknameInput(syncedNick);
-        if (!syncedNick) {
-          setIsSignupNicknamePrompt(true);
-          setModal('nickname');
+    let initial = true;
+    let version = 0;
+    let timer;
+    let admin = false;
+    const refresh = async () => {
+      const request = ++version;
+      try {
+        const closures = await supabase.rpc('o51_closures');
+        if (!active || request !== version) return;
+        if (closures.error) throw closures.error;
+        if (initial && userId) {
+          const { data, error } = await supabase.rpc('is_ocean51_admin');
+          if (error) throw error;
+          admin = data === true;
+          if (!active || request !== version) return;
+          await ensureMemberCloud(authUser);
         }
-      }
-
-      const [
-        remoteMembers,
-        remoteBookings,
-        remoteTrainings,
-        remoteTours,
-        remoteConsultations,
-        remoteCharges,
-        remoteLogs
-      ] = await Promise.all([
-        fetchMembersCloud(authUser),
-        fetchBookingsCloud(authUser),
-        fetchTrainingsCloud(),
-        fetchToursCloud(),
-        fetchConsultationsCloud(authUser),
-        fetchChargeRequestsCloud(authUser),
-        fetchDiveLogsCloud(authUser)
-      ]);
-
-      if (!active) return;
-
-      if (remoteMembers?.length) {
-        setMembers((prev) =>
-          remoteMembers.map((rm) => {
-            const localMatch = prev.find(
-              (lm) =>
-                lm.id === rm.id ||
-                (rm.authUserId && lm.authUserId === rm.authUserId) ||
-                (rm.email && lm.email && lm.email.toLowerCase() === rm.email.toLowerCase())
-            );
-            return {
-              ...rm,
-              grade: localMatch?.grade || rm.grade || 'associate'
-            };
-          })
-        );
-        const myRemote = remoteMembers.find(
-          (m) =>
-            m.authUserId === authUser.id ||
-            (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
-        );
-        if (myRemote) {
-          const rNick = (myRemote.nickname || '').trim();
-          setSelectedMemberId(myRemote.id);
-          setOceanPass(Math.max(0, Number(myRemote.oceanPass) || 0));
-          setServicePass(Math.max(0, Number(myRemote.servicePass) || 0));
-          setNickname(rNick);
-          setNicknameInput(rNick);
+        const [sessions, trips, list, reservations, inquiries, charges, logs, history] = await Promise.all([
+          fetchTrainingsCloud(), fetchToursCloud(),
+          ...(userId ? [fetchMembersCloud(authUser), fetchBookingsCloud(authUser),
+            fetchConsultationsCloud(authUser), fetchChargeRequestsCloud(authUser), fetchDiveLogsCloud(authUser),
+            supabase.from('o51_pass_history').select('*').eq('auth_user_id', userId).order('created_at', {ascending:false}).limit(100)] : [])
+        ]);
+        if (!active || request !== version || saving.current) return;
+        const closed = {};
+        for (const {day, slot} of closures.data) (closed[day] ??= []).push(slot);
+        setClosedSlotMap(closed);
+        setTrainings(sessions);
+        setTours(trips);
+        if (userId) {
+          const mine = row => row.authUserId === userId;
+          const visible = row => admin || mine(row);
+          const me = list.find(mine);
+          if (!me) throw new Error('Missing member');
+          if (history.error) throw history.error;
+          setCreditHistory(history.data.map(row => ({
+            id:row.id,
+            label: (row.op_delta>0 ? '+' : '') + row.op_delta + ' OP · ' + (row.sp_delta>0 ? '+' : '') + row.sp_delta + ' SP',
+            detail: '잔여 ' + row.op_balance + ' OP / ' + row.sp_balance + ' SP',
+            time: new Date(row.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
+          })));
+          setAdmin(admin);
+          if (!admin) setRoleView('student');
+          setMembers(list.filter(visible));
+          setSelectedMemberId(previous => list.some(m => m.id === previous) ? previous : me.id);
+          setNickname(me.nickname);
+          setOceanPass(me.oceanPass);
+          if (me.oceanPass > 0) setPostLessonReminder(prev => prev.active ? {...prev,active:false} : prev);
+          setServicePass(me.servicePass);
+          setMemberGrade(me.grade);
+          setBookings(reservations.filter(visible));
+          setConsultations(inquiries.filter(visible));
+          setChargeRequests(charges.filter(visible));
+          setFreedivingLogs(logs.freediving);
+          setScubaLogs(logs.scuba);
+          if (initial && !me.nickname) {
+            setIsSignupNicknamePrompt(true);
+            setModal('nickname');
+          }
         }
+        initial = false;
+        setReady(true);
+        setLoadError('');
+      } catch (error) {
+        if (active && request === version) setLoadError(error.code === 'PGRST202'
+          ? '예약 시스템 업데이트 중 · 다시 시도' : '서버 동기화 실패 · 다시 시도');
       }
-
-      if (remoteBookings) {
-        setBookings(
-          isAdminUser
-            ? remoteBookings
-            : remoteBookings.filter((b) => !b.authUserId || b.authUserId === authUser.id)
-        );
-      }
-      if (remoteTrainings?.length) setTrainings(remoteTrainings);
-      if (remoteTours?.length) setTours(remoteTours);
-      if (remoteConsultations) {
-        setConsultations(
-          isAdminUser
-            ? remoteConsultations
-            : remoteConsultations.filter((c) => !c.authUserId || c.authUserId === authUser.id)
-        );
-      }
-      if (remoteCharges) {
-        setChargeRequests(
-          isAdminUser
-            ? remoteCharges
-            : remoteCharges.filter(
-                (r) =>
-                  r.authUserId === authUser.id ||
-                  (userEmailLower && (r.memberEmail || '').trim().toLowerCase() === userEmailLower)
-              )
-        );
-      }
-      if (remoteLogs) {
-        setFreedivingLogs(remoteLogs.freediving.length ? remoteLogs.freediving : INITIAL_FREEDIVING_LOGS);
-        setScubaLogs(remoteLogs.scuba.length ? remoteLogs.scuba : INITIAL_SCUBA_LOGS);
-      }
-    })();
-
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(refresh, 250);
+    };
+    reload.current = schedule;
+    refresh();
+    const unsubscribe = userId ? subscribeOcean51Realtime(authUser, schedule) : null;
+    const onFocus = () => { setToday(todayInSeoul()); schedule(); };
+    window.addEventListener('focus', onFocus);
+    const interval = setInterval(() => {
+      if (!document.hidden && !saving.current) onFocus();
+    }, 60000);
     return () => {
       active = false;
+      unsubscribe?.();
+      window.removeEventListener('focus', onFocus);
+      clearTimeout(timer);
+      clearInterval(interval);
+      reload.current = () => {};
     };
-  }, [authUser?.id]);
+  }, [authUser, userId]);
 
   useEffect(() => {
-    if (!canSyncCloud(authUser)) return;
-    const userEmailLower = (authUser.email || '').trim().toLowerCase();
-    const isAdminUser = normalizedAllowedAdmins.includes(userEmailLower);
+    if (!userId) return;
+    writeStorageJson(accountKey(userId, 'reminder'), postLessonReminder);
+    writeStorageJson(accountKey(userId, 'quests'), quests);
+    writeStorageJson(accountKey(userId, 'specialties'), specialties);
+  }, [userId, postLessonReminder, quests, specialties]);
 
-    return subscribeOcean51Realtime({
-      authUser,
-      onMemberChange: (payload) => {
-        if (payload.eventType === 'DELETE') {
-          const oldId = payload.old?.id;
-          if (oldId) setMembers((prev) => prev.filter((m) => m.id !== oldId));
-          return;
-        }
-        const mapped = mapMemberRow(payload.new);
-        setMembers((prev) => {
-          const exists = prev.some((m) => m.id === mapped.id || m.authUserId === mapped.authUserId);
-          return exists
-            ? prev.map((m) =>
-                m.id === mapped.id || m.authUserId === mapped.authUserId
-                  ? { ...mapped, grade: m.grade || mapped.grade || 'associate' }
-                  : m
-              )
-            : [{ ...mapped, grade: mapped.grade || 'associate' }, ...prev];
-        });
-        if (mapped.authUserId === authUser.id) {
-          setOceanPass(mapped.oceanPass ?? 0);
-          setServicePass(mapped.servicePass ?? 0);
-          const nextNick = (mapped.nickname || '').trim();
-          setNickname(nextNick);
-          setNicknameInput(nextNick);
-        }
-      },
-      onBookingChange: (payload) => {
-        if (payload.eventType === 'DELETE') {
-          const oldId = payload.old?.id;
-          if (oldId) setBookings((prev) => prev.filter((b) => b.id !== oldId));
-          return;
-        }
-        const mapped = mapBookingRow(payload.new);
-        if (!isAdminUser && mapped.authUserId && mapped.authUserId !== authUser.id) return;
-        setBookings((prev) => (prev.some((b) => b.id === mapped.id) ? prev.map((b) => (b.id === mapped.id ? mapped : b)) : [mapped, ...prev]));
-      },
-      onTrainingChange: (payload) => {
-        if (payload.eventType === 'DELETE') {
-          const oldId = payload.old?.id;
-          if (oldId) setTrainings((prev) => prev.filter((t) => t.id !== oldId));
-          return;
-        }
-        const mapped = mapTrainingRow(payload.new);
-        setTrainings((prev) => (prev.some((t) => t.id === mapped.id) ? prev.map((t) => (t.id === mapped.id ? mapped : t)) : [mapped, ...prev]));
-      },
-      onTourChange: (payload) => {
-        if (payload.eventType === 'DELETE') {
-          const oldId = payload.old?.id;
-          if (oldId) setTours((prev) => prev.filter((t) => t.id !== oldId));
-          return;
-        }
-        const mapped = mapTourRow(payload.new);
-        setTours((prev) => (prev.some((t) => t.id === mapped.id) ? prev.map((t) => (t.id === mapped.id ? mapped : t)) : [mapped, ...prev]));
-      },
-      onConsultationChange: (payload) => {
-        if (payload.eventType === 'DELETE') {
-          const oldId = payload.old?.id;
-          if (oldId) setConsultations((prev) => prev.filter((c) => c.id !== oldId));
-          return;
-        }
-        const mapped = mapConsultationRow(payload.new);
-        if (!isAdminUser && mapped.authUserId && mapped.authUserId !== authUser.id) return;
-        setConsultations((prev) => (prev.some((c) => c.id === mapped.id) ? prev.map((c) => (c.id === mapped.id ? mapped : c)) : [mapped, ...prev]));
-      },
-      onChargeRequestChange: (payload) => {
-        if (payload.eventType === 'DELETE') {
-          const oldId = payload.old?.id;
-          if (oldId) setChargeRequests((prev) => prev.filter((r) => r.id !== oldId));
-          return;
-        }
-        const mapped = mapChargeRequestRow(payload.new);
-        if (!isAdminUser && mapped.authUserId && mapped.authUserId !== authUser.id) return;
-        setChargeRequests((prev) => (prev.some((r) => r.id === mapped.id) ? prev.map((r) => (r.id === mapped.id ? mapped : r)) : [mapped, ...prev]));
-      }
-    });
-  }, [authUser?.id]);
-
-  useEffect(() => {
-    if (isLoggedInSession && authUser?.id) {
-      writeStorageJson(`${STORAGE_KEYS.nickname}_${authUser.id}`, nickname);
-    }
-  }, [nickname, isLoggedInSession, authUser?.id]);
-
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.members, members); }, [members]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.postLessonReminder, postLessonReminder); }, [postLessonReminder]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.trainings, trainings); }, [trainings]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.tours, tours); }, [tours]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.closedFullDates, closedFullDates); }, [closedFullDates]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.closedSlotMap, closedSlotMap); }, [closedSlotMap]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.stats, stats); }, [stats]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.quests, quests); }, [quests]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.freedivingLogs, freedivingLogs); }, [freedivingLogs]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.scubaLogs, scubaLogs); }, [scubaLogs]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.specialties, specialties); }, [specialties]);
+  const applyMember = member => {
+    setMembers(prev => prev.map(m => m.id === member.id ? member : m));
+    if (member.authUserId !== userId) return;
+    setMemberGrade(member.grade);
+    setOceanPass(member.oceanPass);
+    setServicePass(member.servicePass);
+  };
 
   useEffect(() => {
     if (pops.length === 0) return;
@@ -937,7 +605,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, [guestNotice]);
 
-  const handleGoogleAuthClick = async (e) => {
+  const handleGoogleAuthClick = action(async (e) => {
     popBbyong('bbyong', e, 'google-auth-btn');
     if (!isSupabaseConfigured || !supabase) {
       setGuestNotice('Supabase 환경 변수를 확인해 주세요.');
@@ -945,20 +613,16 @@ export default function App() {
     }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin }
+      options: { redirectTo: window.location.origin + '/' }
     });
     if (error) setGuestNotice(`Google 로그인 오류: ${error.message}`);
-  };
+  }, false);
 
-  const handleLogoutClick = async (e) => {
+  const handleLogoutClick = action(async (e) => {
     popBbyong('bbyong', e, 'logout-btn');
-    if (isSupabaseConfigured && supabase) await supabase.auth.signOut();
-    setAuthUser(null);
-    setIsLoggedInSession(false);
-    setRoleView('student');
-    setMemberType('guest');
-    resetAccountSessionState();
-  };
+    const { error } = await supabase.auth.signOut({scope:'local'});
+    if (error) setGuestNotice('로그아웃 실패 · 다시 시도해 주세요.');
+  }, false);
 
   const openNicknameModal = (e) => {
     popBbyong('bbyong', e, 'open-nickname-btn');
@@ -967,31 +631,21 @@ export default function App() {
     setModal('nickname');
   };
 
-  const handleSaveNickname = (e) => {
+  const handleSaveNickname = action(async (e) => {
     e.preventDefault();
     const cleaned = nicknameInput.trim();
     if (!cleaned) return;
+    applyMember(await saveNicknameCloud(authUser, cleaned));
     setNickname(cleaned);
-    setMembers((prev) =>
-      prev.map((m) =>
-        m.id === selectedMemberId || (authUser?.id && m.authUserId === authUser.id)
-          ? { ...m, nickname: cleaned, name: cleaned }
-          : m
-      )
-    );
-    if (canSyncCloud(authUser)) {
-      upsertMemberCloud({ name: cleaned, nickname: cleaned, email: authUser.email, oceanPass, servicePass }, authUser);
-    }
     setModal(null);
     setIsSignupNicknamePrompt(false);
     popBbyong('approve', e, 'save-nickname-btn');
-  };
+  });
 
   const clampDayToMonth = (yr, mo, day) => Math.min(day, new Date(yr, mo, 0).getDate());
 
   const cycleCalendarYear = (direction, e) => {
-    const idx = CYCLE_YEARS.indexOf(selectedYear);
-    const nextYr = CYCLE_YEARS[((idx >= 0 ? idx : 1) + direction + CYCLE_YEARS.length) % CYCLE_YEARS.length];
+    const nextYr = selectedYear + direction;
     setSelectedYear(nextYr);
     setSelectedDay((d) => clampDayToMonth(nextYr, selectedMonth, d));
     popBbyong('bbyong', e, `cycle-year-${direction}`);
@@ -1002,12 +656,10 @@ export default function App() {
     let nextYr = selectedYear;
     if (nextMo > 12) {
       nextMo = 1;
-      const yIdx = CYCLE_YEARS.indexOf(selectedYear);
-      nextYr = CYCLE_YEARS[(yIdx + 1) % CYCLE_YEARS.length];
+      nextYr++;
     } else if (nextMo < 1) {
       nextMo = 12;
-      const yIdx = CYCLE_YEARS.indexOf(selectedYear);
-      nextYr = CYCLE_YEARS[(yIdx - 1 + CYCLE_YEARS.length) % CYCLE_YEARS.length];
+      nextYr--;
     }
     setSelectedYear(nextYr);
     setSelectedMonth(nextMo);
@@ -1020,8 +672,12 @@ export default function App() {
   const leadingBlanks = Array.from({ length: new Date(selectedYear, selectedMonth - 1, 1).getDay() }, () => null);
   const selectedDateKey = buildDateKey(selectedYear, selectedMonth, selectedDay);
   const isSelectedDatePast = isPastDateKey(selectedDateKey);
-  const isFullClosed = closedFullDates.includes(selectedDateKey);
+  const isFullClosed = !ready || Boolean(loadError) || tours.some(t => t.status === 'published' && getTourDatesInPeriod(t.period).includes(selectedDateKey));
   const closedSlotsForDay = closedSlotMap[selectedDateKey] || [];
+  const selectedSlotId = closedSlotsForDay.includes(preferredSlot)
+    ? TIME_SLOTS.find(s => !closedSlotsForDay.includes(s.id))?.id ?? preferredSlot
+    : preferredSlot;
+  const cannotBook = isGuest || isFullClosed || closedSlotsForDay.includes(selectedSlotId) || isSelectedDatePast || oceanPass < 1;
 
   const allCourses = [...FREEDIVING_COURSES, ...SCUBA_COURSES, ...HYBRID_COURSES];
   const selectedCourseObj = allCourses.find((c) => c.id === selectedCourseId) || FREEDIVING_COURSES[3];
@@ -1048,17 +704,13 @@ export default function App() {
   const activeBookings = bookings.filter((b) => b.status !== 'done' && b.status !== 'declined');
   const myHomeBookings = bookings.filter((b) => b.status !== 'declined');
 
-  useEffect(() => {
-    setOpenHomeBookingsBox(myHomeBookings.length > 0);
-  }, [myHomeBookings.length]);
-
   const spentOpSlots = Math.max(0, Math.min(3, 3 - oceanPass));
   const consecutiveDiscountPct = Math.min(10, servicePass * 5);
 
   const getSlotObj = (slotId) => TIME_SLOTS.find((s) => s.id === slotId) || TIME_SLOTS[0];
   const getVenueObj = (venueId) => VENUES.find((v) => v.id === venueId) || VENUES[0];
 
-  const handleApplyLessonWithOp = async (e) => {
+  const handleApplyLessonWithOp = action(async (e) => {
     if (blockRestrictedGuestAction('강습 신청', e)) return;
     if (roleView === 'student' && isSelectedDatePast) {
       setGuestNotice('지난 일정에는 수강생 예약이 불가합니다.');
@@ -1077,207 +729,117 @@ export default function App() {
     const customTitle = `[강습 신청] ${slotObj.label} · 1 OP 사용`;
     const nextOp = oceanPass - 1;
     const targetSlot = Math.min(3, Math.max(1, 3 - nextOp));
-    const targetEl = passSlotRefs.current[targetSlot];
+    const targetEl = document.getElementById('pass-slot-' + targetSlot);
 
-    try {
-      if (canSyncCloud(authUser)) {
-        const rpcResult = await requestLessonBookingAtomicCloud({
-          bookingDate: selectedDateKey,
-          applicantName: currentParticipantName,
-          customTitle,
-          slotId: selectedSlotId,
-          venueId: selectedVenueId,
-          peopleCount: 1,
-          consultRequired: slotObj.consult
-        });
-        const updatedOp = rpcResult?.member?.oceanPass ?? nextOp;
-        const updatedSp = rpcResult?.member?.servicePass ?? servicePass;
-        setOceanPass(updatedOp);
-        setServicePass(updatedSp);
-        if (rpcResult?.member) {
-          setMembers((prev) => prev.map((m) => (m.id === rpcResult.member.id || m.authUserId === rpcResult.member.authUserId ? rpcResult.member : m)));
-        }
-        if (rpcResult?.booking) {
-          setBookings((prev) => [rpcResult.booking, ...prev]);
-        }
-        appendCreditLog(`강습 신청 제출 (-1 OP · 관리자 승인 대기)`, `${formatMonthDayWeekday(selectedDateKey)} · ${slotObj.label} → 잔여 ${updatedOp} OP / ${updatedSp} SP`);
-        setGuestNotice('강습 신청이 완료되었습니다. 관리자 승인 후 확정됩니다.');
-        setPoppingSlot(targetSlot);
-        setTimeout(() => setPoppingSlot(null), 420);
-        spawnPopAtElement('request', targetEl, e?.clientX, e?.clientY);
-        return;
+    if (canSyncCloud(authUser)) {
+      const rpcResult = await requestLessonBookingAtomicCloud({
+        bookingDate: selectedDateKey,
+        applicantName: currentParticipantName,
+        customTitle,
+        slotId: selectedSlotId,
+        venueId: selectedVenueId,
+        peopleCount: 1,
+        consultRequired: slotObj.consult
+      });
+      const updatedOp = rpcResult?.member?.oceanPass ?? nextOp;
+      const updatedSp = rpcResult?.member?.servicePass ?? servicePass;
+      setOceanPass(updatedOp);
+      setServicePass(updatedSp);
+      if (rpcResult?.member) {
+        setMembers((prev) => prev.map((m) => (m.id === rpcResult.member.id || m.authUserId === rpcResult.member.authUserId ? rpcResult.member : m)));
       }
-    } catch (err) {
-      setGuestNotice(err?.message || '강습 신청 처리 중 오류가 발생했습니다.');
+      if (rpcResult?.booking) {
+        setBookings(prev => mergeById(prev, rpcResult.booking));
+      }
+      setGuestNotice('강습 신청이 완료되었습니다. 관리자 승인 후 확정됩니다.');
+      setPoppingSlot(targetSlot);
+      setTimeout(() => setPoppingSlot(null), 420);
+      spawnPopAtElement('request', targetEl, e?.clientX, e?.clientY);
       return;
     }
 
-    const draftBooking = {
-      id: `bk-${Date.now()}`,
-      authUserId: authUser?.id || null,
-      date: selectedDateKey,
-      applicantName: currentParticipantName,
-      category: 'freediving',
-      customTitle,
-      slotId: selectedSlotId,
-      venueId: selectedVenueId,
-      peopleCount: 1,
-      opSpent: 1,
-      status: 'pending',
-      consultRequired: slotObj.consult
-    };
-    setOceanPass(nextOp);
-    const saved = await insertBookingCloud(draftBooking, authUser);
-    setBookings((prev) => [saved || draftBooking, ...prev]);
-    appendCreditLog(`강습 신청 제출 (-1 OP · 관리자 승인 대기)`, `${formatMonthDayWeekday(selectedDateKey)} · ${slotObj.label}`);
-    setPoppingSlot(targetSlot);
-    setTimeout(() => setPoppingSlot(null), 420);
-    spawnPopAtElement('request', targetEl, e?.clientX, e?.clientY);
-  };
+  });
 
-  const handleCancelPendingLesson = async (bookingId, e) => {
+  const handleCancelPendingLesson = action(async (bookingId, e) => {
     const target = bookings.find((b) => b.id === bookingId);
     if (!target || target.status !== 'pending') return;
-    try {
-      if (canSyncCloud(authUser)) {
-        const rpcResult = await cancelPendingLessonAtomicCloud(bookingId);
-        const refundOp = rpcResult?.refundedOp ?? (target.opSpent || 0);
-        if (rpcResult?.member) {
-          setOceanPass(rpcResult.member.oceanPass ?? oceanPass);
-          setServicePass(rpcResult.member.servicePass ?? servicePass);
-          setMembers((prev) => prev.map((m) => (m.id === rpcResult.member.id || m.authUserId === rpcResult.member.authUserId ? rpcResult.member : m)));
-        } else if (refundOp > 0) {
-          setOceanPass((prevOp) => prevOp + refundOp);
-        }
-        if (refundOp > 0) appendCreditLog(`승인 대기 강습 취소 (+${refundOp} OP 반환)`, `${formatMonthDayWeekday(target.date)} 신청 취소`);
-        setBookings((prev) => prev.filter((b) => b.id !== bookingId));
-        popBbyong('change', e, `cancel-pending-${bookingId}`);
-        return;
+    if (canSyncCloud(authUser)) {
+      const rpcResult = await cancelPendingLessonAtomicCloud(bookingId);
+      const refundOp = rpcResult?.refundedOp ?? (target.opSpent || 0);
+      if (rpcResult?.member) {
+        setOceanPass(rpcResult.member.oceanPass ?? oceanPass);
+        setServicePass(rpcResult.member.servicePass ?? servicePass);
+        setMembers((prev) => prev.map((m) => (m.id === rpcResult.member.id || m.authUserId === rpcResult.member.authUserId ? rpcResult.member : m)));
+      } else if (refundOp > 0) {
+        setOceanPass((prevOp) => prevOp + refundOp);
       }
-    } catch (err) {
-      setGuestNotice(err?.message || '신청 취소 중 오류가 발생했습니다.');
+      if (refundOp > 0) notifyPassChange(`승인 대기 강습 취소 (+${refundOp} OP 반환)`, `${formatMonthDayWeekday(target.date)} 신청 취소`);
+      setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+      popBbyong('change', e, `cancel-pending-${bookingId}`);
       return;
     }
-    const refundOp = target.opSpent || 0;
-    if (refundOp > 0) setOceanPass((prevOp) => prevOp + refundOp);
-    setBookings((prev) => prev.filter((b) => b.id !== bookingId));
-    if (canSyncCloud(authUser)) await deleteBookingCloud(bookingId);
-    popBbyong('change', e, `cancel-pending-${bookingId}`);
-  };
 
-  const handleCancelOrChangeWithRule = async (modeType, e) => {
+  });
+
+  const handleCancelOrChangeWithRule = action(async (modeType, e) => {
     if (blockRestrictedGuestAction('강습 취소', e)) return;
     const isSameDay = modeType === 'sameDay';
-    const requiredSp = isSameDay ? 2 : 1;
-    const targetBooking = bookings.find((b) => b.id === targetBookingId);
-    const refundOp = Math.max(0, Number(targetBooking?.opSpent) || 1);
 
     if (targetBookingId && canSyncCloud(authUser)) {
-      try {
-        const rpcResult = await applyLessonRuleAtomicCloud(targetBookingId, modeType, null);
-        const nextOp = rpcResult?.member?.oceanPass ?? oceanPass;
-        const nextSp = rpcResult?.member?.servicePass ?? servicePass;
-        const usedSp = rpcResult?.usedSp ?? 0;
-        const usedOp = rpcResult?.usedOp ?? 0;
+      const rpcResult = await applyLessonRuleAtomicCloud(targetBookingId, modeType, null);
+      const nextOp = rpcResult?.member?.oceanPass ?? oceanPass;
+      const nextSp = rpcResult?.member?.servicePass ?? servicePass;
+      const usedSp = rpcResult?.usedSp ?? 0;
+      const usedOp = rpcResult?.usedOp ?? 0;
 
-        setOceanPass(nextOp);
-        setServicePass(nextSp);
-        if (rpcResult?.member) {
-          setMembers((prev) => prev.map((m) => (m.id === rpcResult.member.id || m.authUserId === rpcResult.member.authUserId ? rpcResult.member : m)));
-        }
-        if (rpcResult?.booking) {
-          setBookings((prev) => prev.map((b) => (b.id === rpcResult.booking.id ? rpcResult.booking : b)));
-        }
-        setCombo(0);
-
-        const reasonLabel = isSameDay ? '당일 취소(2 SP 또는 1 OP 차감)' : '1일 전 취소(1 SP 또는 1 OP 차감)';
-        const deductText = [
-          `1 OP 반환`,
-          usedSp > 0 ? `${usedSp} SP 차감` : '',
-          usedOp > 0 ? `SP 부족분 ${usedOp} OP 차감` : ''
-        ]
-          .filter(Boolean)
-          .join(' · ');
-        appendCreditLog(`${reasonLabel} (${deductText})`, `잔여 크레딧: ${nextOp} OP / ${nextSp} SP`);
-        if (nextOp === 0 && bookings.some((b) => b.status === 'done' && b.category !== 'training')) {
-          activateFreshPostLessonCycle();
-        }
-        popBbyong('change', e, targetBookingId);
-        setModal(null);
-        return;
-      } catch (err) {
-        setGuestNotice(err?.message || '취소 처리 중 오류가 발생했습니다.');
-        return;
+      setOceanPass(nextOp);
+      setServicePass(nextSp);
+      if (rpcResult?.member) {
+        setMembers((prev) => prev.map((m) => (m.id === rpcResult.member.id || m.authUserId === rpcResult.member.authUserId ? rpcResult.member : m)));
       }
-    }
-
-    let nextSp = servicePass;
-    let nextOp = oceanPass + refundOp;
-    let usedSp = 0;
-    let usedOp = 0;
-
-    if (nextSp >= requiredSp) {
-      usedSp = requiredSp;
-      nextSp -= requiredSp;
-    } else {
-      usedSp = nextSp;
-      const deficit = requiredSp - nextSp;
-      nextSp = 0;
-      if (nextOp < deficit) {
-        setModal('shortage');
-        return;
+      if (rpcResult?.booking) {
+        setBookings((prev) => prev.map((b) => (b.id === rpcResult.booking.id ? rpcResult.booking : b)));
       }
-      usedOp = deficit;
-      nextOp -= deficit;
+      setCombo(0);
+
+      const reasonLabel = isSameDay ? '당일 취소(2 SP · 부족분 OP 차감)' : '사전 취소(1 SP 또는 1 OP 차감)';
+      const deductText = [
+        `1 OP 반환`,
+        usedSp > 0 ? `${usedSp} SP 차감` : '',
+        usedOp > 0 ? `SP 부족분 ${usedOp} OP 차감` : ''
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      notifyPassChange(`${reasonLabel} (${deductText})`, `잔여 크레딧: ${nextOp} OP / ${nextSp} SP`);
+      if (nextOp === 0 && bookings.some((b) => b.status === 'done' && b.category !== 'training')) {
+        activateFreshPostLessonCycle();
+      }
+      popBbyong('change', e, targetBookingId);
+      setModal(null);
+      return;
     }
 
-    setOceanPass(nextOp);
-    setServicePass(nextSp);
-    setCombo(0);
+  });
 
-    if (targetBookingId) {
-      setBookings((prev) => prev.map((b) => (b.id === targetBookingId ? { ...b, status: 'declined' } : b)));
-      if (canSyncCloud(authUser)) await updateBookingCloud(targetBookingId, { status: 'declined' });
-    }
-
-    const reasonLabel = isSameDay ? '당일 취소(2 SP 또는 1 OP 차감)' : '1일 전 취소(1 SP 또는 1 OP 차감)';
-    const deductText = [
-      `${refundOp} OP 반환`,
-      usedSp > 0 ? `${usedSp} SP 차감` : '',
-      usedOp > 0 ? `SP 부족분 ${usedOp} OP 차감` : ''
-    ]
-      .filter(Boolean)
-      .join(' · ');
-    appendCreditLog(`${reasonLabel} (${deductText})`, `잔여 크레딧: ${nextOp} OP / ${nextSp} SP`);
-    popBbyong('change', e, targetBookingId || 'rule-cancel');
-    setModal(null);
-  };
-
-  const handleDecision = async (bookingId, decision, e) => {
-    const targetBooking = bookings.find((b) => b.id === bookingId);
-    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, status: decision } : b)));
-    if (canSyncCloud(authUser)) await updateBookingCloud(bookingId, { status: decision });
+  const handleDecision = action(async (bookingId, decision, e) => {
+    const saved = await updateBookingCloud(bookingId, {status: decision});
+    setBookings(prev => mergeById(prev, saved));
     if (decision === 'approved') {
       setJustApprovedId(bookingId);
       setTimeout(() => setJustApprovedId(null), 900);
-      popBbyong('approve', e, bookingId);
-    } else {
-      if (targetBooking && targetBooking.status === 'pending' && (targetBooking.opSpent || 0) > 0) {
-        setOceanPass((prevOp) => prevOp + targetBooking.opSpent);
-      }
-      popBbyong('bbyong', e, bookingId);
     }
-  };
+    popBbyong(decision === 'approved' ? 'approve' : 'change', e, bookingId);
+  });
 
-  const handleSubmitChargeRequest = async (e) => {
+  const handleSubmitChargeRequest = action(async (e) => {
     e.preventDefault();
     if (blockRestrictedGuestAction('포인트 충전 요청', e)) return;
-    const qty = Math.max(1, Number(requestChargeCount) || 1);
+    const qty = Number(requestChargeCount);
     const unitPrice = chargeMode === 'sp' ? SP_CHARGE_UNIT_PRICE : 50000;
     const unitLabel = chargeMode === 'sp' ? 'SP' : 'OP';
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty * unitPrice > 2147483647) return setGuestNotice('충전 수량을 확인해 주세요.');
     const draftReq = {
-      id: `cr-${Date.now()}`,
-      memberId: selectedMemberId || authUser?.id || null,
+      memberId: members.find(m => m.authUserId === userId)?.id,
       authUserId: authUser?.id || null,
       memberName: currentParticipantName,
       memberEmail: authUser?.email || '',
@@ -1288,213 +850,53 @@ export default function App() {
       createdAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
     };
     const saved = await insertChargeRequestCloud(draftReq, authUser);
-    setChargeRequests((prev) => [saved || draftReq, ...prev]);
+    setChargeRequests(prev => mergeById(prev, saved));
     setModal(null);
     setGuestNotice(`${unitLabel} 포인트 충전 요청(${qty} ${unitLabel} · ${(qty * unitPrice).toLocaleString()}원)이 접수되었습니다.`);
-  };
+  });
 
-  const handleDecideChargeRequest = async (reqId, decision, e) => {
-    const targetReq = chargeRequests.find((r) => r.id === reqId);
-    if (!targetReq) return;
+  const handleDecideChargeRequest = action(async (reqId, decision, e) => {
+    const request = chargeRequests.find(r => r.id === reqId);
+    if (request?.status !== 'pending') return;
     if (decision === 'approved') {
-      if (targetReq.chargeType === 'sp') {
-        const addSp = Number(targetReq.count) || 1;
-        setChargeRequests((prev) => prev.map((r) => (r.id === reqId ? { ...r, status: 'approved' } : r)));
-        if (canSyncCloud(authUser)) await updateChargeRequestCloud(reqId, { status: 'approved' });
-        setServicePass((prevSp) => prevSp + addSp);
-        setMembers((prev) =>
-          prev.map((m) =>
-            m.id === targetReq.memberId || (targetReq.authUserId && m.authUserId === targetReq.authUserId)
-              ? { ...m, servicePass: (m.servicePass || 0) + addSp }
-              : m
-          )
-        );
-        appendCreditLog(`SP 포인트 충전 수락 (+${addSp} SP)`, `${targetReq.memberName} · ${(addSp * SP_CHARGE_UNIT_PRICE).toLocaleString()}원`);
-        popBbyong('buy', e, `charge-approve-${reqId}`);
-        return;
-      }
-
-      try {
-        if (canSyncCloud(authUser)) {
-          const rpcResult = await approveChargeRequestAtomicCloud(reqId);
-          setChargeRequests((prev) => prev.map((r) => (r.id === reqId ? rpcResult?.chargeRequest || { ...r, status: 'approved' } : r)));
-          if (rpcResult?.member) {
-            setMembers((prev) => prev.map((m) => (m.id === rpcResult.member.id || m.authUserId === rpcResult.member.authUserId ? rpcResult.member : m)));
-            if (authUser?.id === rpcResult.member.authUserId || selectedMemberId === rpcResult.member.id) {
-              setOceanPass(rpcResult.member.oceanPass ?? 0);
-              setServicePass(rpcResult.member.servicePass ?? 0);
-            }
-          } else {
-            setOceanPass((prevOp) => prevOp + (Number(targetReq.count) || 1));
-          }
-          appendCreditLog(`오션 패스 충전 수락 (+${targetReq.count} OP)`, `${targetReq.memberName} 충전 승인 완료`);
-          popBbyong('buy', e, `charge-approve-${reqId}`);
-          return;
-        }
-      } catch (err) {
-        setGuestNotice(err?.message || '충전 승인 중 오류가 발생했습니다.');
-        return;
-      }
-      setChargeRequests((prev) => prev.map((r) => (r.id === reqId ? { ...r, status: 'approved' } : r)));
-      setOceanPass((prevOp) => prevOp + (Number(targetReq.count) || 1));
-      popBbyong('buy', e, `charge-approve-${reqId}`);
-      return;
+      const { member, chargeRequest } = await approveChargeRequestAtomicCloud(reqId);
+      applyMember(member);
+      setChargeRequests(prev => mergeById(prev, chargeRequest));
+      notifyPassChange('충전 승인', request.memberName + ' +' + request.count + ' ' + request.chargeType.toUpperCase());
+    } else {
+      const saved = await updateChargeRequestCloud(reqId, {status:'declined'});
+      setChargeRequests(prev => mergeById(prev, saved));
     }
-    setChargeRequests((prev) => prev.map((r) => (r.id === reqId ? { ...r, status: 'declined' } : r)));
-    if (canSyncCloud(authUser)) await updateChargeRequestCloud(reqId, { status: 'declined' });
-    popBbyong('bbyong', e, `charge-decline-${reqId}`);
-  };
+    popBbyong('approve', e, reqId);
+  });
 
-  const handleChangeSelectedMemberGrade = async (nextGrade, e) => {
-    const targetMember = members.find((m) => m.id === selectedMemberId) || members[0];
-    if (!targetMember) return;
-    const isSwitchingToAssociate = nextGrade === 'associate';
-    const nextSpForAssociate =
-      isSwitchingToAssociate && (Number(targetMember.servicePass) || 0) === 0
-        ? ASSOCIATE_INITIAL_SP
-        : Math.max(0, Number(targetMember.servicePass) || 0);
+  const handleChangeSelectedMemberGrade = action(async (grade, e) => {
+    applyMember(await setGradeCloud(selectedMemberId, grade));
+    popBbyong('approve', e, 'grade');
+  });
 
-    setMembers((prev) =>
-      prev.map((m) =>
-        m.id === targetMember.id
-          ? {
-              ...m,
-              grade: nextGrade,
-              servicePass: isSwitchingToAssociate ? nextSpForAssociate : m.servicePass
-            }
-          : m
-      )
-    );
-
-    if (authUser?.id === targetMember.authUserId || authUser?.id === targetMember.id) {
-      setMemberGrade(nextGrade);
-      if (isSwitchingToAssociate && servicePass === 0) {
-        setServicePass(ASSOCIATE_INITIAL_SP);
-      }
-    }
-
-    if (canSyncCloud(authUser) && isSwitchingToAssociate && nextSpForAssociate > (targetMember.servicePass || 0)) {
-      const diffSp = nextSpForAssociate - (targetMember.servicePass || 0);
-      try {
-        const updated = await adjustMemberPassesAtomicCloud(
-          targetMember.id,
-          0,
-          diffSp,
-          `준회원 등급 전환 (${diffSp} SP 지급)`
-        );
-        if (updated) {
-          setMembers((prev) =>
-            prev.map((m) => (m.id === updated.id ? { ...updated, grade: nextGrade } : m))
-          );
-          if (authUser?.id === updated.authUserId) {
-            setServicePass(updated.servicePass ?? nextSpForAssociate);
-          }
-        }
-      } catch (err) {
-        setGuestNotice(err?.message || '준회원 SP 반영 중 오류가 발생했습니다.');
-      }
-    }
-
-    appendCreditLog(
-      `회원 등급 변경 (${targetMember.nickname || targetMember.name}) → ${nextGrade === 'regular' ? '정회원' : '준회원'}`,
-      nextGrade === 'regular' ? '정기 트레이닝 SP 차감 없이 무료 참여' : `비강습 준회원 · 보유 SP ${nextSpForAssociate}`
-    );
-    popBbyong('approve', e, 'change-member-grade-btn');
-  };
-
-  const handleGrantCourseCoins = async (e) => {
+  const handleGrantCourseCoins = action(async (e) => {
     const addOp = Math.max(0, Number(grantOpInput) || 0);
     const addSp = Math.max(0, Number(grantSpInput) || 0);
-    if (addOp === 0 && addSp === 0) return;
+    if (![addOp,addSp].every(Number.isSafeInteger) || !(addOp || addSp)) return setGuestNotice('지급 개수를 정수로 입력해 주세요.');
     const preset = COURSE_COIN_PRESETS.find((p) => p.id === selectedPresetId) || COURSE_COIN_PRESETS[0];
-    const targetMember = members.find((m) => m.id === selectedMemberId) || members[0];
-    if (!targetMember) return;
-    try {
-      if (canSyncCloud(authUser)) {
-        const updated = await adjustMemberPassesAtomicCloud(targetMember.id, addOp, addSp, `${preset.label} (+${addOp}OP/+${addSp}SP)`);
-        if (updated) {
-          setMembers((prev) =>
-            prev.map((m) =>
-              m.id === updated.id ? { ...updated, grade: 'regular' } : m
-            )
-          );
-          if (authUser?.id === updated.authUserId || selectedMemberId === updated.id) {
-            setOceanPass(updated.oceanPass ?? 0);
-            setServicePass(updated.servicePass ?? 0);
-          }
-          if (authUser?.id === updated.authUserId) {
-            setMemberGrade('regular');
-          }
-          appendCreditLog(`코스 코인 지급 (${updated.nickname || updated.name}) · +${addOp} OP / +${addSp} SP`, preset.label);
-          popBbyong('approve', e, 'grant-course-coins-btn');
-          return;
-        }
-      }
-    } catch (err) {
-      setGuestNotice(err?.message || '코인 지급 중 오류가 발생했습니다.');
-      return;
-    }
-    const nextOp = (targetMember.oceanPass || 0) + addOp;
-    const nextSp = (targetMember.servicePass || 0) + addSp;
-    setMembers((prev) =>
-      prev.map((m) =>
-        m.id === targetMember.id
-          ? { ...m, grade: 'regular', oceanPass: nextOp, servicePass: nextSp }
-          : m
-      )
-    );
-    if (selectedMemberId === targetMember.id) {
-      setOceanPass(nextOp);
-      setServicePass(nextSp);
-    }
-    if (authUser?.id === targetMember.authUserId) {
-      setMemberGrade('regular');
-    }
+    const note = preset.label + ' (+' + addOp + 'OP/+' + addSp + 'SP)';
+    applyMember(await adjustMemberPassesAtomicCloud(selectedMemberId, addOp, addSp, note));
+    notifyPassChange('코스 지급', note);
     popBbyong('approve', e, 'grant-course-coins-btn');
-  };
+  });
 
-  const handleDeductMemberCoins = async (e) => {
+  const handleDeductMemberCoins = action(async (e) => {
     const subOp = Math.max(0, Number(deductOpInput) || 0);
     const subSp = Math.max(0, Number(deductSpInput) || 0);
-    if (subOp === 0 && subSp === 0) return;
-    const targetMember = members.find((m) => m.id === selectedMemberId) || members[0];
-    if (!targetMember) return;
-    try {
-      if (canSyncCloud(authUser)) {
-        const updated = await adjustMemberPassesAtomicCloud(targetMember.id, -subOp, -subSp, null);
-        if (updated) {
-          setMembers((prev) =>
-            prev.map((m) =>
-              m.id === updated.id ? { ...updated, grade: m.grade || targetMember.grade || 'associate' } : m
-            )
-          );
-          if (authUser?.id === updated.authUserId || selectedMemberId === updated.id) {
-            setOceanPass(updated.oceanPass ?? 0);
-            setServicePass(updated.servicePass ?? 0);
-          }
-          appendCreditLog(`관리자 패스 차감 (${updated.nickname || updated.name}) · -${subOp} OP / -${subSp} SP`, `잔여 ${updated.oceanPass} OP / ${updated.servicePass} SP`);
-          popBbyong('change', e, 'deduct-member-coins-btn');
-          return;
-        }
-      }
-    } catch (err) {
-      setGuestNotice(err?.message || '패스 차감 중 오류가 발생했습니다.');
-      return;
-    }
-    const nextOp = Math.max(0, (targetMember.oceanPass || 0) - subOp);
-    const nextSp = Math.max(0, (targetMember.servicePass || 0) - subSp);
-    setMembers((prev) => prev.map((m) => (m.id === targetMember.id ? { ...m, oceanPass: nextOp, servicePass: nextSp } : m)));
-    if (selectedMemberId === targetMember.id) {
-      setOceanPass(nextOp);
-      setServicePass(nextSp);
-    }
-    popBbyong('change', e, 'deduct-member-coins-btn');
-  };
-
-  const handleCreateTraining = async (e) => {
+    if (![subOp,subSp].every(Number.isSafeInteger) || !(subOp || subSp)) return setGuestNotice('차감 개수를 정수로 입력해 주세요.');
+    applyMember(await adjustMemberPassesAtomicCloud(selectedMemberId, -subOp, -subSp, null));
+    notifyPassChange('패스 차감', subOp + ' OP / ' + subSp + ' SP');
+    popBbyong('change', e, 'deduct');
+  });
+  const handleCreateTraining = action(async (e) => {
     e.preventDefault();
     const draftTr = {
-      id: createSafeUuid(),
       date: selectedDateKey,
       timeLabel: trTimeLabel.trim() || '오후 8시',
       venueId: trVenueId,
@@ -1506,43 +908,31 @@ export default function App() {
       isOpen: true
     };
     const saved = await insertTrainingCloud(draftTr, authUser);
-    const createdTraining = saved || draftTr;
-    setTrainings((prev) => [createdTraining, ...prev]);
+    const createdTraining = saved;
+    setTrainings(prev => mergeById(prev, saved));
     setTrainingPage(1);
     setOpenTrainingsBox(true);
     popBbyong('approve', e, createdTraining.id);
-  };
+  });
 
-  const toggleTrainingOpen = async (id, e) => {
+  const toggleTrainingOpen = action(async (id, e) => {
     popBbyong('bbyong', e, `tr-open-${id}`);
     const target = trainings.find((t) => t.id === id);
     const nextOpen = target ? !target.isOpen : false;
-    setTrainings((prev) => prev.map((t) => (t.id === id ? { ...t, isOpen: nextOpen } : t)));
-    if (canSyncCloud(authUser)) await updateTrainingCloud(id, { isOpen: nextOpen });
-  };
+    const updated = await updateTrainingCloud(id, {isOpen: nextOpen});
+    setTrainings(prev => mergeById(prev, updated));
+  });
 
-  const handleDeleteTraining = async (trItem, e) => {
-    popBbyong('change', e, `tr-del-${trItem.id}`);
-    setTrainings((prev) => prev.filter((t) => t.id !== trItem.id));
-    setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id));
-    setBookings((prev) => prev.filter((b) => !(b.category === 'training' && b.trainingId === trItem.id)));
-    if (canSyncCloud(authUser) && isValidUuid(trItem.id)) await deleteTrainingCloud(trItem.id);
-  };
+  const handleDeleteTraining = action(async (trItem, e) => {
+    await deleteTrainingCloud(trItem.id);
+    setTrainings(prev => prev.filter(t => t.id !== trItem.id));
+    popBbyong('change', e, trItem.id);
+  });
 
-  const isAlreadyJoinedTraining = (trItem) => {
-    if (joinedTrainingIds.includes(trItem.id)) return true;
-    const hasBookingForTr = bookings.some(
-      (b) =>
-        b.category === 'training' &&
-        b.trainingId === trItem.id &&
-        b.status !== 'declined' &&
-        (!authUser?.id || !b.authUserId || b.authUserId === authUser.id)
-    );
-    if (hasBookingForTr) return true;
-    return Array.isArray(trItem.participants) && trItem.participants.includes(currentParticipantName);
-  };
+  const isAlreadyJoinedTraining = tr => bookings.some(b => b.category === 'training' &&
+    b.trainingId === tr.id && b.authUserId === userId && ['pending','approved'].includes(b.status));
 
-  const handleJoinTraining = async (trItem, e) => {
+  const handleJoinTraining = action(async (trItem, e) => {
     if (!isLoggedInSession || !authUser) {
       setModal('loginRequired');
       popBbyong('bbyong', e, `tr-login-${trItem.id}`);
@@ -1552,93 +942,29 @@ export default function App() {
       setGuestNotice('지난 일정에는 수강생 예약이 불가합니다.');
       return;
     }
-    if (!trItem.isOpen || isAlreadyJoinedTraining(trItem)) {
-      if (isAlreadyJoinedTraining(trItem)) {
-        setJoinedTrainingIds((prev) => (prev.includes(trItem.id) ? prev : [...prev, trItem.id]));
-      }
+    if (!trItem.isOpen || isAlreadyJoinedTraining(trItem)) return;
+    if (!memberGrade) return setGuestNotice('관리자에게 회원 등급 확인을 요청해 주세요.');
+    if (!isRegularMember && servicePass < 1) {
+      setChargeMode('sp');
+      setRequestChargeCount('1');
+      setModal('spShortage');
       return;
     }
-    if (!trItem.unlimited && trItem.enrolled >= trItem.capacity) return;
+    const title = trItem.title + ' · ' + formatTrainingDateTime12h(trItem.date, trItem.timeLabel);
+    const result = await joinTrainingAtomicCloud(trItem.id, currentParticipantName, title);
+    applyMember(result.member);
+    setTrainings(prev => mergeById(prev, result.training));
+    setBookings(prev => mergeById(prev, result.booking));
+    notifyPassChange(result.member.grade === 'regular' ? '정회원 무료 참여' : '트레이닝 참여 (-1 SP)', title);
+    popBbyong('attend', e, trItem.id);
+  });
 
-    const safeTrainingId = isValidUuid(trItem.id) ? trItem.id : createSafeUuid();
-    if (!isValidUuid(trItem.id)) {
-      setTrainings((prev) =>
-        prev.map((t) => (t.id === trItem.id ? { ...t, id: safeTrainingId } : t))
-      );
-    }
-
-    if (!isRegularMember) {
-      if (servicePass < 1) {
-        setChargeMode('sp');
-        setRequestChargeCount('1');
-        setModal('spShortage');
-        return;
-      }
-      const nextSp = servicePass - 1;
-      setServicePass(nextSp);
-      setMembers((prev) =>
-        prev.map((m) =>
-          m.id === selectedMemberId || (authUser?.id && m.authUserId === authUser.id)
-            ? { ...m, servicePass: nextSp }
-            : m
-        )
-      );
-      if (canSyncCloud(authUser) && selectedMemberId) {
-        try {
-          await adjustMemberPassesAtomicCloud(selectedMemberId, 0, -1, null);
-        } catch (_err) {
-          // 로컬 잔액과 이력을 우선 반영
-        }
-      }
-      appendCreditLog(
-        `준회원 정기 트레이닝 참여 (-1 SP)`,
-        `${trItem.title} · 잔여 ${nextSp} SP`
-      );
-    } else {
-      appendCreditLog(
-        `정회원 정기 트레이닝 무료 참여 (SP 차감 없음)`,
-        trItem.title
-      );
-    }
-
-    const customTitle = `${trItem.title} · ${formatTrainingDateTime12h(trItem.date, trItem.timeLabel)}`;
-    setJoinedTrainingIds((prev) => (prev.includes(safeTrainingId) ? prev : [...prev, safeTrainingId]));
-    try {
-      if (canSyncCloud(authUser)) {
-        const rpcResult = await joinTrainingAtomicCloud(safeTrainingId, currentParticipantName, customTitle);
-        if (rpcResult?.training) setTrainings((prev) => prev.map((tr) => (tr.id === rpcResult.training.id || tr.id === trItem.id ? rpcResult.training : tr)));
-        if (rpcResult?.booking) setBookings((prev) => [rpcResult.booking, ...prev]);
-        popBbyong('attend', e, safeTrainingId);
-        return;
-      }
-    } catch (err) {
-      setGuestNotice(err?.message || '참여 처리 중 오류가 발생했습니다.');
-      return;
-    }
-    setTrainings((prev) => prev.map((tr) => (tr.id === safeTrainingId || tr.id === trItem.id ? { ...tr, id: safeTrainingId, enrolled: tr.enrolled + 1, participants: [...(tr.participants || []), currentParticipantName] } : tr)));
-    setBookings((prev) => [{ id: `bk-tr-${safeTrainingId}-${Date.now()}`, authUserId: authUser?.id || null, trainingId: safeTrainingId, date: trItem.date, applicantName: currentParticipantName, category: 'training', customTitle, isSpecial: true, slotId: 'slot-1', venueId: trItem.venueId, peopleCount: 1, opSpent: 0, status: 'approved', consultRequired: false }, ...prev]);
-    popBbyong('attend', e, safeTrainingId);
-  };
-
-  const handleCancelTrainingJoin = async (trItem, e) => {
-    const safeTrainingId = isValidUuid(trItem.id) ? trItem.id : createSafeUuid();
-    try {
-      if (canSyncCloud(authUser)) {
-        const updatedTr = await cancelTrainingAtomicCloud(safeTrainingId, currentParticipantName);
-        if (updatedTr) setTrainings((prev) => prev.map((tr) => (tr.id === updatedTr.id || tr.id === trItem.id ? updatedTr : tr)));
-        setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id && id !== safeTrainingId));
-        setBookings((prev) => prev.filter((b) => !(b.category === 'training' && (b.trainingId === trItem.id || b.trainingId === safeTrainingId))));
-        popBbyong('change', e, `tr-cancel-${safeTrainingId}`);
-        return;
-      }
-    } catch (err) {
-      setGuestNotice(err?.message || '참여 취소 중 오류가 발생했습니다.');
-      return;
-    }
-    setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id && id !== safeTrainingId));
-    setBookings((prev) => prev.filter((b) => !(b.category === 'training' && (b.trainingId === trItem.id || b.trainingId === safeTrainingId))));
-    popBbyong('change', e, `tr-cancel-${safeTrainingId}`);
-  };
+  const handleCancelTrainingJoin = action(async (tr, e) => {
+    const updated = await cancelTrainingAtomicCloud(tr.id, currentParticipantName);
+    setTrainings(prev => mergeById(prev, updated));
+    setBookings(prev => prev.filter(b => !(b.category === 'training' && b.trainingId === tr.id && b.authUserId === userId)));
+    popBbyong('change', e, tr.id);
+  });
 
   const openConsultForCourse = (courseObj, e) => {
     const targetCourse = courseObj || selectedCourseObj;
@@ -1650,11 +976,10 @@ export default function App() {
     setModal('consult');
   };
 
-  const handleSubmitConsult = async (e) => {
+  const handleSubmitConsult = action(async (e) => {
     e.preventDefault();
     if (!consultCourse || !analogConsultText.trim()) return;
     const draftConsult = {
-      id: `cns-${Date.now()}`,
       authUserId: authUser?.id || null,
       date: selectedDateKey,
       category: 'course',
@@ -1666,32 +991,32 @@ export default function App() {
       adminReply: ''
     };
     const saved = await insertConsultationCloud(draftConsult, authUser);
-    setConsultations((prev) => [saved || draftConsult, ...prev]);
+    if (saved) setConsultations(prev => mergeById(prev, saved));
     setOpenConsultationsBox(true);
     setConsultSubmitted(true);
     popBbyong('request', e, 'consult-submit');
-  };
+  });
 
-  const handleSaveConsultReply = async (consultId, e) => {
+  const handleSaveConsultReply = action(async (consultId, e) => {
     const draft = (consultReplyInputs[consultId] || '').trim();
     if (!draft) return;
-    setConsultations((prev) => prev.map((c) => (c.id === consultId ? { ...c, adminReply: draft, status: 'answered' } : c)));
-    if (canSyncCloud(authUser)) await updateConsultationCloud(consultId, { adminReply: draft, status: 'answered' });
+    const updated = await updateConsultationCloud(consultId, {adminReply:draft, status:'answered'});
+    setConsultations(prev => mergeById(prev, updated));
     setOpenConsultReplyId(null);
     popBbyong('approve', e, `cns-reply-${consultId}`);
-  };
+  });
 
-  const handleDeleteConsultation = async (consultId, e) => {
+  const handleDeleteConsultation = action(async (consultId, e) => {
     popBbyong('change', e, `cns-del-${consultId}`);
-    setConsultations((prev) => prev.filter((c) => c.id !== consultId));
-    if (canSyncCloud(authUser)) await deleteConsultationCloud(consultId);
-  };
+    await deleteConsultationCloud(consultId);
+    setConsultations(prev => prev.filter(c => c.id !== consultId));
+  });
 
-  const handleAddTour = async (e) => {
+  const handleAddTour = action(async (e) => {
     e.preventDefault();
     if (!tourTitle.trim() || !tourPeriod.trim()) return;
+    if (!validTourPeriod(tourPeriod)) return setGuestNotice('투어 기간을 YYYY.MM.DD ~ YYYY.MM.DD 순서로 입력해 주세요.');
     const draftTour = {
-      id: `tour-${Date.now()}`,
       title: tourTitle.trim(),
       period: tourPeriod.trim(),
       recruitmentNotice: tourRecruitmentNotice.trim() || '모집 안내',
@@ -1704,15 +1029,16 @@ export default function App() {
       enrolled: Math.max(0, Number(tourInitialEnrolled) || 0)
     };
     const saved = await insertTourCloud(draftTour, authUser);
-    setTours((prev) => [saved || draftTour, ...prev]);
+    setTours(prev => mergeById(prev, saved));
     setTourTitle('');
     setTourDesc('');
     setTourInitialEnrolled(0);
-    popBbyong('approve', e, (saved || draftTour).id);
-  };
+    popBbyong('approve', e, saved.id);
+  });
 
   const startEditingTour = (trItem, e) => {
     popBbyong('bbyong', e, `tour-edit-start-${trItem.id}`);
+    setEditingVersion(trItem.version);
     setEditingTourId(trItem.id);
     setEditTourTitle(trItem.title || '');
     setEditTourPeriod(trItem.period || '');
@@ -1725,9 +1051,10 @@ export default function App() {
     setEditTourEnrolled(trItem.enrolled ?? 0);
   };
 
-  const handleSaveEditedTour = async (tourId, e) => {
+  const handleSaveEditedTour = action(async (tourId, e) => {
     e.preventDefault();
     if (!editTourTitle.trim() || !editTourPeriod.trim()) return;
+    if (!validTourPeriod(editTourPeriod)) return setGuestNotice('투어 기간을 YYYY.MM.DD ~ YYYY.MM.DD 순서로 입력해 주세요.');
     const patch = {
       title: editTourTitle.trim(),
       period: editTourPeriod.trim(),
@@ -1739,28 +1066,28 @@ export default function App() {
       capacity: editTourUnlimited ? null : Math.max(1, Number(editTourCapacity) || 1),
       enrolled: Math.max(0, Number(editTourEnrolled) || 0)
     };
-    setTours((prev) => prev.map((t) => (t.id === tourId ? { ...t, ...patch } : t)));
-    if (canSyncCloud(authUser)) await updateTourCloud(tourId, patch);
+    patch.version = editingVersion;
+    const saved = await updateTourCloud(tourId, patch);
+    setTours(prev => mergeById(prev, saved));
     setEditingTourId(null);
     popBbyong('approve', e, `tour-edit-save-${tourId}`);
-  };
+  });
 
-  const handleDeleteTour = async (tourId, e) => {
+  const handleDeleteTour = action(async (tourId, e) => {
     popBbyong('change', e, `tour-del-${tourId}`);
+    await deleteTourCloud(tourId);
     if (editingTourId === tourId) setEditingTourId(null);
-    setTours((prev) => prev.filter((t) => t.id !== tourId));
-    setBookings((prev) => prev.filter((b) => !(b.category === 'tour' && b.tourId === tourId)));
-    if (canSyncCloud(authUser)) await deleteTourCloud(tourId);
-  };
+    setTours(prev => prev.filter(t => t.id !== tourId));
+  });
 
-  const handleRequestTourJoin = async (trItem, e) => {
+  const handleRequestTourJoin = action(async (trItem, e) => {
     if (!isLoggedInSession || !authUser) {
       setModal('loginRequired');
       popBbyong('bbyong', e, `tour-login-${trItem.id}`);
       return;
     }
     const existing = bookings.find(
-      (b) => b.category === 'tour' && b.tourId === trItem.id && b.status !== 'declined'
+      (b) => b.authUserId === userId && b.category === 'tour' && b.tourId === trItem.id && b.status !== 'declined'
     );
     if (existing) return;
 
@@ -1777,9 +1104,9 @@ export default function App() {
       return;
     }
 
-    const firstDate = getTourDatesInPeriod(trItem.period)[0] || selectedDateKey;
+    const firstDate = getTourDatesInPeriod(trItem.period)[0];
+    if (!firstDate || isPastDateKey(firstDate) || trItem.status !== 'published') return setGuestNotice('신청할 수 없는 일정입니다.');
     const draftBooking = {
-      id: `bk-tour-${trItem.id}-${Date.now()}`,
       tourId: trItem.id,
       authUserId: authUser?.id || null,
       date: firstDate,
@@ -1796,36 +1123,26 @@ export default function App() {
     };
 
     const saved = await insertBookingCloud(draftBooking, authUser);
-    setBookings((prev) => [saved || draftBooking, ...prev]);
-    setTours((prev) =>
-      prev.map((t) => (t.id === trItem.id ? { ...t, enrolled: (t.enrolled || 0) + 1 } : t))
-    );
+    setBookings(prev => mergeById(prev, saved));
     setGuestNotice(`${trItem.title} 참여 요청이 접수되었습니다.`);
     popBbyong('attend', e, `tour-join-${trItem.id}`);
-  };
+  });
 
-  const handleCancelTourJoin = async (trItem, bookingObj, e) => {
+  const handleCancelTourJoin = action(async (trItem, bookingObj, e) => {
     if (!bookingObj) return;
-    setBookings((prev) => prev.filter((b) => b.id !== bookingObj.id));
-    setTours((prev) =>
-      prev.map((t) =>
-        t.id === trItem.id ? { ...t, enrolled: Math.max(0, (t.enrolled || 0) - 1) } : t
-      )
-    );
-    if (canSyncCloud(authUser)) await deleteBookingCloud(bookingObj.id);
+    await deleteBookingCloud(bookingObj.id);
+    setBookings(prev => prev.filter(b => b.id !== bookingObj.id));
     setGuestNotice(`${trItem.title} 참여 요청이 취소되었습니다.`);
     popBbyong('change', e, `tour-cancel-${trItem.id}`);
-  };
+  });
 
-  const handleUpdateStatFromLog = async (e) => {
+  const handleUpdateStatFromLog = action(async (e) => {
     e.preventDefault();
     if (blockRestrictedGuestAction('로그북 기록 변경', e)) return;
     const numeric = Number(newStatValue);
-    if (Number.isNaN(numeric) || numeric <= 0) return;
-    const prevVal = stats[targetStat] || 0;
-    const updatedVal = Math.max(prevVal, numeric);
-    const nextStats = { ...stats, [targetStat]: updatedVal };
-    setStats(nextStats);
+    if (!Number.isFinite(numeric) || numeric <= 0) return setGuestNotice('양수 기록을 입력해 주세요.');
+    if (!logDate || logDate > todayInSeoul()) return setGuestNotice('오늘 또는 이전 날짜를 선택해 주세요.');
+    const updatedVal = numeric;
     const labelMap = {
       sta: `STA ${updatedVal}초`,
       dyn: `DYN ${updatedVal}m`,
@@ -1834,58 +1151,43 @@ export default function App() {
       rescue: `레스큐수심 ${updatedVal}m`
     };
     const draftEntry = {
-      id: `fdl-${Date.now()}`,
       logType: 'freediving',
-      date: selectedDateKey,
-      site: getVenueObj(selectedVenueId).shortName,
+      date: logDate,
+      site: logSite.trim(),
       record: labelMap[targetStat],
       statKey: targetStat,
       statValue: updatedVal,
-      note: sessionNote.trim() || `${labelMap[targetStat]} 기록 갱신`
+      note: sessionNote.trim()
     };
     const saved = await insertDiveLogCloud(draftEntry, authUser);
-    setFreedivingLogs((prev) => [
-      saved
-        ? { id: saved.id, date: saved.log_date, site: saved.site, record: saved.record_label, note: saved.note }
-        : draftEntry,
-      ...prev
-    ]);
+    const entry = {...draftEntry, id:saved.id};
+    setFreedivingLogs(prev => mergeById(prev, entry));
     setSessionNote('');
+    setNewStatValue('');
     setStarPulseKey((k) => k + 1);
-    setLastGainBanner(`기록 저장됨! 현재 최고 기록 ${labelMap[targetStat]}`);
-  };
+    setLastGainBanner('저장 완료 · ' + labelMap[targetStat] + ' / 최고 ' + Math.max(numeric,stats[targetStat]));
+  });
 
-  const handleAddScubaLog = async (e) => {
+  const handleAddScubaLog = action(async (e) => {
     e.preventDefault();
     if (blockRestrictedGuestAction('스쿠버 로그북 저장', e)) return;
+    if (!scDate || scDate > todayInSeoul() || !scSite.trim() || !scDepth.trim() || !scTime.trim()) return setGuestNotice('날짜, 장소, 수심, 시간을 입력해 주세요.');
     const draftEntry = {
-      id: `scl-${Date.now()}`,
       logType: 'scuba',
       date: scDate.trim() || TODAY_DATE_KEY,
-      site: scSite.trim() || '수원 스포츠아일랜드',
-      depth: scDepth.trim() || '18m',
-      time: scTime.trim() || '40분',
-      tank: scTank.trim() || '200→75bar',
+      site: scSite.trim(),
+      depth: scDepth.trim(),
+      time: scTime.trim(),
+      tank: scTank.trim() || '-',
       note: scNote.trim() || '스쿠버 로그 기록 완료'
     };
     const saved = await insertDiveLogCloud(draftEntry, authUser);
-    const finalEntry = saved
-      ? {
-          id: saved.id,
-          date: saved.log_date,
-          site: saved.site,
-          depth: saved.depth || '-',
-          time: saved.dive_time || '-',
-          tank: saved.tank || '-',
-          note: saved.note || ''
-        }
-      : draftEntry;
-
-    setScubaLogs((prev) => [finalEntry, ...prev]);
+    const finalEntry = {...draftEntry, id:saved.id};
+    setScubaLogs(prev => mergeById(prev, finalEntry));
     setScubaPage(1);
     setScNote('');
     popBbyong('specialty', e, finalEntry.id);
-  };
+  });
 
   const renderStatusBadge = (status, isTrainingPassFree = false, isWaitlist = false) => {
     if (status === 'pending') return <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">{isWaitlist ? '⏳ 대기 요청' : '승인 대기'}</span>;
@@ -1964,29 +1266,31 @@ export default function App() {
                 </div>
               )}
 
-              {bk.status === 'approved' && !isGuest && (
+              {bk.status === 'approved' && !isGuest && bk.authUserId === userId && bk.date >= today && (
                 <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                   <button
                     type="button"
                     onClick={(e) => {
+                      if (bk.date === today) return setGuestNotice('당일 취소를 선택해 주세요.');
                       popBbyong('change', e, `chg-btn-${bk.id}`);
                       setTargetBookingId(bk.id);
                       setModal('simple');
                     }}
                     className="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[10px] truncate"
                   >
-                    1일 전 취소(1 SP 또는 1 OP 차감)
+                    사전 취소(1 SP 또는 1 OP 차감)
                   </button>
                   <button
                     type="button"
                     onClick={(e) => {
+                      if (bk.date !== today) return setGuestNotice('사전 취소를 선택해 주세요.');
                       popBbyong('change', e, `same-btn-${bk.id}`);
                       setTargetBookingId(bk.id);
                       setModal('sameDay');
                     }}
                     className="py-1.5 px-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 font-bold text-[10px] truncate"
                   >
-                    ⚡ 당일 취소(2 SP 또는 1 OP 차감)
+                    ⚡ 당일 취소(2 SP · 부족분 OP 차감)
                   </button>
                 </div>
               )}
@@ -2123,7 +1427,7 @@ export default function App() {
   );
 
   const activeAdminMember = members.find((m) => m.id === selectedMemberId) || members[0];
-  const activeAdminMemberGrade = activeAdminMember?.grade === 'regular' ? 'regular' : 'associate';
+  const activeAdminMemberGrade = activeAdminMember?.grade;
 
   const renderAdminCoinBox = () => (
     <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3 space-y-2">
@@ -2145,7 +1449,7 @@ export default function App() {
           >
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                [{m.grade === 'regular' ? '정회원' : '준회원'}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} OP / {m.servicePass ?? 0} SP
+                [{gradeLabel(m.grade)}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} OP / {m.servicePass ?? 0} SP
               </option>
             ))}
           </select>
@@ -2161,7 +1465,7 @@ export default function App() {
                       : 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
                   }`}
                 >
-                  {activeAdminMemberGrade === 'regular' ? '정회원 (트레이닝 무료)' : '준회원 (4 SP 지급 · 1 SP/회)'}
+                  {!activeAdminMemberGrade ? '등급 미지정' : activeAdminMemberGrade === 'regular' ? '정회원 (트레이닝 무료)' : '준회원 (4 SP 지급 · 1 SP/회)'}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -2347,7 +1651,7 @@ export default function App() {
                 : isGuest
                 ? '게스트 모드'
                 : isLoggedInSession
-                ? `${nickname ? `${nickname} · ` : ''}${isRegularMember ? '정회원' : '준회원'} · ${authUser?.email || '회원'}`
+                ? `${nickname ? `${nickname} · ` : ''}${gradeLabel(memberGrade)} · ${authUser?.email || '회원'}`
                 : '디오션51'}
             </p>
           </div>
@@ -2360,8 +1664,9 @@ export default function App() {
           </button>
         </header>
 
+        {loadError && <button className="p-2 bg-rose-950 text-white" onClick={() => reload.current()}>{loadError}</button>}
         {guestNotice && (
-          <div className="mx-4 mt-2 px-3 py-2 rounded-xl bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[11px] font-bold text-center">
+          <div role="status" className="fixed z-[80] top-16 inset-x-4 mx-auto max-w-sm px-3 py-2 rounded-xl bg-slate-950 border border-amber-300/40 text-amber-200 text-[11px] font-bold text-center">
             👀 {guestNotice}
           </div>
         )}
@@ -2371,7 +1676,9 @@ export default function App() {
             <div className="space-y-3">
               {!isLoggedInSession ? (
                 <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-2">
-                  {authLoading ? (
+                  {userId && loadError ? (
+                    <button type="button" onClick={handleLogoutClick} className="text-xs text-white">로그아웃</button>
+                  ) : authLoading ? (
                     <div className="text-[11px] text-slate-400 text-center py-1">인증 상태 확인 중...</div>
                   ) : (
                     <button type="button" onClick={handleGoogleAuthClick} className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition">
@@ -2393,7 +1700,7 @@ export default function App() {
                 <div className="bg-slate-900/95 border border-emerald-500/35 rounded-2xl p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-black text-emerald-300 truncate">
-                      ✨ {nickname ? `${nickname}님` : '회원'} ({isRegularMember ? '정회원' : '준회원'}) · <span className="text-amber-300">{oceanPass} OP</span> / <span className="text-sky-300">{servicePass} SP</span>
+                      ✨ {nickname ? `${nickname}님` : '회원'} ({gradeLabel(memberGrade)}) · <span className="text-amber-300">{oceanPass} OP</span> / <span className="text-sky-300">{servicePass} SP</span>
                     </div>
                     <div className="text-[10px] text-slate-300 truncate">{authUser?.email || 'Google 계정'}</div>
                   </div>
@@ -2596,9 +1903,9 @@ export default function App() {
                     {isLoggedInSession && (
                       <div className="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-[10px]">
                         <span className="font-bold text-sky-200">
-                          {isRegularMember ? '정회원: SP 차감 없이 무료 참여' : `준회원: 참여 시 1 SP 차감 (보유 ${servicePass} SP)`}
+                          {!memberGrade ? '참여 전 회원 등급 확인이 필요합니다.' : isRegularMember ? '정회원: SP 차감 없이 무료 참여' : `준회원: 참여 시 1 SP 차감 (보유 ${servicePass} SP)`}
                         </span>
-                        {!isRegularMember && servicePass < 1 && (
+                        {memberGrade === 'associate' && servicePass < 1 && (
                           <button
                             type="button"
                             onClick={() => {
@@ -2684,7 +1991,7 @@ export default function App() {
 
                     <div className="text-center space-y-1 pt-2 border-t border-slate-800/90">
                       <div className="text-[11px] font-bold text-white leading-snug">
-                        준회원(비강습회원) 무료 2회 참여 가능.
+                        준회원은 가입 시 4 SP 지급 · 참여 시 1 SP 차감.
                         <br />
                         (소진 시 충전 후 이용)
                       </div>
@@ -2711,7 +2018,7 @@ export default function App() {
                       return (
                         <div
                           key={`op-${slotIndex}`}
-                          ref={(el) => { passSlotRefs.current[slotIndex] = el; }}
+                          id={'pass-slot-' + slotIndex}
                           className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 ${
                             poppingSlot === slotIndex ? 'pass-pop-anim' : ''
                           } ${!isSpent ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-200' : 'bg-slate-950 text-slate-600 border-slate-800'}`}
@@ -2760,10 +2067,10 @@ export default function App() {
 
                 <button
                   type="button"
-                  disabled={isGuest || (roleView === 'student' && isSelectedDatePast) || oceanPass < 1}
+                  disabled={cannotBook}
                   onClick={handleApplyLessonWithOp}
                   className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
-                    isGuest || (roleView === 'student' && isSelectedDatePast) || oceanPass < 1 ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-300 hover:bg-amber-200 text-slate-950'
+                    cannotBook ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-300 hover:bg-amber-200 text-slate-950'
                   }`}
                 >
                   ✨ 강습 신청 (1 오션 패스 사용)
@@ -2804,11 +2111,11 @@ export default function App() {
                   </button>
                   {openPassRulesBox && (
                     <div className="space-y-1.5 pt-0.5">
-                      <div>• 잔여 크레딧 : <strong className="text-amber-300">{oceanPass} OP</strong> <strong className="text-sky-300">{servicePass} SP</strong> ({isRegularMember ? '정회원' : '준회원'})</div>
+                      <div>• 잔여 크레딧 : <strong className="text-amber-300">{oceanPass} OP</strong> <strong className="text-sky-300">{servicePass} SP</strong> ({gradeLabel(memberGrade)})</div>
                       <div>• 정회원(강습회원) : <strong className="text-emerald-300">정기 트레이닝 SP 차감 없이 무료 참여</strong></div>
                       <div>• 준회원(비강습회원) : <strong className="text-sky-300">4 SP 지급 · 정기 트레이닝 참여 시 1 SP 차감</strong></div>
                       <div>• SP 포인트 충전 : <strong className="text-sky-300">1 SP = 10,000원</strong> · 오션 패스 충전 : <strong className="text-amber-300">1 OP = 50,000원</strong></div>
-                      <div>• 1일 전 취소 : <strong className="text-sky-300">1 SP 상실</strong>, 당일 취소 또는 노쇼(<strong className="text-sky-300">2 SP 상실</strong>)</div>
+                      <div>• 사전 취소 : <strong className="text-sky-300">1 SP 상실</strong>, 당일 취소 또는 노쇼(<strong className="text-sky-300">2 SP 상실</strong>)</div>
                       <div className="mt-2 p-2.5 rounded-xl bg-amber-400/10 border border-amber-300/40 font-bold text-amber-100">
                         포인트 충전 계좌: 100-167-990275 케이뱅크 최창민
                       </div>
@@ -2915,7 +2222,7 @@ export default function App() {
                 </div>
                 <div className="space-y-1.5">
                   {TIME_SLOTS.map((slot) => {
-                    const closed = isFullClosed || closedSlotsForDay.includes(slot.id) || Boolean(tourDateMap[selectedDateKey]?.length);
+                    const closed = isSelectedDatePast || isFullClosed || closedSlotsForDay.includes(slot.id);
                     return (
                       <div
                         key={slot.id}
@@ -3015,7 +2322,7 @@ export default function App() {
                 <form onSubmit={handleAddTour} className="bg-slate-900/95 border border-amber-400/40 rounded-2xl p-3.5 space-y-2">
                   <div className="text-xs font-black text-amber-300">➕ 새 투어 일정 등록 (관리자)</div>
                   <input type="text" value={tourTitle} onChange={(e) => setTourTitle(e.target.value)} placeholder="투어 제목" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-                  <input type="text" value={tourPeriod} onChange={(e) => setTourPeriod(e.target.value)} placeholder="2026.12.26 ~ 2026.12.28" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                  <input type="text" value={tourPeriod} onChange={(e) => setTourPeriod(e.target.value)} placeholder="YYYY.MM.DD ~ YYYY.MM.DD" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <input type="text" value={tourRecruitmentNotice} onChange={(e) => setTourRecruitmentNotice(e.target.value)} placeholder="모집 안내 (예: 최대 8인 모집 / 8인 모집 완료)" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-amber-200" />
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                     <div className="space-y-1">
@@ -3045,7 +2352,7 @@ export default function App() {
               {tours.map((tr) => {
                 const isEditingThis = editingTourId === tr.id;
                 const myTourBooking = bookings.find(
-                  (b) => b.category === 'tour' && b.tourId === tr.id && b.status !== 'declined'
+                  (b) => b.authUserId === userId && b.category === 'tour' && b.tourId === tr.id && b.status !== 'declined'
                 );
                 const isTourFull = !tr.unlimited && (tr.enrolled || 0) >= (tr.capacity || 0);
 
@@ -3133,7 +2440,7 @@ export default function App() {
                           type="text"
                           value={editTourPeriod}
                           onChange={(e) => setEditTourPeriod(e.target.value)}
-                          placeholder="2026.12.26 ~ 2026.12.28"
+                          placeholder="YYYY.MM.DD ~ YYYY.MM.DD"
                           className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                         />
                         <input
@@ -3266,12 +2573,13 @@ export default function App() {
                     <DiveStarChart stats={stats} pulseKey={starPulseKey} />
                     <div className="text-[11px] text-amber-200 font-bold">{lastGainBanner}</div>
                     <form onSubmit={handleUpdateStatFromLog} className="space-y-2">
+                      <input aria-label="프리다이빙 날짜" type="date" max={today} value={logDate} onChange={e=>setLogDate(e.target.value)} required className="w-full rounded-xl bg-slate-950 border border-slate-700 px-2 py-1 text-xs" />
                       <div className="grid grid-cols-2 gap-2">
                         <select
                           value={targetStat}
                           onChange={(e) => {
                             setTargetStat(e.target.value);
-                            setNewStatValue(String(stats[e.target.value] || 0));
+                            setNewStatValue('');
                           }}
                           className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-200 font-bold"
                         >
@@ -3281,8 +2589,9 @@ export default function App() {
                           <option value="cwt">CWT (m)</option>
                           <option value="rescue">레스큐수심 (m)</option>
                         </select>
-                        <input type="number" min="1" value={newStatValue} onChange={(e) => setNewStatValue(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white font-bold" />
+                        <input type="number" min="0.01" step="any" required value={newStatValue} onChange={(e) => setNewStatValue(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white font-bold" />
                       </div>
+                      <input type="text" value={logSite} onChange={e=>setLogSite(e.target.value)} placeholder="다이빙 장소" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-xs" />
                       <input type="text" value={sessionNote} onChange={(e) => setSessionNote(e.target.value)} placeholder="세션 메모" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                       <button type="submit" className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">기록 저장 및 반영</button>
                     </form>
@@ -3290,7 +2599,7 @@ export default function App() {
                     <div className="space-y-1.5 pt-1">
                       {freedivingLogs.map((fd) => (
                         <div key={fd.id} className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] flex items-center justify-between">
-                          <span className="font-bold text-white">{fd.record} · {fd.note}</span>
+                          <span className="font-bold text-white">{fd.record} · {[fd.site,fd.note].filter(Boolean).join(' · ')}</span>
                           <span className="text-[10px] text-amber-300">{formatMonthDayWeekday(fd.date)}</span>
                         </div>
                       ))}
@@ -3670,12 +2979,12 @@ export default function App() {
               ) : (
                 <>
                   <h3 className="text-sm font-black text-white">
-                    {modal === 'simple' ? '1일 전 취소(1 SP 또는 1 OP 차감)' : '당일 취소(2 SP 또는 1 OP 차감)'}
+                    {modal === 'simple' ? '사전 취소(1 SP 또는 1 OP 차감)' : '당일 취소(2 SP · 부족분 OP 차감)'}
                   </h3>
                   <p className="text-xs text-slate-300">
                     {modal === 'simple'
-                      ? '강습 신청 시 사용한 1 OP가 반환되며, 1일 전 취소로 1 SP가 차감됩니다. SP가 부족하면 부족분만큼 OP에서 차감됩니다.'
-                      : '강습 신청 시 사용한 1 OP가 반환되며, 당일 취소로 2 SP가 차감됩니다. SP가 1개만 남은 경우 1 SP와 1 OP가 소비됩니다.'}
+                      ? '강습 신청 시 사용한 1 OP가 반환되며, 사전 취소로 1 SP가 차감됩니다. SP가 부족하면 부족분만큼 OP에서 차감됩니다.'
+                      : '강습 신청 시 사용한 1 OP가 반환되며, 당일 취소로 2 SP가 차감됩니다. 부족한 SP 1개당 1 OP가 차감됩니다.'}
                   </p>
                   <div className="space-y-1.5">
                     <button type="button" onClick={() => setModal(null)} className="w-full py-2.5 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
