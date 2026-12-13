@@ -434,6 +434,7 @@ export default function App() {
   const [editTourEnrolled, setEditTourEnrolled] = useState(0);
 
   const [bookings, setBookings] = useState([]);
+  const [openHomeBookingsBox, setOpenHomeBookingsBox] = useState(false);
 
   const [combo, setCombo] = useState(0);
   const [modal, setModal] = useState(null);
@@ -1018,6 +1019,12 @@ export default function App() {
 
   const lessonBookings = bookings.filter((b) => b.category !== 'training' && b.category !== 'tour' && b.status !== 'done' && b.status !== 'declined');
   const activeBookings = bookings.filter((b) => b.status !== 'done' && b.status !== 'declined');
+  const myHomeBookings = bookings.filter((b) => b.status !== 'declined');
+
+  useEffect(() => {
+    setOpenHomeBookingsBox(myHomeBookings.length > 0);
+  }, [myHomeBookings.length]);
+
   const spentOpSlots = Math.max(0, Math.min(3, 3 - oceanPass));
   const consecutiveDiscountPct = Math.min(10, servicePass * 5);
 
@@ -1494,6 +1501,19 @@ export default function App() {
     if (canSyncCloud(authUser)) await deleteTrainingCloud(trItem.id);
   };
 
+  const isAlreadyJoinedTraining = (trItem) => {
+    if (joinedTrainingIds.includes(trItem.id)) return true;
+    const hasBookingForTr = bookings.some(
+      (b) =>
+        b.category === 'training' &&
+        b.trainingId === trItem.id &&
+        b.status !== 'declined' &&
+        (!authUser?.id || !b.authUserId || b.authUserId === authUser.id)
+    );
+    if (hasBookingForTr) return true;
+    return Array.isArray(trItem.participants) && trItem.participants.includes(currentParticipantName);
+  };
+
   const handleJoinTraining = async (trItem, e) => {
     if (!isLoggedInSession || !authUser) {
       setModal('loginRequired');
@@ -1504,7 +1524,12 @@ export default function App() {
       setGuestNotice('지난 일정에는 수강생 예약이 불가합니다.');
       return;
     }
-    if (!trItem.isOpen || joinedTrainingIds.includes(trItem.id)) return;
+    if (!trItem.isOpen || isAlreadyJoinedTraining(trItem)) {
+      if (isAlreadyJoinedTraining(trItem)) {
+        setJoinedTrainingIds((prev) => (prev.includes(trItem.id) ? prev : [...prev, trItem.id]));
+      }
+      return;
+    }
     if (!trItem.unlimited && trItem.enrolled >= trItem.capacity) return;
 
     if (!isRegularMember) {
@@ -1542,12 +1567,12 @@ export default function App() {
     }
 
     const customTitle = `${trItem.title} · ${formatTrainingDateTime12h(trItem.date, trItem.timeLabel)}`;
+    setJoinedTrainingIds((prev) => (prev.includes(trItem.id) ? prev : [...prev, trItem.id]));
     try {
       if (canSyncCloud(authUser)) {
         const rpcResult = await joinTrainingAtomicCloud(trItem.id, currentParticipantName, customTitle);
         if (rpcResult?.training) setTrainings((prev) => prev.map((tr) => (tr.id === rpcResult.training.id ? rpcResult.training : tr)));
         if (rpcResult?.booking) setBookings((prev) => [rpcResult.booking, ...prev]);
-        setJoinedTrainingIds((prev) => [...prev, trItem.id]);
         popBbyong('attend', e, trItem.id);
         return;
       }
@@ -1555,7 +1580,6 @@ export default function App() {
       setGuestNotice(err?.message || '참여 처리 중 오류가 발생했습니다.');
       return;
     }
-    setJoinedTrainingIds((prev) => [...prev, trItem.id]);
     setTrainings((prev) => prev.map((tr) => (tr.id === trItem.id ? { ...tr, enrolled: tr.enrolled + 1, participants: [...(tr.participants || []), currentParticipantName] } : tr)));
     setBookings((prev) => [{ id: `bk-tr-${trItem.id}-${Date.now()}`, authUserId: authUser?.id || null, trainingId: trItem.id, date: trItem.date, applicantName: currentParticipantName, category: 'training', customTitle, isSpecial: true, slotId: 'slot-1', venueId: trItem.venueId, peopleCount: 1, opSpent: 0, status: 'approved', consultRequired: false }, ...prev]);
     popBbyong('attend', e, trItem.id);
@@ -1834,19 +1858,19 @@ export default function App() {
     return <span className="text-[10px] px-2.5 py-0.5 rounded-full font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">반려됨</span>;
   };
 
-  const renderCourseCardItem = (course, accentRing = 'ring-cyan-300') => {
+  const renderCourseCardItem = (course, accentRing = 'ring-amber-300') => {
     const isPicked = selectedCourseId === course.id;
     return (
       <div
         key={course.id}
         onClick={() => setSelectedCourseId(course.id)}
         className={`px-4 py-3.5 rounded-xl border flex items-center justify-between gap-3 text-left cursor-pointer transition ${
-          course.featured ? 'bg-slate-950/90 border-cyan-300/60' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
+          course.featured ? 'bg-slate-950/90 border-amber-300/60' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
         } ${isPicked ? `ring-1 ${accentRing}` : ''}`}
       >
         <div className="text-xs font-black text-white leading-snug">{course.name}</div>
         <div className="text-right shrink-0 space-y-0.5">
-          <div className="text-sm font-black text-cyan-300 leading-tight">{course.base2Price}</div>
+          <div className="text-sm font-black text-amber-300 leading-tight">{course.base2Price}</div>
           <div className="text-[10px] text-slate-400 leading-tight">{course.soloAddText}</div>
         </div>
       </div>
@@ -1876,7 +1900,7 @@ export default function App() {
               <div className="flex items-start justify-between gap-2">
                 <div className="text-xs font-extrabold text-white flex items-center gap-1.5 flex-wrap">
                   <span>{bk.customTitle || CATEGORY_LABELS[bk.category]}</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/30 text-cyan-200">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/30 text-amber-200">
                     {bk.applicantName || '회원'} · {formatMonthDayWeekday(bk.date)} · {getVenueObj(bk.venueId).shortName}
                   </span>
                 </div>
@@ -1937,6 +1961,49 @@ export default function App() {
     </div>
   );
 
+  const renderHomeMyBookingsCard = () => {
+    if (!isLoggedInSession || roleView !== 'student') return null;
+    return (
+      <div className="bg-slate-900/95 border border-amber-300/40 rounded-2xl p-3 space-y-2">
+        <button
+          type="button"
+          onClick={() => setOpenHomeBookingsBox((v) => !v)}
+          className="w-full flex items-center justify-between text-left text-xs font-black text-amber-300"
+        >
+          <span>📋 나의 예약 현황 ({myHomeBookings.length}건)</span>
+          <span className="text-[10px] text-slate-400">{openHomeBookingsBox ? '접기 ▲' : '펼치기 ▼'}</span>
+        </button>
+
+        {openHomeBookingsBox && (
+          <div className="space-y-1.5 pt-0.5">
+            {myHomeBookings.length === 0 ? (
+              <div className="text-[11px] text-slate-400 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800">
+                현재 예약 내역이 없습니다.
+              </div>
+            ) : (
+              myHomeBookings.map((bk) => (
+                <div
+                  key={bk.id}
+                  className="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1 text-[11px]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-extrabold text-white leading-snug">
+                      {bk.customTitle || CATEGORY_LABELS[bk.category]}
+                    </div>
+                    {renderStatusBadge(bk.status, bk.category === 'training', Boolean(bk.isWaitlist))}
+                  </div>
+                  <div className="text-[10px] text-slate-300">
+                    {formatMonthDayWeekday(bk.date)} · {getVenueObj(bk.venueId).shortName}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderConsultationsCard = () => (
     <div className="bg-slate-900/95 border border-amber-400/35 rounded-2xl p-3 space-y-1.5">
       <button
@@ -1977,7 +2044,7 @@ export default function App() {
                   {cns.analogText}
                 </pre>
                 {cns.adminReply && (
-                  <div className="text-[10px] text-cyan-300 font-bold">↳ 답변: {cns.adminReply}</div>
+                  <div className="text-[10px] text-amber-300 font-bold">↳ 답변: {cns.adminReply}</div>
                 )}
                 {roleView === 'admin' && (
                   <div className="pt-0.5 space-y-1">
@@ -2055,7 +2122,7 @@ export default function App() {
                   className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                     activeAdminMemberGrade === 'regular'
                       ? 'bg-emerald-400 text-slate-950'
-                      : 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/40'
+                      : 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
                   }`}
                 >
                   {activeAdminMemberGrade === 'regular' ? '정회원 (트레이닝 무료)' : '준회원 (4 SP 지급 · 1 SP/회)'}
@@ -2067,7 +2134,7 @@ export default function App() {
                   onClick={(e) => handleChangeSelectedMemberGrade('associate', e)}
                   className={`py-1.5 rounded-lg text-[10px] font-black border transition ${
                     activeAdminMemberGrade === 'associate'
-                      ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                      ? 'bg-sky-400 text-slate-950 border-sky-300'
                       : 'bg-slate-900 text-slate-300 border-slate-700'
                   }`}
                 >
@@ -2098,22 +2165,22 @@ export default function App() {
                 setGrantSpInput(String(pr.sp));
               }
             }}
-            className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-cyan-200"
+            className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-200"
           >
             {COURSE_COIN_PRESETS.map((pr) => (
               <option key={pr.id} value={pr.id}>{pr.label} ({pr.op} OP · {pr.sp} SP)</option>
             ))}
           </select>
           <div className="grid grid-cols-2 gap-2">
-            <input type="number" min="0" value={grantOpInput} onChange={(e) => setGrantOpInput(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-xs text-center text-cyan-300 font-black" />
-            <input type="number" min="0" value={grantSpInput} onChange={(e) => setGrantSpInput(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-xs text-center text-amber-300 font-black" />
+            <input type="number" min="0" value={grantOpInput} onChange={(e) => setGrantOpInput(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-xs text-center text-amber-300 font-black" />
+            <input type="number" min="0" value={grantSpInput} onChange={(e) => setGrantSpInput(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-xs text-center text-sky-300 font-black" />
           </div>
           <button type="button" onClick={handleGrantCourseCoins} className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
             코인 지급
           </button>
           <div className="grid grid-cols-2 gap-2 pt-1">
-            <input type="number" min="0" value={deductOpInput} onChange={(e) => setDeductOpInput(e.target.value)} className="bg-slate-950 border border-rose-500/30 rounded-xl px-2 py-1 text-xs text-center text-rose-200 font-black" />
-            <input type="number" min="0" value={deductSpInput} onChange={(e) => setDeductSpInput(e.target.value)} className="bg-slate-950 border border-rose-500/30 rounded-xl px-2 py-1 text-xs text-center text-rose-200 font-black" />
+            <input type="number" min="0" value={deductOpInput} onChange={(e) => setDeductOpInput(e.target.value)} className="bg-slate-950 border border-amber-400/30 rounded-xl px-2 py-1 text-xs text-center text-amber-200 font-black" />
+            <input type="number" min="0" value={deductSpInput} onChange={(e) => setDeductSpInput(e.target.value)} className="bg-slate-950 border border-sky-400/30 rounded-xl px-2 py-1 text-xs text-center text-sky-200 font-black" />
           </div>
           <button type="button" onClick={handleDeductMemberCoins} className="w-full py-1.5 rounded-xl bg-rose-500/20 text-rose-200 border border-rose-500/40 font-black text-xs">
             패스 차감
@@ -2290,7 +2357,7 @@ export default function App() {
                 <div className="bg-slate-900/95 border border-emerald-500/35 rounded-2xl p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-black text-emerald-300 truncate">
-                      ✨ {nickname ? `${nickname}님` : '회원'} ({isRegularMember ? '정회원' : '준회원'}) · {oceanPass} OP / {servicePass} SP
+                      ✨ {nickname ? `${nickname}님` : '회원'} ({isRegularMember ? '정회원' : '준회원'}) · <span className="text-amber-300">{oceanPass} OP</span> / <span className="text-sky-300">{servicePass} SP</span>
                     </div>
                     <div className="text-[10px] text-slate-300 truncate">{authUser?.email || 'Google 계정'}</div>
                   </div>
@@ -2419,6 +2486,8 @@ export default function App() {
                 </div>
               </div>
 
+              {renderHomeMyBookingsCard()}
+
               <div className="grid grid-cols-2 gap-2.5">
                 {OCEAN51_SERVICES.map((svc) => (
                   <button
@@ -2477,34 +2546,20 @@ export default function App() {
             <>
               {renderSharedCalendar('cal-main')}
 
-              <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2.5">
-                <div className="space-y-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setOpenTrainingsBox((v) => !v)}
-                    className="w-full flex items-center justify-between text-left text-xs font-black text-cyan-300"
-                  >
-                    <span>🌊 정기 트레이닝 일정 ({trainings.length}건)</span>
-                    <span className="text-[10px] text-slate-400">{openTrainingsBox ? '접기 ▲' : '펼치기 ▼'}</span>
-                  </button>
-
-                  <div className="text-center space-y-1 pt-0.5">
-                    <div className="text-[10px] text-slate-500 leading-snug">
-                      준회원(비강습회원) 무료 2회 참여 가능.
-                      <br />
-                      (소진 시 충전 후 이용)
-                    </div>
-                    <div className="text-[11px] font-black bg-gradient-to-r from-cyan-300 via-sky-200 to-amber-200 bg-clip-text text-transparent tracking-wide">
-                      정회원(강습회원) 평생 무료 참여 가능.
-                    </div>
-                  </div>
-                </div>
-
+              <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setOpenTrainingsBox((v) => !v)}
+                  className="w-full flex items-center justify-between text-left text-xs font-black text-cyan-300"
+                >
+                  <span>🌊 정기 트레이닝 일정 ({trainings.length}건)</span>
+                  <span className="text-[10px] text-slate-400">{openTrainingsBox ? '접기 ▲' : '펼치기 ▼'}</span>
+                </button>
                 {openTrainingsBox && (
                   <div className="space-y-2 pt-1">
                     {isLoggedInSession && (
                       <div className="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-[10px]">
-                        <span className="font-bold text-cyan-200">
+                        <span className="font-bold text-sky-200">
                           {isRegularMember ? '정회원: SP 차감 없이 무료 참여' : `준회원: 참여 시 1 SP 차감 (보유 ${servicePass} SP)`}
                         </span>
                         {!isRegularMember && servicePass < 1 && (
@@ -2515,7 +2570,7 @@ export default function App() {
                               setRequestChargeCount('1');
                               setModal('spShortage');
                             }}
-                            className="px-2 py-0.5 rounded bg-amber-300 text-slate-950 font-black"
+                            className="px-2 py-0.5 rounded bg-sky-400 text-slate-950 font-black"
                           >
                             SP 충전
                           </button>
@@ -2545,7 +2600,7 @@ export default function App() {
                       </form>
                     )}
                     {pagedTrainings.map((tr) => {
-                      const isJoined = joinedTrainingIds.includes(tr.id);
+                      const isJoined = isAlreadyJoinedTraining(tr);
                       const isFull = !tr.unlimited && tr.enrolled >= tr.capacity;
                       return (
                         <div key={tr.id} className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
@@ -2590,6 +2645,17 @@ export default function App() {
                         <button type="button" disabled={safeTrainingPage >= totalTrainingPages} onClick={() => setTrainingPage((p) => Math.min(totalTrainingPages, p + 1))} className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-cyan-300 disabled:opacity-40">›</button>
                       </div>
                     )}
+
+                    <div className="text-center space-y-1 pt-2 border-t border-slate-800/90">
+                      <div className="text-[11px] font-bold text-white leading-snug">
+                        준회원(비강습회원) 무료 2회 참여 가능.
+                        <br />
+                        (소진 시 충전 후 이용)
+                      </div>
+                      <div className="text-[11px] font-black text-white tracking-wide">
+                        정회원(강습회원) 평생 무료 참여 가능.
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -2597,10 +2663,12 @@ export default function App() {
               <div className="bg-slate-900/95 border-2 border-emerald-400/65 rounded-2xl p-3.5 space-y-3 shadow-[0_0_24px_rgba(52,211,153,0.16)]">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-black text-emerald-300">🎟️ 강습 신청</span>
-                  <span className="text-[11px] text-cyan-300 font-black">보유 {oceanPass} OP · {servicePass} SP</span>
+                  <span className="text-[11px] font-black">
+                    보유 <strong className="text-amber-300">{oceanPass} OP</strong> · <strong className="text-sky-300">{servicePass} SP</strong>
+                  </span>
                 </div>
 
-                <div className="bg-gradient-to-br from-slate-800/90 to-slate-950 border border-cyan-500/30 rounded-2xl p-2.5 space-y-1.5">
+                <div className="bg-gradient-to-br from-slate-800/90 to-slate-950 border border-slate-700/80 rounded-2xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-center gap-2">
                     {[1, 2, 3].map((slotIndex) => {
                       const isSpent = slotIndex <= spentOpSlots;
@@ -2610,9 +2678,9 @@ export default function App() {
                           ref={(el) => { passSlotRefs.current[slotIndex] = el; }}
                           className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 ${
                             poppingSlot === slotIndex ? 'pass-pop-anim' : ''
-                          } ${!isSpent ? 'bg-gradient-to-b from-cyan-300 to-cyan-500 text-slate-950 border-cyan-200' : 'bg-slate-950 text-slate-600 border-slate-800'}`}
+                          } ${!isSpent ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-200' : 'bg-slate-950 text-slate-600 border-slate-800'}`}
                         >
-                          {!isSpent ? 'P' : '×'}
+                          {!isSpent ? 'OP' : '×'}
                         </div>
                       );
                     })}
@@ -2621,7 +2689,7 @@ export default function App() {
                       <div
                         key={`sp-${num}`}
                         className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 ${
-                          num <= servicePass ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-200' : 'bg-slate-950 text-slate-700 border-slate-800'
+                          num <= servicePass ? 'bg-gradient-to-b from-sky-300 to-blue-500 text-slate-950 border-sky-200' : 'bg-slate-950 text-slate-700 border-slate-800'
                         }`}
                       >
                         {num <= servicePass ? 'SP' : '×'}
@@ -2629,7 +2697,7 @@ export default function App() {
                     ))}
                   </div>
                   <div className="text-center text-[10px] text-slate-400 font-bold">
-                    오션 패스(P) <strong className="text-cyan-300">{oceanPass}</strong> · 서비스 패스(SP) <strong className="text-amber-300">{servicePass}</strong> · 🔥 {combo} 콤보
+                    오션 패스(OP) <strong className="text-amber-300">{oceanPass}</strong> · 서비스 패스(SP) <strong className="text-sky-300">{servicePass}</strong> · 🔥 {combo} 콤보
                   </div>
                 </div>
 
@@ -2644,11 +2712,11 @@ export default function App() {
                         disabled={closed}
                         onClick={() => setSelectedSlotId(slot.id)}
                         className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between border ${
-                          closed ? 'bg-slate-950/40 border-rose-500/25 text-slate-500 line-through' : active ? 'bg-slate-800 border-cyan-400 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-400'
+                          closed ? 'bg-slate-950/40 border-rose-500/25 text-slate-500 line-through' : active ? 'bg-slate-800 border-amber-300 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-400'
                         }`}
                       >
                         <span>{slot.label}</span>
-                        {active && <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-black">선택됨</span>}
+                        {active && <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">선택됨</span>}
                       </button>
                     );
                   })}
@@ -2659,7 +2727,7 @@ export default function App() {
                   disabled={isGuest || (roleView === 'student' && isSelectedDatePast) || oceanPass < 1}
                   onClick={handleApplyLessonWithOp}
                   className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
-                    isGuest || (roleView === 'student' && isSelectedDatePast) || oceanPass < 1 ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
+                    isGuest || (roleView === 'student' && isSelectedDatePast) || oceanPass < 1 ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-300 hover:bg-amber-200 text-slate-950'
                   }`}
                 >
                   ✨ 강습 신청 (1 오션 패스 사용)
@@ -2667,11 +2735,11 @@ export default function App() {
 
                 {renderLessonApplicationsCard()}
 
-                <div className="bg-gradient-to-br from-slate-900 via-cyan-950/55 to-slate-900 border border-cyan-400/40 rounded-2xl p-3 space-y-2">
+                <div className="bg-gradient-to-br from-slate-900 via-amber-950/35 to-slate-900 border border-amber-300/40 rounded-2xl p-3 space-y-2">
                   <button
                     type="button"
                     onClick={() => setOpenPassGuideBox((v) => !v)}
-                    className="w-full flex items-center justify-between text-left text-xs font-black text-cyan-300"
+                    className="w-full flex items-center justify-between text-left text-xs font-black text-amber-300"
                   >
                     <span>🌊 오션 패스(Ocean Pass) 제도 안내</span>
                     <span className="text-[10px] text-slate-400">{openPassGuideBox ? '접기 ▲' : '펼치기 ▼'}</span>
@@ -2682,7 +2750,7 @@ export default function App() {
                       <p className="text-slate-300">
                         잦은 예약 변경으로 인한 일정 운영의 어려움을 개선하고, 모든 회원님께 공정한 강습 기회를 제공하기 위해 오션 패스 제도를 도입합니다.
                       </p>
-                      <p className="text-cyan-200 font-semibold">
+                      <p className="text-amber-200 font-semibold">
                         서로의 소중한 시간을 존중하고 보다 체계적인 교육 환경을 만들어 가기 위한 변화이니, 너른 이해와 협조 부탁드립니다. 😊
                       </p>
                     </div>
@@ -2693,18 +2761,18 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setOpenPassRulesBox((v) => !v)}
-                    className="w-full flex items-center justify-between text-left font-black text-cyan-300"
+                    className="w-full flex items-center justify-between text-left font-black text-amber-300"
                   >
                     <span>📌 오션 패스 &amp; SP 포인트 규칙</span>
                     <span className="text-[10px] text-slate-400">{openPassRulesBox ? '접기 ▲' : '펼치기 ▼'}</span>
                   </button>
                   {openPassRulesBox && (
                     <div className="space-y-1.5 pt-0.5">
-                      <div>• 잔여 크레딧 : <strong className="text-white">{oceanPass} OP {servicePass} SP</strong> ({isRegularMember ? '정회원' : '준회원'})</div>
+                      <div>• 잔여 크레딧 : <strong className="text-amber-300">{oceanPass} OP</strong> <strong className="text-sky-300">{servicePass} SP</strong> ({isRegularMember ? '정회원' : '준회원'})</div>
                       <div>• 정회원(강습회원) : <strong className="text-emerald-300">정기 트레이닝 SP 차감 없이 무료 참여</strong></div>
-                      <div>• 준회원(비강습회원) : <strong className="text-cyan-300">4 SP 지급 · 정기 트레이닝 참여 시 1 SP 차감</strong></div>
-                      <div>• SP 포인트 충전 : <strong className="text-amber-300">1 SP = 10,000원</strong> · 오션 패스 충전 : <strong className="text-cyan-300">1 OP = 50,000원</strong></div>
-                      <div>• 1일 전 취소 : <strong className="text-amber-300">1 SP 상실</strong>, 당일 취소 또는 노쇼(<strong className="text-rose-300">2 SP 상실</strong>)</div>
+                      <div>• 준회원(비강습회원) : <strong className="text-sky-300">4 SP 지급 · 정기 트레이닝 참여 시 1 SP 차감</strong></div>
+                      <div>• SP 포인트 충전 : <strong className="text-sky-300">1 SP = 10,000원</strong> · 오션 패스 충전 : <strong className="text-amber-300">1 OP = 50,000원</strong></div>
+                      <div>• 1일 전 취소 : <strong className="text-sky-300">1 SP 상실</strong>, 당일 취소 또는 노쇼(<strong className="text-sky-300">2 SP 상실</strong>)</div>
                       <div className="mt-2 p-2.5 rounded-xl bg-amber-400/10 border border-amber-300/40 font-bold text-amber-100">
                         포인트 충전 계좌: 100-167-990275 케이뱅크 최창민
                       </div>
@@ -2720,7 +2788,7 @@ export default function App() {
                             setRequestChargeCount('1');
                             setModal('chargeRequest');
                           }}
-                          className="py-2.5 px-2 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-black text-[11px] transition"
+                          className="py-2.5 px-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-[11px] transition"
                         >
                           ⚡ SP 충전 (1SP=10,000원)
                         </button>
@@ -2748,7 +2816,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setOpenCreditHistoryBox((v) => !v)}
-                    className="w-full flex items-center justify-between text-left text-[11px] font-black text-cyan-300"
+                    className="w-full flex items-center justify-between text-left text-[11px] font-black text-amber-300"
                   >
                     <span>🧾 패스 이용 내역 ({creditHistory.length}건)</span>
                     <span className="text-[10px] text-slate-400">{openCreditHistoryBox ? '접기 ▲' : '펼치기 ▼'}</span>
@@ -2761,30 +2829,30 @@ export default function App() {
                             <span className="font-extrabold text-white">{item.label}</span>
                             <span className="text-slate-400 shrink-0">{item.time}</span>
                           </div>
-                          <div className="text-cyan-200/90 mt-0.5">{item.detail}</div>
+                          <div className="text-sky-200/90 mt-0.5">{item.detail}</div>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
 
-                <div className="p-3 rounded-2xl bg-gradient-to-br from-amber-400/25 via-amber-500/15 to-cyan-500/20 border-2 border-amber-300/80 space-y-1.5 text-[11px] text-center">
+                <div className="p-3 rounded-2xl bg-gradient-to-br from-sky-400/20 via-blue-500/15 to-amber-400/20 border-2 border-sky-300/70 space-y-1.5 text-[11px] text-center">
                   <button
                     type="button"
                     onClick={() => setOpenSpDiscountBox((v) => !v)}
                     className="w-full flex items-center justify-center gap-2"
                   >
-                    <span className="text-xs font-black text-amber-300">✨ 잔여 SP 연속 강습 특별 할인</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">적용 {consecutiveDiscountPct}%</span>
-                    <span className="text-[10px] text-amber-200">{openSpDiscountBox ? '▲' : '▼'}</span>
+                    <span className="text-xs font-black text-sky-300">✨ 잔여 SP 연속 강습 특별 할인</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-300 text-slate-950 font-black">적용 {consecutiveDiscountPct}%</span>
+                    <span className="text-[10px] text-sky-200">{openSpDiscountBox ? '▲' : '▼'}</span>
                   </button>
                   {openSpDiscountBox && (
                     <div className="space-y-1 pt-1">
                       <p className="text-xs font-extrabold text-white">소중한 약속이 새로운 성장의 혜택으로 이어집니다.</p>
-                      <p className="text-[11px] font-bold text-amber-300 whitespace-pre-line">
+                      <p className="text-[11px] font-bold text-sky-300 whitespace-pre-line">
                         {'남은 서비스 패스 1개당 5%, 최대 10%의 할인 혜택이\n다음 강습에 적용됩니다.'}
                       </p>
-                      <p className="text-[10px] text-cyan-200 font-semibold pt-0.5">
+                      <p className="text-[10px] text-amber-200 font-semibold pt-0.5">
                         ※ 잔여 서비스 패스의 유효기간은 강습 종료일로부터 3개월입니다.
                       </p>
                     </div>
@@ -2797,9 +2865,9 @@ export default function App() {
           ) : tab === 'courses' ? (
             <div className="space-y-3">
               <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 text-center space-y-1">
-                <h2 className="text-sm font-black text-cyan-300">📘 코스 등록 · 일정 둘러보기</h2>
+                <h2 className="text-sm font-black text-amber-300">📘 코스 등록 · 일정 둘러보기</h2>
                 <p className="text-xs text-slate-200 font-bold">모든 과정은 1:1 프라이빗 진행됩니다.</p>
-                <p className="text-[11px] text-cyan-200/90 font-semibold">카카오채널 '디오션51' 또는 010-7128-8253</p>
+                <p className="text-[11px] text-amber-200/90 font-semibold">카카오채널 '디오션51' 또는 010-7128-8253</p>
               </div>
 
               {renderSharedCalendar('cal-course')}
@@ -2807,7 +2875,7 @@ export default function App() {
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black text-white">🕒 {formatMonthDayWeekday(selectedDateKey)} 시간대 현황</span>
-                  <span className="text-[10px] font-black text-cyan-300">일정 둘러보기</span>
+                  <span className="text-[10px] font-black text-amber-300">일정 둘러보기</span>
                 </div>
                 <div className="space-y-1.5">
                   {TIME_SLOTS.map((slot) => {
@@ -2823,7 +2891,7 @@ export default function App() {
                         {closed ? (
                           <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-500 text-white font-black">예약 마감</span>
                         ) : (
-                          <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-black">강습 신청 가능</span>
+                          <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">강습 신청 가능</span>
                         )}
                       </div>
                     );
@@ -2841,17 +2909,17 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-slate-900/95 border border-cyan-400/50 rounded-2xl p-4 space-y-3">
-                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 text-center">
+              <div className="bg-slate-900/95 border border-amber-300/50 rounded-2xl p-4 space-y-3">
+                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-300 text-slate-950 text-center">
                   <span className="text-xs font-black tracking-wider">🤿 프리다이빙</span>
                 </div>
                 <div className="space-y-2.5">
-                  {FREEDIVING_COURSES.map((fc) => renderCourseCardItem(fc, 'ring-cyan-300'))}
+                  {FREEDIVING_COURSES.map((fc) => renderCourseCardItem(fc, 'ring-amber-300'))}
                 </div>
               </div>
 
               <div className="bg-slate-900/95 border border-sky-400/50 rounded-2xl p-4 space-y-3">
-                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 text-center">
+                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-400 text-slate-950 text-center">
                   <span className="text-xs font-black tracking-wider">⚓ 스쿠버다이빙</span>
                 </div>
                 <div className="space-y-2.5">
@@ -2859,17 +2927,17 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-gradient-to-br from-indigo-950/90 via-slate-900 to-cyan-950/80 border border-cyan-400/45 rounded-2xl p-4 space-y-3">
-                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 text-slate-950 text-center">
+              <div className="bg-gradient-to-br from-indigo-950/90 via-slate-900 to-cyan-950/80 border border-amber-300/45 rounded-2xl p-4 space-y-3">
+                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-300 via-sky-300 to-blue-400 text-slate-950 text-center">
                   <span className="text-xs font-black tracking-wider">✨🌊 블루 하이브리드 · ALL-ROUNDER 🌊✨</span>
                 </div>
                 <div className="space-y-2.5">
-                  {HYBRID_COURSES.map((hy) => renderCourseCardItem(hy, 'ring-cyan-300'))}
+                  {HYBRID_COURSES.map((hy) => renderCourseCardItem(hy, 'ring-amber-300'))}
                 </div>
               </div>
 
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-4 space-y-3 text-center">
-                <div className="text-xs font-black text-cyan-300">
+                <div className="text-xs font-black text-amber-300">
                   💰 가격에 포함된 사항
                 </div>
                 <div className="space-y-0.5 text-[11px]">
@@ -2887,7 +2955,7 @@ export default function App() {
               </div>
 
               <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                <div className="text-xs font-black text-cyan-300">📍 강습 가능 다이빙 풀</div>
+                <div className="text-xs font-black text-amber-300">📍 강습 가능 다이빙 풀</div>
                 {VENUES.map((v) => (
                   <div key={v.id} className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-left">
                     <div className="text-xs font-extrabold text-white">{v.name}</div>
@@ -2915,12 +2983,12 @@ export default function App() {
                   <input type="text" value={tourRecruitmentNotice} onChange={(e) => setTourRecruitmentNotice(e.target.value)} placeholder="모집 안내 (예: 최대 8인 모집 / 8인 모집 완료)" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-amber-200" />
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                     <div className="space-y-1">
-                      <label className="text-[10px] text-cyan-200 font-bold block">예약금</label>
-                      <input type="text" value={tourDepositLabel} onChange={(e) => setTourDepositLabel(e.target.value)} placeholder="100,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-cyan-300 font-bold" />
+                      <label className="text-[10px] text-amber-200 font-bold block">예약금</label>
+                      <input type="text" value={tourDepositLabel} onChange={(e) => setTourDepositLabel(e.target.value)} placeholder="100,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-bold" />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] text-amber-200 font-bold block">총 참가 금액</label>
-                      <input type="text" value={tourTotalFeeLabel} onChange={(e) => setTourTotalFeeLabel(e.target.value)} placeholder="890,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-bold" />
+                      <label className="text-[10px] text-sky-200 font-bold block">총 참가 금액</label>
+                      <input type="text" value={tourTotalFeeLabel} onChange={(e) => setTourTotalFeeLabel(e.target.value)} placeholder="890,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-sky-300 font-bold" />
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -2930,7 +2998,7 @@ export default function App() {
                     </label>
                     <input type="number" min="0" value={tourInitialEnrolled} onChange={(e) => setTourInitialEnrolled(e.target.value)} className="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-amber-300" />
                     {!tourUnlimited && (
-                      <input type="number" min="1" value={tourCapacity} onChange={(e) => setTourCapacity(e.target.value)} className="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-cyan-300" />
+                      <input type="number" min="1" value={tourCapacity} onChange={(e) => setTourCapacity(e.target.value)} className="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-sky-300" />
                     )}
                   </div>
                   <textarea rows={2} value={tourDesc} onChange={(e) => setTourDesc(e.target.value)} placeholder="설명" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
@@ -2951,7 +3019,7 @@ export default function App() {
                     className={`rounded-2xl p-4 space-y-2.5 transition ${
                       isTourFull
                         ? 'bg-gradient-to-br from-slate-900 via-rose-950/35 to-slate-900 border-2 border-rose-400/50 shadow-[0_0_20px_rgba(251,113,133,0.14)]'
-                        : 'bg-gradient-to-br from-cyan-950/65 via-slate-900 to-indigo-950/65 border-2 border-cyan-400/60 shadow-[0_0_24px_rgba(34,211,238,0.18)]'
+                        : 'bg-gradient-to-br from-cyan-950/65 via-slate-900 to-indigo-950/65 border-2 border-amber-300/60 shadow-[0_0_24px_rgba(251,191,36,0.14)]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -2964,7 +3032,7 @@ export default function App() {
                           className={`text-[10px] px-2.5 py-0.5 rounded-full font-black shrink-0 ${
                             isTourFull
                               ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
-                              : 'bg-cyan-400 text-slate-950'
+                              : 'bg-amber-300 text-slate-950'
                           }`}
                         >
                           {isTourFull ? '🔥모집 완료' : '모집진행중'}
@@ -2977,7 +3045,7 @@ export default function App() {
                               onClick={(e) =>
                                 isEditingThis ? setEditingTourId(null) : startEditingTour(tr, e)
                               }
-                              className="px-2 py-0.5 rounded bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-black"
+                              className="px-2 py-0.5 rounded bg-sky-400/20 text-sky-200 border border-sky-400/40 text-[10px] font-black"
                             >
                               {isEditingThis ? '취소' : '수정'}
                             </button>
@@ -2993,31 +3061,31 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="bg-gradient-to-r from-amber-300/20 via-cyan-400/15 to-amber-300/20 border border-amber-300/50 rounded-xl px-3 py-1.5 text-center space-y-0.5 shadow-[0_0_16px_rgba(251,191,36,0.16)]">
+                    <div className="bg-gradient-to-r from-amber-300/20 via-sky-400/15 to-amber-300/20 border border-amber-300/50 rounded-xl px-3 py-1.5 text-center space-y-0.5 shadow-[0_0_16px_rgba(251,191,36,0.16)]">
                       <div className="text-sm font-black text-amber-300 tracking-tight leading-tight">
                         {formatTourOpenRange(tr.period)}
                       </div>
-                      <div className="text-xs font-extrabold text-cyan-200 leading-tight">
+                      <div className="text-xs font-extrabold text-sky-200 leading-tight">
                         {tr.recruitmentNotice || (tr.unlimited ? '인원 제한 없음' : isTourFull ? `${tr.capacity || 8}인 모집 완료` : `최대 ${tr.capacity || 8}인 모집`)}
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-1.5">
-                      <div className="rounded-xl bg-slate-950/90 border border-cyan-400/45 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
-                        <div className="text-[10px] font-extrabold text-cyan-200 leading-tight">예약금</div>
-                        <div className="text-xs font-black text-cyan-300 leading-tight mt-0.5">{tr.depositLabel || '100,000원'}</div>
+                      <div className="rounded-xl bg-slate-950/90 border border-amber-300/45 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
+                        <div className="text-[10px] font-extrabold text-amber-200 leading-tight">예약금</div>
+                        <div className="text-xs font-black text-amber-300 leading-tight mt-0.5">{tr.depositLabel || '100,000원'}</div>
                       </div>
-                      <div className="rounded-xl bg-slate-950/90 border border-amber-300/50 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
-                        <div className="text-[10px] font-extrabold text-amber-200 leading-tight">총 참가 금액</div>
-                        <div className="text-xs font-black text-amber-300 leading-tight mt-0.5">{tr.totalFeeLabel || '890,000원'}</div>
+                      <div className="rounded-xl bg-slate-950/90 border border-sky-400/50 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
+                        <div className="text-[10px] font-extrabold text-sky-200 leading-tight">총 참가 금액</div>
+                        <div className="text-xs font-black text-sky-300 leading-tight mt-0.5">{tr.totalFeeLabel || '890,000원'}</div>
                       </div>
                     </div>
 
                     <p className="text-xs text-slate-200 leading-relaxed">{tr.description}</p>
 
                     {roleView === 'admin' && isEditingThis && (
-                      <form onSubmit={(e) => handleSaveEditedTour(tr.id, e)} className="p-2.5 rounded-xl bg-slate-950/90 border border-cyan-400/40 space-y-2">
-                        <div className="text-[11px] font-black text-cyan-300">✏️ 게시된 투어 수정</div>
+                      <form onSubmit={(e) => handleSaveEditedTour(tr.id, e)} className="p-2.5 rounded-xl bg-slate-950/90 border border-amber-300/40 space-y-2">
+                        <div className="text-[11px] font-black text-amber-300">✏️ 게시된 투어 수정</div>
                         <input
                           type="text"
                           value={editTourTitle}
@@ -3041,23 +3109,23 @@ export default function App() {
                         />
                         <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                           <div className="space-y-1">
-                            <label className="text-[10px] text-cyan-200 font-bold block">예약금</label>
+                            <label className="text-[10px] text-amber-200 font-bold block">예약금</label>
                             <input
                               type="text"
                               value={editTourDepositLabel}
                               onChange={(e) => setEditTourDepositLabel(e.target.value)}
                               placeholder="100,000원"
-                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-cyan-300 font-bold"
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 font-bold"
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-[10px] text-amber-200 font-bold block">총 참가 금액</label>
+                            <label className="text-[10px] text-sky-200 font-bold block">총 참가 금액</label>
                             <input
                               type="text"
                               value={editTourTotalFeeLabel}
                               onChange={(e) => setEditTourTotalFeeLabel(e.target.value)}
                               placeholder="890,000원"
-                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 font-bold"
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-sky-300 font-bold"
                             />
                           </div>
                         </div>
@@ -3088,7 +3156,7 @@ export default function App() {
                                 min="1"
                                 value={editTourCapacity}
                                 onChange={(e) => setEditTourCapacity(e.target.value)}
-                                className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-cyan-300"
+                                className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-sky-300"
                               />
                             </div>
                           )}
@@ -3102,7 +3170,7 @@ export default function App() {
                         />
                         <button
                           type="submit"
-                          className="w-full py-1.5 rounded-lg bg-cyan-400 text-slate-950 font-black text-xs"
+                          className="w-full py-1.5 rounded-lg bg-amber-300 text-slate-950 font-black text-xs"
                         >
                           수정 내용 저장
                         </button>
@@ -3131,8 +3199,8 @@ export default function App() {
                             onClick={(e) => handleRequestTourJoin(tr, e)}
                             className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition shadow-lg ${
                               isTourFull
-                                ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-cyan-300 hover:brightness-105 text-slate-950'
-                                : 'bg-gradient-to-r from-cyan-400 via-sky-300 to-emerald-300 hover:brightness-105 text-slate-950'
+                                ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-sky-300 hover:brightness-105 text-slate-950'
+                                : 'bg-gradient-to-r from-amber-300 via-yellow-300 to-sky-300 hover:brightness-105 text-slate-950'
                             }`}
                           >
                             {isTourFull
@@ -3150,9 +3218,9 @@ export default function App() {
             <div className="space-y-3">
               <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-black text-cyan-400">📓 다이빙 로그북</h2>
+                  <h2 className="text-sm font-black text-amber-300">📓 다이빙 로그북</h2>
                   <div className="flex gap-1">
-                    <button type="button" onClick={() => setLogMode('freediving')} className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${logMode === 'freediving' ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>프리</button>
+                    <button type="button" onClick={() => setLogMode('freediving')} className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${logMode === 'freediving' ? 'bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>프리</button>
                     <button type="button" onClick={() => setLogMode('scuba')} className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${logMode === 'scuba' ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>스쿠버</button>
                   </div>
                 </div>
@@ -3160,7 +3228,7 @@ export default function App() {
                 {logMode === 'freediving' ? (
                   <>
                     <DiveStarChart stats={stats} pulseKey={starPulseKey} />
-                    <div className="text-[11px] text-cyan-200 font-bold">{lastGainBanner}</div>
+                    <div className="text-[11px] text-amber-200 font-bold">{lastGainBanner}</div>
                     <form onSubmit={handleUpdateStatFromLog} className="space-y-2">
                       <div className="grid grid-cols-2 gap-2">
                         <select
@@ -3169,7 +3237,7 @@ export default function App() {
                             setTargetStat(e.target.value);
                             setNewStatValue(String(stats[e.target.value] || 0));
                           }}
-                          className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-cyan-200 font-bold"
+                          className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-200 font-bold"
                         >
                           <option value="sta">STA (초)</option>
                           <option value="dyn">DYN (m)</option>
@@ -3180,14 +3248,14 @@ export default function App() {
                         <input type="number" min="1" value={newStatValue} onChange={(e) => setNewStatValue(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white font-bold" />
                       </div>
                       <input type="text" value={sessionNote} onChange={(e) => setSessionNote(e.target.value)} placeholder="세션 메모" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-                      <button type="submit" className="w-full py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">기록 저장 및 반영</button>
+                      <button type="submit" className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">기록 저장 및 반영</button>
                     </form>
 
                     <div className="space-y-1.5 pt-1">
                       {freedivingLogs.map((fd) => (
                         <div key={fd.id} className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] flex items-center justify-between">
                           <span className="font-bold text-white">{fd.record} · {fd.note}</span>
-                          <span className="text-[10px] text-cyan-300">{formatMonthDayWeekday(fd.date)}</span>
+                          <span className="text-[10px] text-amber-300">{formatMonthDayWeekday(fd.date)}</span>
                         </div>
                       ))}
                     </div>
@@ -3204,7 +3272,7 @@ export default function App() {
                                 setFederation(fed);
                                 setSelectedLevelIdx(0);
                               }}
-                              className={`px-2 py-0.5 rounded text-[10px] font-black ${federation === fed ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`}
+                              className={`px-2 py-0.5 rounded text-[10px] font-black ${federation === fed ? 'bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-300'}`}
                             >
                               {fed}
                             </button>
@@ -3217,7 +3285,7 @@ export default function App() {
                             key={lv.level}
                             type="button"
                             onClick={() => setSelectedLevelIdx(idx)}
-                            className={`py-1.5 px-2 rounded-xl text-[11px] font-black border truncate ${selectedLevelIdx === idx ? 'bg-cyan-400 text-slate-950 border-cyan-200' : 'bg-slate-900 text-slate-300 border-slate-800'}`}
+                            className={`py-1.5 px-2 rounded-xl text-[11px] font-black border truncate ${selectedLevelIdx === idx ? 'bg-amber-300 text-slate-950 border-amber-200' : 'bg-slate-900 text-slate-300 border-slate-800'}`}
                           >
                             {lv.level}
                           </button>
@@ -3225,12 +3293,12 @@ export default function App() {
                       </div>
                       <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] space-y-0.5">
                         <div className="font-black text-white">{federation} · {activeLevelObj.level}</div>
-                        <div className="text-slate-300">CWT: <strong className="text-cyan-300">{activeLevelObj.cwtPass}</strong> · STA: <strong className="text-cyan-200">{activeLevelObj.staLabel}</strong> · DYN: <strong className="text-cyan-300">{activeLevelObj.dynLabel}</strong></div>
+                        <div className="text-slate-300">CWT: <strong className="text-amber-300">{activeLevelObj.cwtPass}</strong> · STA: <strong className="text-sky-300">{activeLevelObj.staLabel}</strong> · DYN: <strong className="text-amber-300">{activeLevelObj.dynLabel}</strong></div>
                       </div>
                     </div>
 
                     <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-2 mt-2">
-                      <div className="text-xs font-black text-cyan-300">⚔️ 달성 퀘스트</div>
+                      <div className="text-xs font-black text-amber-300">⚔️ 달성 퀘스트</div>
                       {quests.map((q) => {
                         const done = q.done || (stats[q.statKey] || 0) >= q.threshold;
                         return (
@@ -3337,7 +3405,7 @@ export default function App() {
                                 type="button"
                                 disabled={safeScubaPage <= 1}
                                 onClick={() => setScubaPage((p) => Math.max(1, p - 1))}
-                                className="px-2.5 py-1 rounded-lg bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
+                                className="px-2.5 py-1 rounded-lg bg-slate-800 disabled:opacity-40 text-[10px] font-black text-sky-300"
                               >
                                 ‹ 이전
                               </button>
@@ -3348,7 +3416,7 @@ export default function App() {
                                 type="button"
                                 disabled={safeScubaPage >= totalScubaPages}
                                 onClick={() => setScubaPage((p) => Math.min(totalScubaPages, p + 1))}
-                                className="px-2.5 py-1 rounded-lg bg-slate-800 disabled:opacity-40 text-[10px] font-black text-cyan-300"
+                                className="px-2.5 py-1 rounded-lg bg-slate-800 disabled:opacity-40 text-[10px] font-black text-sky-300"
                               >
                                 다음 ›
                               </button>
@@ -3395,7 +3463,7 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${tab === item.id ? 'text-cyan-400' : 'text-slate-500'}`}
+              className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${tab === item.id ? 'text-amber-300' : 'text-slate-500'}`}
             >
               <span className="text-base leading-none">{item.icon}</span>
               <span>{item.label}</span>
@@ -3408,7 +3476,7 @@ export default function App() {
             <div className="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-2xl bbyong-pop">
               {modal === 'loginRequired' ? (
                 <div className="space-y-3 text-center">
-                  <h3 className="text-sm font-black text-cyan-300">🌊 안내</h3>
+                  <h3 className="text-sm font-black text-amber-300">🌊 안내</h3>
                   <p className="text-xs text-slate-200 leading-relaxed">
                     회원 가입 후 이용이 가능합니다.
                   </p>
@@ -3429,7 +3497,7 @@ export default function App() {
                 </div>
               ) : modal === 'spShortage' ? (
                 <div className="space-y-3 text-center">
-                  <h3 className="text-sm font-black text-amber-300">SP 포인트가 부족합니다</h3>
+                  <h3 className="text-sm font-black text-sky-300">SP 포인트가 부족합니다</h3>
                   <p className="text-xs text-slate-300 leading-relaxed">
                     준회원 SP 포인트(기본 4 SP)를 모두 소진하셨습니다.
                     <br />
@@ -3442,7 +3510,7 @@ export default function App() {
                       setRequestChargeCount('1');
                       setModal('chargeRequest');
                     }}
-                    className="w-full py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs transition"
+                    className="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs transition"
                   >
                     ⚡ SP 포인트 충전하기 (1 SP = 10,000원)
                   </button>
@@ -3452,7 +3520,7 @@ export default function App() {
                 </div>
               ) : modal === 'nickname' ? (
                 <form onSubmit={handleSaveNickname} className="space-y-2.5 text-center">
-                  <h3 className="text-sm font-black text-cyan-300">
+                  <h3 className="text-sm font-black text-amber-300">
                     {isSignupNicknamePrompt ? '회원 가입 닉네임 설정' : '닉네임 변경'}
                   </h3>
                   <input
@@ -3464,7 +3532,7 @@ export default function App() {
                     placeholder="닉네임 입력"
                     className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white text-center"
                   />
-                  <button type="submit" className="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
                     저장하기
                   </button>
                   {!isSignupNicknamePrompt && (
@@ -3512,7 +3580,7 @@ export default function App() {
                       onClick={() => setChargeMode('sp')}
                       className={`py-1.5 rounded-lg text-[11px] font-black border ${
                         chargeMode === 'sp'
-                          ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                          ? 'bg-sky-400 text-slate-950 border-sky-300'
                           : 'bg-slate-950 text-slate-300 border-slate-700'
                       }`}
                     >
@@ -3540,7 +3608,9 @@ export default function App() {
                       required
                       value={requestChargeCount}
                       onChange={(e) => setRequestChargeCount(e.target.value)}
-                      className="w-16 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-center text-cyan-300 font-black"
+                      className={`w-16 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-center font-black ${
+                        chargeMode === 'sp' ? 'text-sky-300' : 'text-amber-300'
+                      }`}
                     />
                   </div>
                   <div className="text-center text-[11px] font-bold text-amber-200">
@@ -3572,7 +3642,7 @@ export default function App() {
                       : '강습 신청 시 사용한 1 OP가 반환되며, 당일 취소로 2 SP가 차감됩니다. SP가 1개만 남은 경우 1 SP와 1 OP가 소비됩니다.'}
                   </p>
                   <div className="space-y-1.5">
-                    <button type="button" onClick={() => setModal(null)} className="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">
+                    <button type="button" onClick={() => setModal(null)} className="w-full py-2.5 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
                       유지하기
                     </button>
                     <button type="button" onClick={(e) => handleCancelOrChangeWithRule(modal, e)} className="w-full py-2 rounded-xl bg-slate-800 text-rose-400 font-bold text-xs border border-slate-700">
