@@ -375,6 +375,14 @@ export default function App() {
   const [tourCapacity, setTourCapacity] = useState(8);
   const [tourInitialEnrolled, setTourInitialEnrolled] = useState(0);
 
+  const [editingTourId, setEditingTourId] = useState(null);
+  const [editTourTitle, setEditTourTitle] = useState('');
+  const [editTourPeriod, setEditTourPeriod] = useState('');
+  const [editTourDesc, setEditTourDesc] = useState('');
+  const [editTourUnlimited, setEditTourUnlimited] = useState(false);
+  const [editTourCapacity, setEditTourCapacity] = useState(8);
+  const [editTourEnrolled, setEditTourEnrolled] = useState(0);
+
   const [bookings, setBookings] = useState([]);
 
   const [combo, setCombo] = useState(0);
@@ -1420,10 +1428,92 @@ export default function App() {
     popBbyong('approve', e, (saved || draftTour).id);
   };
 
+  const startEditingTour = (trItem, e) => {
+    popBbyong('bbyong', e, `tour-edit-start-${trItem.id}`);
+    setEditingTourId(trItem.id);
+    setEditTourTitle(trItem.title || '');
+    setEditTourPeriod(trItem.period || '');
+    setEditTourDesc(trItem.description || '');
+    setEditTourUnlimited(Boolean(trItem.unlimited));
+    setEditTourCapacity(trItem.capacity ?? 8);
+    setEditTourEnrolled(trItem.enrolled ?? 0);
+  };
+
+  const handleSaveEditedTour = async (tourId, e) => {
+    e.preventDefault();
+    if (!editTourTitle.trim() || !editTourPeriod.trim()) return;
+    const patch = {
+      title: editTourTitle.trim(),
+      period: editTourPeriod.trim(),
+      description: editTourDesc.trim() || '상세 일정은 신청 후 안내드립니다.',
+      unlimited: editTourUnlimited,
+      capacity: editTourUnlimited ? null : Math.max(1, Number(editTourCapacity) || 1),
+      enrolled: Math.max(0, Number(editTourEnrolled) || 0)
+    };
+    setTours((prev) => prev.map((t) => (t.id === tourId ? { ...t, ...patch } : t)));
+    if (canSyncCloud(authUser)) await updateTourCloud(tourId, patch);
+    setEditingTourId(null);
+    popBbyong('approve', e, `tour-edit-save-${tourId}`);
+  };
+
   const handleDeleteTour = async (tourId, e) => {
     popBbyong('change', e, `tour-del-${tourId}`);
+    if (editingTourId === tourId) setEditingTourId(null);
     setTours((prev) => prev.filter((t) => t.id !== tourId));
+    setBookings((prev) => prev.filter((b) => !(b.category === 'tour' && b.tourId === tourId)));
     if (canSyncCloud(authUser)) await deleteTourCloud(tourId);
+  };
+
+  const handleRequestTourJoin = async (trItem, e) => {
+    if (blockRestrictedGuestAction('투어 참여 요청', e)) return;
+    const existing = bookings.find(
+      (b) => b.category === 'tour' && b.tourId === trItem.id && b.status !== 'declined'
+    );
+    if (existing) return;
+
+    const isFull = !trItem.unlimited && (trItem.enrolled || 0) >= (trItem.capacity || 0);
+    const firstDate = getTourDatesInPeriod(trItem.period)[0] || selectedDateKey;
+    const draftBooking = {
+      id: `bk-tour-${trItem.id}-${Date.now()}`,
+      tourId: trItem.id,
+      authUserId: authUser?.id || null,
+      date: firstDate,
+      applicantName: currentParticipantName,
+      category: 'tour',
+      customTitle: `[투어 참여] ${trItem.title}`,
+      slotId: 'slot-1',
+      venueId: selectedVenueId,
+      peopleCount: 1,
+      opSpent: 0,
+      status: 'pending',
+      isWaitlist: isFull,
+      consultRequired: false
+    };
+
+    const saved = await insertBookingCloud(draftBooking, authUser);
+    setBookings((prev) => [saved || draftBooking, ...prev]);
+    setTours((prev) =>
+      prev.map((t) => (t.id === trItem.id ? { ...t, enrolled: (t.enrolled || 0) + 1 } : t))
+    );
+    setGuestNotice(
+      isFull
+        ? `${trItem.title} 대기 참여 요청이 접수되었습니다.`
+        : `${trItem.title} 참여 요청이 접수되었습니다.`
+    );
+    popBbyong('request', e, `tour-join-${trItem.id}`);
+  };
+
+  const handleCancelTourJoin = async (trItem, bookingObj, e) => {
+    if (!bookingObj) return;
+    setBookings((prev) => prev.filter((b) => b.id !== bookingObj.id));
+    setTours((prev) =>
+      prev.map((t) =>
+        t.id === trItem.id ? { ...t, enrolled: Math.max(0, (t.enrolled || 0) - 1) } : t
+      )
+    );
+    if (canSyncCloud(authUser)) await deleteBookingCloud(bookingObj.id);
+    setGuestNotice(`${trItem.title} 참여 요청이 취소되었습니다.`);
+    popBbyong('change', e, `tour-cancel-${trItem.id}`);
   };
 
   const handleUpdateStatFromLog = async (e) => {
@@ -2477,20 +2567,155 @@ export default function App() {
                   <button type="submit" className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">투어 게시 및 캘린더 연동</button>
                 </form>
               )}
-              {tours.map((tr) => (
-                <div key={tr.id} className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs font-black text-white">{tr.title}</div>
-                    {roleView === 'admin' && (
-                      <button type="button" onClick={(e) => handleDeleteTour(tr.id, e)} className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40 text-[10px] font-black">
-                        삭제
-                      </button>
+
+              {tours.map((tr) => {
+                const isEditingThis = editingTourId === tr.id;
+                const myTourBooking = bookings.find(
+                  (b) => b.category === 'tour' && b.tourId === tr.id && b.status !== 'declined'
+                );
+                const isTourFull = !tr.unlimited && (tr.enrolled || 0) >= (tr.capacity || 0);
+
+                return (
+                  <div key={tr.id} className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-black text-white">{tr.title}</div>
+                      {roleView === 'admin' && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) =>
+                              isEditingThis ? setEditingTourId(null) : startEditingTour(tr, e)
+                            }
+                            className="px-2 py-0.5 rounded bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-black"
+                          >
+                            {isEditingThis ? '취소' : '수정'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteTour(tr.id, e)}
+                            className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40 text-[10px] font-black"
+                          >
+                            삭제
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-violet-300 font-bold">🗓️ {formatPeriodWithoutYear(tr.period)}</span>
+                      <span className="text-cyan-300 font-bold">
+                        {tr.unlimited ? `인원 무제한 (${tr.enrolled || 0}명 신청)` : `${tr.enrolled || 0}/${tr.capacity || 8}명`}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-300">{tr.description}</p>
+
+                    {roleView === 'admin' && isEditingThis && (
+                      <form onSubmit={(e) => handleSaveEditedTour(tr.id, e)} className="p-2.5 rounded-xl bg-slate-950/90 border border-cyan-400/40 space-y-2">
+                        <div className="text-[11px] font-black text-cyan-300">✏️ 게시된 투어 수정</div>
+                        <input
+                          type="text"
+                          value={editTourTitle}
+                          onChange={(e) => setEditTourTitle(e.target.value)}
+                          placeholder="투어 제목"
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={editTourPeriod}
+                          onChange={(e) => setEditTourPeriod(e.target.value)}
+                          placeholder="2026.12.22 ~ 2026.12.24"
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        />
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <label className="flex items-center gap-1 text-slate-200">
+                            <input
+                              type="checkbox"
+                              checked={editTourUnlimited}
+                              onChange={(e) => setEditTourUnlimited(e.target.checked)}
+                            />
+                            인원 제한 없음
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] text-slate-400">신청</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={editTourEnrolled}
+                              onChange={(e) => setEditTourEnrolled(e.target.value)}
+                              className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-amber-300"
+                            />
+                          </div>
+                          {!editTourUnlimited && (
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] text-slate-400">정원</span>
+                              <input
+                                type="number"
+                                min="1"
+                                value={editTourCapacity}
+                                onChange={(e) => setEditTourCapacity(e.target.value)}
+                                className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-cyan-300"
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={editTourDesc}
+                          onChange={(e) => setEditTourDesc(e.target.value)}
+                          placeholder="투어 설명"
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        />
+                        <button
+                          type="submit"
+                          className="w-full py-1.5 rounded-lg bg-cyan-400 text-slate-950 font-black text-xs"
+                        >
+                          수정 내용 저장
+                        </button>
+                      </form>
+                    )}
+
+                    {roleView === 'student' && (
+                      <div className="p-2.5 rounded-xl bg-slate-950/85 border border-cyan-500/30 space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-bold text-cyan-200">🚤 투어 참여 요청</span>
+                          {myTourBooking
+                            ? renderStatusBadge(myTourBooking.status, false, Boolean(myTourBooking.isWaitlist))
+                            : (
+                              <span className="text-[10px] text-slate-400">
+                                {isTourFull ? '정원 마감(대기 가능)' : '참여 신청 가능'}
+                              </span>
+                            )}
+                        </div>
+                        {myTourBooking ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleCancelTourJoin(tr, myTourBooking, e)}
+                            className="w-full py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black text-xs transition"
+                          >
+                            참여 요청 취소
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isGuest}
+                            onClick={(e) => handleRequestTourJoin(tr, e)}
+                            className={`w-full py-2 rounded-xl font-black text-xs transition ${
+                              isGuest
+                                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                : isTourFull
+                                ? 'bg-amber-300 hover:bg-amber-200 text-slate-950'
+                                : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
+                            }`}
+                          >
+                            {isTourFull ? '⏳ 대기 참여 요청하기' : '🚤 투어 참여 요청하기'}
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
-                  <div className="text-[11px] text-violet-300 font-bold">🗓️ {formatPeriodWithoutYear(tr.period)}</div>
-                  <p className="text-xs text-slate-300">{tr.description}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="space-y-3">
