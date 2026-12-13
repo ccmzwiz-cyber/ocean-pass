@@ -1,0 +1,128 @@
+export const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+export const TODAY_YEAR = 2026;
+export const TODAY_MONTH = 12;
+export const TODAY_DAY = 13;
+export const TODAY_DATE_KEY = '2026-12-13';
+
+export const pad2 = (n) => String(n).padStart(2, '0');
+
+export const buildDateKey = (year, month, day) =>
+  `${year}-${pad2(month)}-${pad2(day)}`;
+
+export function readStorageJson(key, fallback) {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeStorageJson(key, value) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // 저장소 용량/권한 예외 무시
+  }
+}
+
+export function isPastDateKey(dateStr) {
+  const m = String(dateStr || '').match(/^(\d{4})[.-](\d{1,2})[.-](\d{1,2})$/);
+  if (!m) return false;
+  const norm = `${m[1]}-${pad2(Number(m[2]))}-${pad2(Number(m[3]))}`;
+  return norm < TODAY_DATE_KEY;
+}
+
+export function formatMonthDayWeekday(dateStr) {
+  if (!dateStr) return '';
+  const match = String(dateStr).match(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/);
+  if (!match) return String(dateStr);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dt = new Date(year, month - 1, day);
+  if (Number.isNaN(dt.getTime())) return `${month}월 ${day}일`;
+  return `${month}월 ${day}일(${WEEKDAY_NAMES[dt.getDay()]})`;
+}
+
+export function toTwelveHourKorean(rawTime) {
+  if (!rawTime) return '';
+  const str = String(rawTime).trim();
+  const startPart = str.split('~')[0].trim();
+  const match = startPart.match(/^(\d{1,2})(?::(\d{1,2}))?$/);
+  if (!match) return str;
+  const hour24 = Number(match[1]);
+  const minute = match[2] ? Number(match[2]) : 0;
+  if (Number.isNaN(hour24) || hour24 < 0 || hour24 > 23) return str;
+  const period = hour24 < 12 ? '오전' : '오후';
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return minute > 0 ? `${period} ${hour12}시 ${minute}분` : `${period} ${hour12}시`;
+}
+
+export function formatTrainingDateTime12h(dateStr, timeLabel) {
+  const match = String(dateStr || '').match(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/);
+  const monthDay = match ? `${Number(match[2])}월 ${Number(match[3])}일` : '';
+  const twelveTime = toTwelveHourKorean(timeLabel);
+  return [monthDay, twelveTime].filter(Boolean).join(' ');
+}
+
+export function formatPeriodWithoutYear(periodStr) {
+  if (!periodStr) return '';
+  const allDates = [...String(periodStr).matchAll(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/g)];
+  if (allDates.length === 0) return String(periodStr);
+  if (allDates.length === 1) {
+    return formatMonthDayWeekday(`${allDates[0][1]}-${allDates[0][2]}-${allDates[0][3]}`);
+  }
+  const first = allDates[0];
+  const last = allDates[allDates.length - 1];
+  const a = formatMonthDayWeekday(`${first[1]}-${first[2]}-${first[3]}`);
+  const b = formatMonthDayWeekday(`${last[1]}-${last[2]}-${last[3]}`);
+  return `${a} ~ ${b}`;
+}
+
+/**
+ * 시작일 ~ 종료일 전체 날짜 키 목록을 생성합니다.
+ * 예: "2027.01.29 ~ 2027.02.01" -> ["2027-01-29", "2027-01-30", "2027-01-31", "2027-02-01"]
+ */
+export function getTourDatesInPeriod(periodStr) {
+  if (!periodStr) return [];
+  const matches = [...String(periodStr).matchAll(/(\d{4})[.-](\d{1,2})[.-](\d{1,2})/g)];
+  if (matches.length === 0) return [];
+
+  const start = new Date(
+    Number(matches[0][1]),
+    Number(matches[0][2]) - 1,
+    Number(matches[0][3])
+  );
+  if (Number.isNaN(start.getTime())) return [];
+
+  if (matches.length === 1) {
+    return [buildDateKey(start.getFullYear(), start.getMonth() + 1, start.getDate())];
+  }
+
+  const lastMatch = matches[matches.length - 1];
+  const end = new Date(
+    Number(lastMatch[1]),
+    Number(lastMatch[2]) - 1,
+    Number(lastMatch[3])
+  );
+  if (Number.isNaN(end.getTime())) {
+    return [buildDateKey(start.getFullYear(), start.getMonth() + 1, start.getDate())];
+  }
+
+  const from = start <= end ? start : end;
+  const to = start <= end ? end : start;
+  const keys = [];
+  const cursor = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+
+  // 비정상적인 장기간 입력 방지를 위해 최대 90일 제한
+  let guard = 0;
+  while (cursor <= to && guard < 90) {
+    keys.push(buildDateKey(cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate()));
+    cursor.setDate(cursor.getDate() + 1);
+    guard += 1;
+  }
+  return keys;
+}
