@@ -197,8 +197,30 @@ const POP_THEMES = {
 const CYCLE_YEARS = [2025, 2026, 2027];
 
 const INITIAL_TOURS = [
-  { id: 'tour-1', title: '발리 누사페니다 만타 & 드리프트 투어', period: '2026.12.26 ~ 2026.12.28', description: '만타레이 포인트와 크리스탈 베이 중심 3일 집중 펀다이빙 투어입니다.', status: 'published', unlimited: false, capacity: 8, enrolled: 0 },
-  { id: 'tour-2', title: '연말 스페셜 펀다이빙 투어', period: '2026.12.29 ~ 2026.12.31', description: '시즌 마무리 투어로, 해당 기간에는 투어 일정이 캘린더에 함께 표시됩니다.', status: 'published', unlimited: true, capacity: null, enrolled: 0 }
+  {
+    id: 'tour-1',
+    title: '발리 누사페니다 만타 & 드리프트 투어',
+    period: '2026.12.26 ~ 2026.12.28',
+    depositLabel: '100,000원',
+    totalFeeLabel: '890,000원',
+    description: '만타레이 포인트와 크리스탈 베이 중심 3일 집중 펀다이빙 투어입니다.',
+    status: 'published',
+    unlimited: false,
+    capacity: 8,
+    enrolled: 0
+  },
+  {
+    id: 'tour-2',
+    title: '연말 스페셜 펀다이빙 투어',
+    period: '2026.12.29 ~ 2026.12.31',
+    depositLabel: '100,000원',
+    totalFeeLabel: '650,000원',
+    description: '시즌 마무리 투어로, 해당 기간에는 투어 일정이 캘린더에 함께 표시됩니다.',
+    status: 'published',
+    unlimited: true,
+    capacity: null,
+    enrolled: 0
+  }
 ];
 
 const INITIAL_TRAININGS = [
@@ -215,23 +237,23 @@ const INITIAL_CREDIT_HISTORY = [
 ];
 const INITIAL_POST_LESSON_REMINDER = { active: false, cycleCount: 0, elapsedDays: 1, lastUpdatedAt: '' };
 
-function formatShortYearDatePart(partStr) {
+function formatShortYearFullDatePart(partStr) {
   const cleaned = String(partStr || '').trim();
   const match = cleaned.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
   if (!match) return cleaned;
   const yy = match[1].slice(-2);
   const mm = Number(match[2]);
   const dd = Number(match[3]);
-  return `${yy}년 ${mm}/${dd}`;
+  return `${yy}년 ${mm}월 ${dd}일`;
 }
 
-function formatTourPeriodWithShortYear(periodStr) {
+function formatTourOpenRange(periodStr) {
   if (!periodStr) return '';
   const parts = String(periodStr).split('~').map((p) => p.trim());
   if (parts.length === 2) {
-    return `${formatShortYearDatePart(parts[0])} ~ ${formatShortYearDatePart(parts[1])}`;
+    return `${formatShortYearFullDatePart(parts[0])} ~ ${formatShortYearFullDatePart(parts[1])}`;
   }
-  return formatShortYearDatePart(periodStr);
+  return formatShortYearFullDatePart(periodStr);
 }
 
 function DiveStarChart({ stats, pulseKey }) {
@@ -388,6 +410,8 @@ export default function App() {
   const [tours, setTours] = useState(() => readStorageJson(STORAGE_KEYS.tours, INITIAL_TOURS));
   const [tourTitle, setTourTitle] = useState('');
   const [tourPeriod, setTourPeriod] = useState('2026.12.22 ~ 2026.12.24');
+  const [tourDepositLabel, setTourDepositLabel] = useState('100,000원');
+  const [tourTotalFeeLabel, setTourTotalFeeLabel] = useState('890,000원');
   const [tourDesc, setTourDesc] = useState('');
   const [tourUnlimited, setTourUnlimited] = useState(false);
   const [tourCapacity, setTourCapacity] = useState(8);
@@ -396,6 +420,8 @@ export default function App() {
   const [editingTourId, setEditingTourId] = useState(null);
   const [editTourTitle, setEditTourTitle] = useState('');
   const [editTourPeriod, setEditTourPeriod] = useState('');
+  const [editTourDepositLabel, setEditTourDepositLabel] = useState('');
+  const [editTourTotalFeeLabel, setEditTourTotalFeeLabel] = useState('');
   const [editTourDesc, setEditTourDesc] = useState('');
   const [editTourUnlimited, setEditTourUnlimited] = useState(false);
   const [editTourCapacity, setEditTourCapacity] = useState(8);
@@ -1432,6 +1458,8 @@ export default function App() {
       id: `tour-${Date.now()}`,
       title: tourTitle.trim(),
       period: tourPeriod.trim(),
+      depositLabel: tourDepositLabel.trim() || '100,000원',
+      totalFeeLabel: tourTotalFeeLabel.trim() || '890,000원',
       description: tourDesc.trim() || '상세 일정은 신청 후 안내드립니다.',
       status: 'published',
       unlimited: tourUnlimited,
@@ -1451,6 +1479,8 @@ export default function App() {
     setEditingTourId(trItem.id);
     setEditTourTitle(trItem.title || '');
     setEditTourPeriod(trItem.period || '');
+    setEditTourDepositLabel(trItem.depositLabel || '100,000원');
+    setEditTourTotalFeeLabel(trItem.totalFeeLabel || '890,000원');
     setEditTourDesc(trItem.description || '');
     setEditTourUnlimited(Boolean(trItem.unlimited));
     setEditTourCapacity(trItem.capacity ?? 8);
@@ -1463,6 +1493,8 @@ export default function App() {
     const patch = {
       title: editTourTitle.trim(),
       period: editTourPeriod.trim(),
+      depositLabel: editTourDepositLabel.trim() || '100,000원',
+      totalFeeLabel: editTourTotalFeeLabel.trim() || '890,000원',
       description: editTourDesc.trim() || '상세 일정은 신청 후 안내드립니다.',
       unlimited: editTourUnlimited,
       capacity: editTourUnlimited ? null : Math.max(1, Number(editTourCapacity) || 1),
@@ -1495,7 +1527,7 @@ export default function App() {
         {
           id: `tour-consult-${trItem.id}`,
           name: `[투어 모집 완료 문의] ${trItem.title}`,
-          base2Price: formatTourPeriodWithShortYear(trItem.period)
+          base2Price: formatTourOpenRange(trItem.period)
         },
         e
       );
@@ -2587,7 +2619,17 @@ export default function App() {
                 <form onSubmit={handleAddTour} className="bg-slate-900/95 border border-amber-400/40 rounded-2xl p-3.5 space-y-2">
                   <div className="text-xs font-black text-amber-300">➕ 새 투어 일정 등록 (관리자)</div>
                   <input type="text" value={tourTitle} onChange={(e) => setTourTitle(e.target.value)} placeholder="투어 제목" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-                  <input type="text" value={tourPeriod} onChange={(e) => setTourPeriod(e.target.value)} placeholder="2026.12.22 ~ 2026.12.24" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                  <input type="text" value={tourPeriod} onChange={(e) => setTourPeriod(e.target.value)} placeholder="2026.12.26 ~ 2026.12.28" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-cyan-200 font-bold block">예약금</label>
+                      <input type="text" value={tourDepositLabel} onChange={(e) => setTourDepositLabel(e.target.value)} placeholder="100,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-cyan-300 font-bold" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-amber-200 font-bold block">총 참가 금액</label>
+                      <input type="text" value={tourTotalFeeLabel} onChange={(e) => setTourTotalFeeLabel(e.target.value)} placeholder="890,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-bold" />
+                    </div>
+                  </div>
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <label className="flex items-center gap-1 text-slate-200">
                       <input type="checkbox" checked={tourUnlimited} onChange={(e) => setTourUnlimited(e.target.checked)} />
@@ -2663,10 +2705,21 @@ export default function App() {
 
                     <div className="bg-gradient-to-r from-amber-300/20 via-cyan-400/15 to-amber-300/20 border border-amber-300/50 rounded-xl px-3 py-2 text-center shadow-[0_0_16px_rgba(251,191,36,0.16)]">
                       <div className="text-[10px] font-extrabold text-amber-200 tracking-wide">
-                        출발 예정 일정
+                        투어 오픈
                       </div>
                       <div className="text-sm font-black text-amber-300 tracking-tight mt-0.5">
-                        🗓️ {formatTourPeriodWithShortYear(tr.period)}
+                        🗓️ {formatTourOpenRange(tr.period)}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded-xl bg-slate-950/90 border border-cyan-400/45 p-2.5 text-center space-y-0.5">
+                        <div className="text-[10px] font-extrabold text-cyan-200">예약금</div>
+                        <div className="text-sm font-black text-cyan-300">{tr.depositLabel || '100,000원'}</div>
+                      </div>
+                      <div className="rounded-xl bg-slate-950/90 border border-amber-300/50 p-2.5 text-center space-y-0.5">
+                        <div className="text-[10px] font-extrabold text-amber-200">총 참가 금액</div>
+                        <div className="text-sm font-black text-amber-300">{tr.totalFeeLabel || '890,000원'}</div>
                       </div>
                     </div>
 
@@ -2686,9 +2739,31 @@ export default function App() {
                           type="text"
                           value={editTourPeriod}
                           onChange={(e) => setEditTourPeriod(e.target.value)}
-                          placeholder="2026.12.22 ~ 2026.12.24"
+                          placeholder="2026.12.26 ~ 2026.12.28"
                           className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                         />
+                        <div className="grid grid-cols-2 gap-2 text-[11px]">
+                          <div className="space-y-1">
+                            <label className="text-[10px] text-cyan-200 font-bold block">예약금</label>
+                            <input
+                              type="text"
+                              value={editTourDepositLabel}
+                              onChange={(e) => setEditTourDepositLabel(e.target.value)}
+                              placeholder="100,000원"
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-cyan-300 font-bold"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] text-amber-200 font-bold block">총 참가 금액</label>
+                            <input
+                              type="text"
+                              value={editTourTotalFeeLabel}
+                              onChange={(e) => setEditTourTotalFeeLabel(e.target.value)}
+                              placeholder="890,000원"
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 font-bold"
+                            />
+                          </div>
+                        </div>
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <label className="flex items-center gap-1 text-slate-200">
                             <input
