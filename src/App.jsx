@@ -201,6 +201,7 @@ const INITIAL_TOURS = [
     id: 'tour-1',
     title: '발리 누사페니다 만타 & 드리프트 투어',
     period: '2026.12.26 ~ 2026.12.28',
+    recruitmentNotice: '최대 8인 모집',
     depositLabel: '100,000원',
     totalFeeLabel: '890,000원',
     description: '만타레이 포인트와 크리스탈 베이 중심 3일 집중 펀다이빙 투어입니다.',
@@ -213,6 +214,7 @@ const INITIAL_TOURS = [
     id: 'tour-2',
     title: '연말 스페셜 펀다이빙 투어',
     period: '2026.12.29 ~ 2026.12.31',
+    recruitmentNotice: '인원 제한 없음',
     depositLabel: '100,000원',
     totalFeeLabel: '650,000원',
     description: '시즌 마무리 투어로, 해당 기간에는 투어 일정이 캘린더에 함께 표시됩니다.',
@@ -410,6 +412,7 @@ export default function App() {
   const [tours, setTours] = useState(() => readStorageJson(STORAGE_KEYS.tours, INITIAL_TOURS));
   const [tourTitle, setTourTitle] = useState('');
   const [tourPeriod, setTourPeriod] = useState('2026.12.22 ~ 2026.12.24');
+  const [tourRecruitmentNotice, setTourRecruitmentNotice] = useState('최대 8인 모집');
   const [tourDepositLabel, setTourDepositLabel] = useState('100,000원');
   const [tourTotalFeeLabel, setTourTotalFeeLabel] = useState('890,000원');
   const [tourDesc, setTourDesc] = useState('');
@@ -420,6 +423,7 @@ export default function App() {
   const [editingTourId, setEditingTourId] = useState(null);
   const [editTourTitle, setEditTourTitle] = useState('');
   const [editTourPeriod, setEditTourPeriod] = useState('');
+  const [editTourRecruitmentNotice, setEditTourRecruitmentNotice] = useState('');
   const [editTourDepositLabel, setEditTourDepositLabel] = useState('');
   const [editTourTotalFeeLabel, setEditTourTotalFeeLabel] = useState('');
   const [editTourDesc, setEditTourDesc] = useState('');
@@ -1458,6 +1462,7 @@ export default function App() {
       id: `tour-${Date.now()}`,
       title: tourTitle.trim(),
       period: tourPeriod.trim(),
+      recruitmentNotice: tourRecruitmentNotice.trim() || '모집 안내',
       depositLabel: tourDepositLabel.trim() || '100,000원',
       totalFeeLabel: tourTotalFeeLabel.trim() || '890,000원',
       description: tourDesc.trim() || '상세 일정은 신청 후 안내드립니다.',
@@ -1479,6 +1484,7 @@ export default function App() {
     setEditingTourId(trItem.id);
     setEditTourTitle(trItem.title || '');
     setEditTourPeriod(trItem.period || '');
+    setEditTourRecruitmentNotice(trItem.recruitmentNotice || '최대 8인 모집');
     setEditTourDepositLabel(trItem.depositLabel || '100,000원');
     setEditTourTotalFeeLabel(trItem.totalFeeLabel || '890,000원');
     setEditTourDesc(trItem.description || '');
@@ -1493,6 +1499,7 @@ export default function App() {
     const patch = {
       title: editTourTitle.trim(),
       period: editTourPeriod.trim(),
+      recruitmentNotice: editTourRecruitmentNotice.trim() || '모집 안내',
       depositLabel: editTourDepositLabel.trim() || '100,000원',
       totalFeeLabel: editTourTotalFeeLabel.trim() || '890,000원',
       description: editTourDesc.trim() || '상세 일정은 신청 후 안내드립니다.',
@@ -2620,6 +2627,7 @@ export default function App() {
                   <div className="text-xs font-black text-amber-300">➕ 새 투어 일정 등록 (관리자)</div>
                   <input type="text" value={tourTitle} onChange={(e) => setTourTitle(e.target.value)} placeholder="투어 제목" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <input type="text" value={tourPeriod} onChange={(e) => setTourPeriod(e.target.value)} placeholder="2026.12.26 ~ 2026.12.28" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                  <input type="text" value={tourRecruitmentNotice} onChange={(e) => setTourRecruitmentNotice(e.target.value)} placeholder="모집 안내 (예: 최대 8인 모집 / 8인 모집 완료)" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-amber-200" />
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                     <div className="space-y-1">
                       <label className="text-[10px] text-cyan-200 font-bold block">예약금</label>
@@ -2651,9 +2659,6 @@ export default function App() {
                   (b) => b.category === 'tour' && b.tourId === tr.id && b.status !== 'declined'
                 );
                 const isTourFull = !tr.unlimited && (tr.enrolled || 0) >= (tr.capacity || 0);
-                const remainingSpots = tr.unlimited
-                  ? null
-                  : Math.max(0, (tr.capacity || 8) - (tr.enrolled || 0));
 
                 return (
                   <div
@@ -2703,23 +2708,23 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="bg-gradient-to-r from-amber-300/20 via-cyan-400/15 to-amber-300/20 border border-amber-300/50 rounded-xl px-3 py-2 text-center shadow-[0_0_16px_rgba(251,191,36,0.16)]">
-                      <div className="text-xs font-black text-amber-200 tracking-wide">
-                        투어 오픈 🌊
-                      </div>
-                      <div className="text-sm font-black text-amber-300 tracking-tight mt-0">
+                    <div className="bg-gradient-to-r from-amber-300/20 via-cyan-400/15 to-amber-300/20 border border-amber-300/50 rounded-xl px-3 py-1.5 text-center space-y-0.5 shadow-[0_0_16px_rgba(251,191,36,0.16)]">
+                      <div className="text-sm font-black text-amber-300 tracking-tight leading-tight">
                         {formatTourOpenRange(tr.period)}
+                      </div>
+                      <div className="text-xs font-extrabold text-cyan-200 leading-tight">
+                        {tr.recruitmentNotice || (tr.unlimited ? '인원 제한 없음' : isTourFull ? `${tr.capacity || 8}인 모집 완료` : `최대 ${tr.capacity || 8}인 모집`)}
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-1.5">
-                      <div className="rounded-xl bg-slate-950/90 border border-cyan-400/45 p-2.5 text-center space-y-0.5">
-                        <div className="text-[10px] font-extrabold text-cyan-200">예약금</div>
-                        <div className="text-sm font-black text-cyan-300">{tr.depositLabel || '100,000원'}</div>
+                      <div className="rounded-xl bg-slate-950/90 border border-cyan-400/45 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
+                        <div className="text-[10px] font-extrabold text-cyan-200 leading-tight">예약금</div>
+                        <div className="text-xs font-black text-cyan-300 leading-tight mt-0.5">{tr.depositLabel || '100,000원'}</div>
                       </div>
-                      <div className="rounded-xl bg-slate-950/90 border border-amber-300/50 p-2.5 text-center space-y-0.5">
-                        <div className="text-[10px] font-extrabold text-amber-200">총 참가 금액</div>
-                        <div className="text-sm font-black text-amber-300">{tr.totalFeeLabel || '890,000원'}</div>
+                      <div className="rounded-xl bg-slate-950/90 border border-amber-300/50 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
+                        <div className="text-[10px] font-extrabold text-amber-200 leading-tight">총 참가 금액</div>
+                        <div className="text-xs font-black text-amber-300 leading-tight mt-0.5">{tr.totalFeeLabel || '890,000원'}</div>
                       </div>
                     </div>
 
@@ -2741,6 +2746,13 @@ export default function App() {
                           onChange={(e) => setEditTourPeriod(e.target.value)}
                           placeholder="2026.12.26 ~ 2026.12.28"
                           className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={editTourRecruitmentNotice}
+                          onChange={(e) => setEditTourRecruitmentNotice(e.target.value)}
+                          placeholder="모집 안내 문구 (임의 입력)"
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-200"
                         />
                         <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                           <div className="space-y-1">
@@ -2814,14 +2826,6 @@ export default function App() {
 
                     {roleView === 'student' && (
                       <div className="pt-1 space-y-1.5">
-                        <div className="text-center text-xs font-black text-amber-300">
-                          {tr.unlimited
-                            ? `인원 무제한 · 현재 ${tr.enrolled || 0}명 참여`
-                            : isTourFull
-                            ? `정원 마감 (${tr.enrolled || 0}/${tr.capacity || 8}명)`
-                            : `잔여 ${remainingSpots}석 (${tr.enrolled || 0}/${tr.capacity || 8}명)`}
-                        </div>
-
                         {myTourBooking && (
                           <div className="flex justify-center">
                             {renderStatusBadge(myTourBooking.status, false, Boolean(myTourBooking.isWaitlist))}
