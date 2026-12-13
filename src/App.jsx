@@ -2620,7 +2620,7 @@ export default function App() {
                   <div className="text-xs font-black text-amber-300">➕ 새 투어 일정 등록 (관리자)</div>
                   <input type="text" value={tourTitle} onChange={(e) => setTourTitle(e.target.value)} placeholder="투어 제목" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <input type="text" value={tourPeriod} onChange={(e) => setTourPeriod(e.target.value)} placeholder="2026.12.26 ~ 2026.12.28" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                     <div className="space-y-1">
                       <label className="text-[10px] text-cyan-200 font-bold block">예약금</label>
                       <input type="text" value={tourDepositLabel} onChange={(e) => setTourDepositLabel(e.target.value)} placeholder="100,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-cyan-300 font-bold" />
@@ -2704,15 +2704,15 @@ export default function App() {
                     </div>
 
                     <div className="bg-gradient-to-r from-amber-300/20 via-cyan-400/15 to-amber-300/20 border border-amber-300/50 rounded-xl px-3 py-2 text-center shadow-[0_0_16px_rgba(251,191,36,0.16)]">
-                      <div className="text-[10px] font-extrabold text-amber-200 tracking-wide">
-                        투어 오픈
+                      <div className="text-xs font-black text-amber-200 tracking-wide">
+                        투어 오픈 🌊
                       </div>
-                      <div className="text-sm font-black text-amber-300 tracking-tight mt-0.5">
-                        🗓️ {formatTourOpenRange(tr.period)}
+                      <div className="text-sm font-black text-amber-300 tracking-tight mt-0">
+                        {formatTourOpenRange(tr.period)}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <div className="rounded-xl bg-slate-950/90 border border-cyan-400/45 p-2.5 text-center space-y-0.5">
                         <div className="text-[10px] font-extrabold text-cyan-200">예약금</div>
                         <div className="text-sm font-black text-cyan-300">{tr.depositLabel || '100,000원'}</div>
@@ -2742,7 +2742,7 @@ export default function App() {
                           placeholder="2026.12.26 ~ 2026.12.28"
                           className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                         />
-                        <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                           <div className="space-y-1">
                             <label className="text-[10px] text-cyan-200 font-bold block">예약금</label>
                             <input
