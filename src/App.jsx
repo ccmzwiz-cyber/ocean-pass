@@ -1472,6 +1472,18 @@ export default function App() {
     if (existing) return;
 
     const isFull = !trItem.unlimited && (trItem.enrolled || 0) >= (trItem.capacity || 0);
+    if (isFull) {
+      openConsultForCourse(
+        {
+          id: `tour-consult-${trItem.id}`,
+          name: `[투어 모집 완료 문의] ${trItem.title}`,
+          base2Price: formatPeriodWithoutYear(trItem.period)
+        },
+        e
+      );
+      return;
+    }
+
     const firstDate = getTourDatesInPeriod(trItem.period)[0] || selectedDateKey;
     const draftBooking = {
       id: `bk-tour-${trItem.id}-${Date.now()}`,
@@ -1486,7 +1498,7 @@ export default function App() {
       peopleCount: 1,
       opSpent: 0,
       status: 'pending',
-      isWaitlist: isFull,
+      isWaitlist: false,
       consultRequired: false
     };
 
@@ -1495,12 +1507,8 @@ export default function App() {
     setTours((prev) =>
       prev.map((t) => (t.id === trItem.id ? { ...t, enrolled: (t.enrolled || 0) + 1 } : t))
     );
-    setGuestNotice(
-      isFull
-        ? `${trItem.title} 대기 참여 요청이 접수되었습니다.`
-        : `${trItem.title} 참여 요청이 접수되었습니다.`
-    );
-    popBbyong('request', e, `tour-join-${trItem.id}`);
+    setGuestNotice(`${trItem.title} 참여 요청이 접수되었습니다.`);
+    popBbyong('attend', e, `tour-join-${trItem.id}`);
   };
 
   const handleCancelTourJoin = async (trItem, bookingObj, e) => {
@@ -2548,6 +2556,15 @@ export default function App() {
             </div>
           ) : tab === 'tours' ? (
             <div className="space-y-3">
+              <div className="bg-gradient-to-r from-cyan-950/90 via-indigo-950/90 to-sky-950/90 border border-cyan-400/50 rounded-2xl p-3.5 text-center space-y-1 shadow-[0_0_24px_rgba(34,211,238,0.16)]">
+                <div className="text-xs font-black text-cyan-300 tracking-wide">
+                  🚤 THE OCEAN 51 SPECIAL DIVE TOUR ✨
+                </div>
+                <p className="text-[11px] text-slate-200 font-bold">
+                  푸른 바다 속 새로운 모험 · 선착순 마감 전 지금 참여하세요!
+                </p>
+              </div>
+
               {roleView === 'admin' && (
                 <form onSubmit={handleAddTour} className="bg-slate-900/95 border border-amber-400/40 rounded-2xl p-3.5 space-y-2">
                   <div className="text-xs font-black text-amber-300">➕ 새 투어 일정 등록 (관리자)</div>
@@ -2574,11 +2591,42 @@ export default function App() {
                   (b) => b.category === 'tour' && b.tourId === tr.id && b.status !== 'declined'
                 );
                 const isTourFull = !tr.unlimited && (tr.enrolled || 0) >= (tr.capacity || 0);
+                const remainingSpots = tr.unlimited
+                  ? null
+                  : Math.max(0, (tr.capacity || 8) - (tr.enrolled || 0));
 
                 return (
-                  <div key={tr.id} className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs font-black text-white">{tr.title}</div>
+                  <div
+                    key={tr.id}
+                    className={`rounded-2xl p-4 space-y-2.5 transition ${
+                      isTourFull
+                        ? 'bg-gradient-to-br from-slate-900 via-rose-950/35 to-slate-900 border-2 border-rose-400/50 shadow-[0_0_20px_rgba(251,113,133,0.14)]'
+                        : 'bg-gradient-to-br from-cyan-950/65 via-slate-900 to-indigo-950/65 border-2 border-cyan-400/60 shadow-[0_0_24px_rgba(34,211,238,0.18)]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                              isTourFull
+                                ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
+                                : 'bg-cyan-400 text-slate-950'
+                            }`}
+                          >
+                            {isTourFull ? '🔥 모집 완료' : '✨ 모집 진행 중'}
+                          </span>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-amber-300/20 text-amber-200 border border-amber-300/35">
+                            {tr.unlimited
+                              ? `인원 무제한 · ${tr.enrolled || 0}명 참여`
+                              : isTourFull
+                              ? `정원 마감 (${tr.enrolled || 0}/${tr.capacity || 8}명)`
+                              : `잔여 ${remainingSpots}석 (${tr.enrolled || 0}/${tr.capacity || 8}명)`}
+                          </span>
+                        </div>
+                        <div className="text-sm font-black text-white leading-snug">{tr.title}</div>
+                      </div>
+
                       {roleView === 'admin' && (
                         <div className="flex items-center gap-1 shrink-0">
                           <button
@@ -2601,14 +2649,12 @@ export default function App() {
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="text-violet-300 font-bold">🗓️ {formatPeriodWithoutYear(tr.period)}</span>
-                      <span className="text-cyan-300 font-bold">
-                        {tr.unlimited ? `인원 무제한 (${tr.enrolled || 0}명 신청)` : `${tr.enrolled || 0}/${tr.capacity || 8}명`}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-950/65 border border-slate-800/90 rounded-xl px-3 py-1.5">
+                      <span className="text-violet-300 font-extrabold">🗓️ {formatPeriodWithoutYear(tr.period)}</span>
+                      <span className="text-cyan-300 font-bold">🌊 함께 떠나는 바다</span>
                     </div>
 
-                    <p className="text-xs text-slate-300">{tr.description}</p>
+                    <p className="text-xs text-slate-200 leading-relaxed">{tr.description}</p>
 
                     {roleView === 'admin' && isEditingThis && (
                       <form onSubmit={(e) => handleSaveEditedTour(tr.id, e)} className="p-2.5 rounded-xl bg-slate-950/90 border border-cyan-400/40 space-y-2">
@@ -2676,22 +2722,35 @@ export default function App() {
                     )}
 
                     {roleView === 'student' && (
-                      <div className="p-2.5 rounded-xl bg-slate-950/85 border border-cyan-500/30 space-y-2">
+                      <div
+                        className={`p-3 rounded-2xl border space-y-2 ${
+                          isTourFull
+                            ? 'bg-slate-950/90 border-amber-300/40'
+                            : 'bg-gradient-to-r from-cyan-950/90 via-slate-950/90 to-indigo-950/90 border-cyan-300/45'
+                        }`}
+                      >
                         <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-bold text-cyan-200">🚤 투어 참여 요청</span>
-                          {myTourBooking
-                            ? renderStatusBadge(myTourBooking.status, false, Boolean(myTourBooking.isWaitlist))
-                            : (
-                              <span className="text-[10px] text-slate-400">
-                                {isTourFull ? '정원 마감(대기 가능)' : '참여 신청 가능'}
-                              </span>
-                            )}
+                          <span className="font-black text-cyan-200">
+                            {isTourFull ? '🌊 추가 좌석 · 버디 매칭 문의' : '🔥 투어 모집 참여 박스'}
+                          </span>
+                          {myTourBooking ? (
+                            renderStatusBadge(myTourBooking.status, false, Boolean(myTourBooking.isWaitlist))
+                          ) : (
+                            <span
+                              className={`text-[10px] font-black ${
+                                isTourFull ? 'text-amber-300' : 'text-emerald-300'
+                              }`}
+                            >
+                              {isTourFull ? '정원 마감' : '지금 신청 가능'}
+                            </span>
+                          )}
                         </div>
+
                         {myTourBooking ? (
                           <button
                             type="button"
                             onClick={(e) => handleCancelTourJoin(tr, myTourBooking, e)}
-                            className="w-full py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black text-xs transition"
+                            className="w-full py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black text-xs transition"
                           >
                             참여 요청 취소
                           </button>
@@ -2700,15 +2759,17 @@ export default function App() {
                             type="button"
                             disabled={isGuest}
                             onClick={(e) => handleRequestTourJoin(tr, e)}
-                            className={`w-full py-2 rounded-xl font-black text-xs transition ${
+                            className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition shadow-lg ${
                               isGuest
                                 ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
                                 : isTourFull
-                                ? 'bg-amber-300 hover:bg-amber-200 text-slate-950'
-                                : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
+                                ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-cyan-300 hover:brightness-105 text-slate-950'
+                                : 'bg-gradient-to-r from-cyan-400 via-sky-300 to-emerald-300 hover:brightness-105 text-slate-950'
                             }`}
                           >
-                            {isTourFull ? '⏳ 대기 참여 요청하기' : '🚤 투어 참여 요청하기'}
+                            {isTourFull
+                              ? '🔥모집 완료!  참여 가능 여부 문의하기🌊'
+                              : '투어 참여 하기🔥'}
                           </button>
                         )}
                       </div>
