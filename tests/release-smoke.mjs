@@ -10,10 +10,15 @@ const key=env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY
 assert.ok(key.startsWith('sb_publishable_') || JSON.parse(Buffer.from(key.split('.')[1],'base64url')).role==='anon')
 const headers={apikey:key}
 if (!key.startsWith('sb_publishable_')) headers.Authorization='Bearer '+key
-for(const route of ['rpc/o51_closures','tours?select=id,period,deposit_label,recruitment_notice,total_fee_label&limit=1','trainings?select=id,training_date&limit=1']){
+for(const route of ['rpc/o51_lesson_slots','rpc/o51_closures','tours?select=id,period,deposit_label,recruitment_notice,total_fee_label&limit=1','trainings?select=id,training_date&limit=1']){
   const response=await fetch(new URL('/rest/v1/'+route,url),{headers,redirect:'error',signal:AbortSignal.timeout(15000)})
   assert.equal(response.status,200,route+' returned '+response.status)
-  assert.ok(Array.isArray(await response.json()))
+  const rows=await response.json()
+  assert.ok(Array.isArray(rows))
+  if(route==='rpc/o51_lesson_slots')for(const row of rows){
+    assert.deepEqual(Object.keys(row).sort(),['day','slot','state'])
+    assert.ok(['pending','approved'].includes(row.state))
+  }
 }
 const html=readFileSync('dist/index.html','utf8')
 assert.ok(!html.includes('cdn.tailwindcss.com'))

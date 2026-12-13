@@ -12,6 +12,7 @@ export function mapMemberRow(row) {
     email: row.email || '',
     name: row.name || '',
     grade: row.grade ?? null,
+    courseEndedOn: row.course_ended_on,
     nickname: row.nickname || '',
     provider: row.provider || 'google',
     oceanPass: row.ocean_pass ?? 0,
@@ -38,7 +39,7 @@ export function mapBookingRow(row) {
     venueId: row.venue_id || 'suwon',
     peopleCount: row.people_count ?? 1,
     opSpent: row.op_spent ?? 0,
-    status: row.status || 'pending',
+    status: row.lesson_result === 'no_show' ? 'no_show' : row.status || 'pending',
     consultRequired: Boolean(row.consult_required)
   };
 }
@@ -517,7 +518,25 @@ export async function cancelTrainingAtomicCloud(trainingId, participantName) {
     p_participant_name: participantName || null
   });
   if (error) throw error;
-  return data?.training ? mapTrainingRow(data.training) : null;
+  return { training: mapTrainingRow(data.training), member: mapMemberRow(data.member), refundedSp: data.refunded_sp };
+}
+
+export async function moveLessonCloud(id, day, slot) {
+  const {data,error} = await supabase.rpc('o51_move_lesson',{p_id:id,p_day:day,p_slot:slot});
+  if (error) throw error;
+  return {member:mapMemberRow(data.member), booking:mapBookingRow(data.booking)};
+}
+
+export async function finishLessonCloud(id, result) {
+  const {data,error} = await supabase.rpc('o51_finish_lesson',{p_id:id,p_result:result});
+  if (error) throw error;
+  return mapBookingRow(data);
+}
+
+export async function endCourseCloud(id, date) {
+  const {data,error} = await supabase.rpc('o51_end_course',{p_id:id,p_end:date});
+  if (error) throw error;
+  return mapMemberRow(data);
 }
 
 export async function adjustMemberPassesAtomicCloud(memberId, deltaOp, deltaSp, courseNote = null) {
