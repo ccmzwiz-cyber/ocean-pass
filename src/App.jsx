@@ -228,20 +228,6 @@ const INITIAL_TOURS = [
   }
 ];
 
-const INITIAL_TRAININGS = [
-  { id: 'tr-1', date: '2026-12-13', timeLabel: '07:00', venueId: 'suwon', title: '정기 트레이닝 (스테틱 & 다이나믹)', unlimited: false, capacity: 8, enrolled: 3, participants: ['김민지', '이서준', '박도윤'], isOpen: true },
-  { id: 'tr-2', date: '2026-12-13', timeLabel: '20:00', venueId: 'osan', title: '정기 트레이닝 (심도·버디 스킬)', unlimited: true, capacity: null, enrolled: 2, participants: ['최하늘', '정유진'], isOpen: true }
-];
-
-const INITIAL_BOOKINGS = [];
-const INITIAL_CONSULTATIONS = [];
-const INITIAL_CHARGE_REQUESTS = [];
-const INITIAL_MEMBERS = [];
-const INITIAL_CREDIT_HISTORY = [
-  { id: 'ch-init-1', label: '잔여 크레딧 시작 (0 OP + 0 SP)', detail: '회원 가입 확인 후 코스에 맞는 코인을 관리자가 지급합니다.', time: '초기 설정' }
-];
-const INITIAL_POST_LESSON_REMINDER = { active: false, cycleCount: 0, elapsedDays: 1, lastUpdatedAt: '' };
-
 function createSafeUuid() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -252,6 +238,34 @@ function createSafeUuid() {
     return v.toString(16);
   });
 }
+
+function isValidUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    String(value || '').trim()
+  );
+}
+
+function normalizeTrainingListIds(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((item) => ({
+    ...item,
+    id: isValidUuid(item?.id) ? item.id : createSafeUuid()
+  }));
+}
+
+const INITIAL_TRAININGS = normalizeTrainingListIds([
+  { date: '2026-12-13', timeLabel: '07:00', venueId: 'suwon', title: '정기 트레이닝 (스테틱 & 다이나믹)', unlimited: false, capacity: 8, enrolled: 3, participants: ['김민지', '이서준', '박도윤'], isOpen: true },
+  { date: '2026-12-13', timeLabel: '20:00', venueId: 'osan', title: '정기 트레이닝 (심도·버디 스킬)', unlimited: true, capacity: null, enrolled: 2, participants: ['최하늘', '정유진'], isOpen: true }
+]);
+
+const INITIAL_BOOKINGS = [];
+const INITIAL_CONSULTATIONS = [];
+const INITIAL_CHARGE_REQUESTS = [];
+const INITIAL_MEMBERS = [];
+const INITIAL_CREDIT_HISTORY = [
+  { id: 'ch-init-1', label: '잔여 크레딧 시작 (0 OP + 0 SP)', detail: '회원 가입 확인 후 코스에 맞는 코인을 관리자가 지급합니다.', time: '초기 설정' }
+];
+const INITIAL_POST_LESSON_REMINDER = { active: false, cycleCount: 0, elapsedDays: 1, lastUpdatedAt: '' };
 
 function formatMonthDayOnlyPart(partStr) {
   const cleaned = String(partStr || '').trim();
@@ -395,7 +409,9 @@ export default function App() {
   const [servicePass, setServicePass] = useState(0);
   const [creditHistory, setCreditHistory] = useState(INITIAL_CREDIT_HISTORY);
 
-  const [trainings, setTrainings] = useState(() => readStorageJson(STORAGE_KEYS.trainings, INITIAL_TRAININGS));
+  const [trainings, setTrainings] = useState(() =>
+    normalizeTrainingListIds(readStorageJson(STORAGE_KEYS.trainings, INITIAL_TRAININGS))
+  );
   const [openTrainingsBox, setOpenTrainingsBox] = useState(false);
 
   const [openPassGuideBox, setOpenPassGuideBox] = useState(false);
@@ -1510,7 +1526,7 @@ export default function App() {
     setTrainings((prev) => prev.filter((t) => t.id !== trItem.id));
     setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id));
     setBookings((prev) => prev.filter((b) => !(b.category === 'training' && b.trainingId === trItem.id)));
-    if (canSyncCloud(authUser)) await deleteTrainingCloud(trItem.id);
+    if (canSyncCloud(authUser) && isValidUuid(trItem.id)) await deleteTrainingCloud(trItem.id);
   };
 
   const isAlreadyJoinedTraining = (trItem) => {
@@ -1543,6 +1559,13 @@ export default function App() {
       return;
     }
     if (!trItem.unlimited && trItem.enrolled >= trItem.capacity) return;
+
+    const safeTrainingId = isValidUuid(trItem.id) ? trItem.id : createSafeUuid();
+    if (!isValidUuid(trItem.id)) {
+      setTrainings((prev) =>
+        prev.map((t) => (t.id === trItem.id ? { ...t, id: safeTrainingId } : t))
+      );
+    }
 
     if (!isRegularMember) {
       if (servicePass < 1) {
@@ -1579,41 +1602,42 @@ export default function App() {
     }
 
     const customTitle = `${trItem.title} · ${formatTrainingDateTime12h(trItem.date, trItem.timeLabel)}`;
-    setJoinedTrainingIds((prev) => (prev.includes(trItem.id) ? prev : [...prev, trItem.id]));
+    setJoinedTrainingIds((prev) => (prev.includes(safeTrainingId) ? prev : [...prev, safeTrainingId]));
     try {
       if (canSyncCloud(authUser)) {
-        const rpcResult = await joinTrainingAtomicCloud(trItem.id, currentParticipantName, customTitle);
-        if (rpcResult?.training) setTrainings((prev) => prev.map((tr) => (tr.id === rpcResult.training.id ? rpcResult.training : tr)));
+        const rpcResult = await joinTrainingAtomicCloud(safeTrainingId, currentParticipantName, customTitle);
+        if (rpcResult?.training) setTrainings((prev) => prev.map((tr) => (tr.id === rpcResult.training.id || tr.id === trItem.id ? rpcResult.training : tr)));
         if (rpcResult?.booking) setBookings((prev) => [rpcResult.booking, ...prev]);
-        popBbyong('attend', e, trItem.id);
+        popBbyong('attend', e, safeTrainingId);
         return;
       }
     } catch (err) {
       setGuestNotice(err?.message || '참여 처리 중 오류가 발생했습니다.');
       return;
     }
-    setTrainings((prev) => prev.map((tr) => (tr.id === trItem.id ? { ...tr, enrolled: tr.enrolled + 1, participants: [...(tr.participants || []), currentParticipantName] } : tr)));
-    setBookings((prev) => [{ id: `bk-tr-${trItem.id}-${Date.now()}`, authUserId: authUser?.id || null, trainingId: trItem.id, date: trItem.date, applicantName: currentParticipantName, category: 'training', customTitle, isSpecial: true, slotId: 'slot-1', venueId: trItem.venueId, peopleCount: 1, opSpent: 0, status: 'approved', consultRequired: false }, ...prev]);
-    popBbyong('attend', e, trItem.id);
+    setTrainings((prev) => prev.map((tr) => (tr.id === safeTrainingId || tr.id === trItem.id ? { ...tr, id: safeTrainingId, enrolled: tr.enrolled + 1, participants: [...(tr.participants || []), currentParticipantName] } : tr)));
+    setBookings((prev) => [{ id: `bk-tr-${safeTrainingId}-${Date.now()}`, authUserId: authUser?.id || null, trainingId: safeTrainingId, date: trItem.date, applicantName: currentParticipantName, category: 'training', customTitle, isSpecial: true, slotId: 'slot-1', venueId: trItem.venueId, peopleCount: 1, opSpent: 0, status: 'approved', consultRequired: false }, ...prev]);
+    popBbyong('attend', e, safeTrainingId);
   };
 
   const handleCancelTrainingJoin = async (trItem, e) => {
+    const safeTrainingId = isValidUuid(trItem.id) ? trItem.id : createSafeUuid();
     try {
       if (canSyncCloud(authUser)) {
-        const updatedTr = await cancelTrainingAtomicCloud(trItem.id, currentParticipantName);
-        if (updatedTr) setTrainings((prev) => prev.map((tr) => (tr.id === updatedTr.id ? updatedTr : tr)));
-        setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id));
-        setBookings((prev) => prev.filter((b) => !(b.category === 'training' && b.trainingId === trItem.id)));
-        popBbyong('change', e, `tr-cancel-${trItem.id}`);
+        const updatedTr = await cancelTrainingAtomicCloud(safeTrainingId, currentParticipantName);
+        if (updatedTr) setTrainings((prev) => prev.map((tr) => (tr.id === updatedTr.id || tr.id === trItem.id ? updatedTr : tr)));
+        setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id && id !== safeTrainingId));
+        setBookings((prev) => prev.filter((b) => !(b.category === 'training' && (b.trainingId === trItem.id || b.trainingId === safeTrainingId))));
+        popBbyong('change', e, `tr-cancel-${safeTrainingId}`);
         return;
       }
     } catch (err) {
       setGuestNotice(err?.message || '참여 취소 중 오류가 발생했습니다.');
       return;
     }
-    setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id));
-    setBookings((prev) => prev.filter((b) => !(b.category === 'training' && b.trainingId === trItem.id)));
-    popBbyong('change', e, `tr-cancel-${trItem.id}`);
+    setJoinedTrainingIds((prev) => prev.filter((id) => id !== trItem.id && id !== safeTrainingId));
+    setBookings((prev) => prev.filter((b) => !(b.category === 'training' && (b.trainingId === trItem.id || b.trainingId === safeTrainingId))));
+    popBbyong('change', e, `tr-cancel-${safeTrainingId}`);
   };
 
   const openConsultForCourse = (courseObj, e) => {
