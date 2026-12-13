@@ -2477,15 +2477,29 @@ export default function App() {
             <>
               {renderSharedCalendar('cal-main')}
 
-              <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setOpenTrainingsBox((v) => !v)}
-                  className="w-full flex items-center justify-between text-left text-xs font-black text-cyan-300"
-                >
-                  <span>🌊 정기 트레이닝 일정 ({trainings.length}건)</span>
-                  <span className="text-[10px] text-slate-400">{openTrainingsBox ? '접기 ▲' : '펼치기 ▼'}</span>
-                </button>
+              <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2.5">
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenTrainingsBox((v) => !v)}
+                    className="w-full flex items-center justify-between text-left text-xs font-black text-cyan-300"
+                  >
+                    <span>🌊 정기 트레이닝 일정 ({trainings.length}건)</span>
+                    <span className="text-[10px] text-slate-400">{openTrainingsBox ? '접기 ▲' : '펼치기 ▼'}</span>
+                  </button>
+
+                  <div className="text-center space-y-1 pt-0.5">
+                    <div className="text-[10px] text-slate-500 leading-snug">
+                      준회원(비강습회원) 무료 2회 참여 가능.
+                      <br />
+                      (소진 시 충전 후 이용)
+                    </div>
+                    <div className="text-[11px] font-black bg-gradient-to-r from-cyan-300 via-sky-200 to-amber-200 bg-clip-text text-transparent tracking-wide">
+                      정회원(강습회원) 평생 무료 참여 가능.
+                    </div>
+                  </div>
+                </div>
+
                 {openTrainingsBox && (
                   <div className="space-y-2 pt-1">
                     {isLoggedInSession && (
@@ -3394,11 +3408,9 @@ export default function App() {
             <div className="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-2xl bbyong-pop">
               {modal === 'loginRequired' ? (
                 <div className="space-y-3 text-center">
-                  <h3 className="text-sm font-black text-cyan-300">🌊 회원 인증 안내</h3>
+                  <h3 className="text-sm font-black text-cyan-300">🌊 안내</h3>
                   <p className="text-xs text-slate-200 leading-relaxed">
                     회원 가입 후 이용이 가능합니다.
-                    <br />
-                    정기 트레이닝 허수 참여 방지를 위해 로그인해 주세요.
                   </p>
                   <button
                     type="button"
