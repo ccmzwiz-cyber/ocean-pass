@@ -242,6 +242,17 @@ const INITIAL_CREDIT_HISTORY = [
 ];
 const INITIAL_POST_LESSON_REMINDER = { active: false, cycleCount: 0, elapsedDays: 1, lastUpdatedAt: '' };
 
+function createSafeUuid() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 function formatMonthDayOnlyPart(partStr) {
   const cleaned = String(partStr || '').trim();
   const match = cleaned.match(/^(?:\d{4}[./-]|(?:\d{2,4}년\s*))?(\d{1,2})[./월-](\d{1,2})일?$/);
@@ -332,7 +343,7 @@ export default function App() {
   const [isSignupNicknamePrompt, setIsSignupNicknamePrompt] = useState(false);
 
   const [members, setMembers] = useState(() => readStorageJson(STORAGE_KEYS.members, INITIAL_MEMBERS));
-  const [memberGrade, setMemberGrade] = useState('associate'); // 'associate' (준회원) | 'regular' (정회원)
+  const [memberGrade, setMemberGrade] = useState('associate');
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState(COURSE_COIN_PRESETS[2].id);
   const [grantOpInput, setGrantOpInput] = useState(String(COURSE_COIN_PRESETS[2].op));
@@ -343,7 +354,7 @@ export default function App() {
 
   const [chargeRequests, setChargeRequests] = useState([]);
   const [requestChargeCount, setRequestChargeCount] = useState('1');
-  const [chargeMode, setChargeMode] = useState('op'); // 'op' (50,000원) | 'sp' (10,000원)
+  const [chargeMode, setChargeMode] = useState('op');
 
   const [postLessonReminder, setPostLessonReminder] = useState(() => readStorageJson(STORAGE_KEYS.postLessonReminder, INITIAL_POST_LESSON_REMINDER));
 
@@ -1467,7 +1478,7 @@ export default function App() {
   const handleCreateTraining = async (e) => {
     e.preventDefault();
     const draftTr = {
-      id: `tr-${Date.now()}`,
+      id: createSafeUuid(),
       date: selectedDateKey,
       timeLabel: trTimeLabel.trim() || '오후 8시',
       venueId: trVenueId,
@@ -1479,10 +1490,11 @@ export default function App() {
       isOpen: true
     };
     const saved = await insertTrainingCloud(draftTr, authUser);
-    setTrainings((prev) => [saved || draftTr, ...prev]);
+    const createdTraining = saved || draftTr;
+    setTrainings((prev) => [createdTraining, ...prev]);
     setTrainingPage(1);
     setOpenTrainingsBox(true);
-    popBbyong('approve', e, (saved || draftTr).id);
+    popBbyong('approve', e, createdTraining.id);
   };
 
   const toggleTrainingOpen = async (id, e) => {
