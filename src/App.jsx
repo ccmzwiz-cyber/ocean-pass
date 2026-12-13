@@ -81,6 +81,9 @@ const CAFE_COMMUNITY_URL = 'https://cafe.naver.com/theocean51';
 const BLOG_URL = 'https://blog.naver.com/the_ocean51_freedive';
 const SMART_STORE_URL = 'https://mkt.shopping.naver.com/link/6afeb44cf072e06bc99b4ea3';
 
+const ASSOCIATE_INITIAL_SP = 4;
+const SP_CHARGE_UNIT_PRICE = 10000;
+
 const OCEAN51_SERVICES = [
   { id: 'private', title: '프라이빗 교육', subtitle: '나에게 맞춘 1:1 전문 교육', icon: '🤿', targetTab: 'courses', externalUrl: null },
   { id: 'training', title: '정기 트레이닝', subtitle: '멈추지 않는 다이버의 성장', icon: '🌊', targetTab: 'pass', externalUrl: null },
@@ -239,23 +242,20 @@ const INITIAL_CREDIT_HISTORY = [
 ];
 const INITIAL_POST_LESSON_REMINDER = { active: false, cycleCount: 0, elapsedDays: 1, lastUpdatedAt: '' };
 
-function formatShortYearFullDatePart(partStr) {
+function formatMonthDayOnlyPart(partStr) {
   const cleaned = String(partStr || '').trim();
-  const match = cleaned.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
+  const match = cleaned.match(/^(?:\d{4}[./-]|(?:\d{2,4}년\s*))?(\d{1,2})[./월-](\d{1,2})일?$/);
   if (!match) return cleaned;
-  const yy = match[1].slice(-2);
-  const mm = Number(match[2]);
-  const dd = Number(match[3]);
-  return `${yy}년 ${mm}월 ${dd}일`;
+  return `${Number(match[1])}/${Number(match[2])}`;
 }
 
 function formatTourOpenRange(periodStr) {
   if (!periodStr) return '';
   const parts = String(periodStr).split('~').map((p) => p.trim());
   if (parts.length === 2) {
-    return `${formatShortYearFullDatePart(parts[0])} ~ ${formatShortYearFullDatePart(parts[1])}`;
+    return `${formatMonthDayOnlyPart(parts[0])} ~ ${formatMonthDayOnlyPart(parts[1])}`;
   }
-  return formatShortYearFullDatePart(periodStr);
+  return formatMonthDayOnlyPart(periodStr);
 }
 
 function DiveStarChart({ stats, pulseKey }) {
@@ -332,16 +332,18 @@ export default function App() {
   const [isSignupNicknamePrompt, setIsSignupNicknamePrompt] = useState(false);
 
   const [members, setMembers] = useState(() => readStorageJson(STORAGE_KEYS.members, INITIAL_MEMBERS));
+  const [memberGrade, setMemberGrade] = useState('associate'); // 'associate' (준회원) | 'regular' (정회원)
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState(COURSE_COIN_PRESETS[2].id);
   const [grantOpInput, setGrantOpInput] = useState(String(COURSE_COIN_PRESETS[2].op));
   const [grantSpInput, setGrantSpInput] = useState(String(COURSE_COIN_PRESETS[2].sp));
   const [deductOpInput, setDeductOpInput] = useState('1');
-  const [deductSpInput, setDeductSpInput] = useState('0');
+  const [deductSpInput, setDeductSpInput] = useState('1');
   const [openAdminCoinBox, setOpenAdminCoinBox] = useState(false);
 
   const [chargeRequests, setChargeRequests] = useState([]);
   const [requestChargeCount, setRequestChargeCount] = useState('1');
+  const [chargeMode, setChargeMode] = useState('op'); // 'op' (50,000원) | 'sp' (10,000원)
 
   const [postLessonReminder, setPostLessonReminder] = useState(() => readStorageJson(STORAGE_KEYS.postLessonReminder, INITIAL_POST_LESSON_REMINDER));
 
@@ -454,6 +456,8 @@ export default function App() {
     authUser?.email?.split('@')[0] ||
     '회원';
 
+  const isRegularMember = memberGrade === 'regular';
+
   const spawnPopAtElement = (type = 'attend', el, fallbackX, fallbackY) => {
     const emojis = POP_THEMES[type] || POP_THEMES.attend;
     let baseX = fallbackX ?? window.innerWidth / 2;
@@ -519,6 +523,7 @@ export default function App() {
     setNickname('');
     setNicknameInput('');
     setIsSignupNicknamePrompt(false);
+    setMemberGrade('associate');
     setSelectedMemberId('');
     setOceanPass(0);
     setServicePass(0);
@@ -573,9 +578,17 @@ export default function App() {
 
     if (matchedMember) {
       const nextNick = (matchedMember.nickname || '').trim();
+      const resolvedGrade = matchedMember.grade === 'regular' ? 'regular' : 'associate';
+      const resolvedSp =
+        matchedMember.servicePass !== undefined && matchedMember.servicePass !== null
+          ? Math.max(0, Number(matchedMember.servicePass) || 0)
+          : resolvedGrade === 'associate'
+          ? ASSOCIATE_INITIAL_SP
+          : 0;
       setSelectedMemberId(matchedMember.id);
+      setMemberGrade(resolvedGrade);
       setOceanPass(Math.max(0, Number(matchedMember.oceanPass) || 0));
-      setServicePass(Math.max(0, Number(matchedMember.servicePass) || 0));
+      setServicePass(resolvedSp);
       setNickname(nextNick);
       setNicknameInput(nextNick);
       setIsLoggedInSession(true);
@@ -597,16 +610,18 @@ export default function App() {
       nickname: '',
       email: user.email || '',
       provider: 'google',
+      grade: 'associate',
       oceanPass: 0,
-      servicePass: 0,
+      servicePass: ASSOCIATE_INITIAL_SP,
       grantedCourses: [],
       joinedAt: TODAY_DATE_KEY
     };
 
     setMembers((prev) => [created, ...prev]);
     setSelectedMemberId(created.id);
+    setMemberGrade('associate');
     setOceanPass(0);
-    setServicePass(0);
+    setServicePass(ASSOCIATE_INITIAL_SP);
     setNickname('');
     setNicknameInput('');
     setIsLoggedInSession(true);
@@ -665,13 +680,15 @@ export default function App() {
           (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
       );
 
+      const initialSpForNew = existingLocalMember?.servicePass ?? ASSOCIATE_INITIAL_SP;
+
       const me = await upsertMemberCloud(
         {
           name: existingLocalMember?.nickname || existingLocalMember?.name || fallbackName,
           nickname: existingLocalMember?.nickname || '',
           email: authUser.email,
           oceanPass: existingLocalMember?.oceanPass ?? 0,
-          servicePass: existingLocalMember?.servicePass ?? 0
+          servicePass: initialSpForNew
         },
         authUser
       );
@@ -682,7 +699,7 @@ export default function App() {
         const syncedNick = (me.nickname || '').trim();
         setSelectedMemberId(me.id);
         setOceanPass(Math.max(0, Number(me.oceanPass) || 0));
-        setServicePass(Math.max(0, Number(me.servicePass) || 0));
+        setServicePass(Math.max(0, Number(me.servicePass) ?? initialSpForNew));
         setNickname(syncedNick);
         setNicknameInput(syncedNick);
         if (!syncedNick) {
@@ -712,7 +729,20 @@ export default function App() {
       if (!active) return;
 
       if (remoteMembers?.length) {
-        setMembers(remoteMembers);
+        setMembers((prev) =>
+          remoteMembers.map((rm) => {
+            const localMatch = prev.find(
+              (lm) =>
+                lm.id === rm.id ||
+                (rm.authUserId && lm.authUserId === rm.authUserId) ||
+                (rm.email && lm.email && lm.email.toLowerCase() === rm.email.toLowerCase())
+            );
+            return {
+              ...rm,
+              grade: localMatch?.grade || rm.grade || 'associate'
+            };
+          })
+        );
         const myRemote = remoteMembers.find(
           (m) =>
             m.authUserId === authUser.id ||
@@ -782,7 +812,13 @@ export default function App() {
         const mapped = mapMemberRow(payload.new);
         setMembers((prev) => {
           const exists = prev.some((m) => m.id === mapped.id || m.authUserId === mapped.authUserId);
-          return exists ? prev.map((m) => (m.id === mapped.id || m.authUserId === mapped.authUserId ? mapped : m)) : [mapped, ...prev];
+          return exists
+            ? prev.map((m) =>
+                m.id === mapped.id || m.authUserId === mapped.authUserId
+                  ? { ...mapped, grade: m.grade || mapped.grade || 'associate' }
+                  : m
+              )
+            : [{ ...mapped, grade: mapped.grade || 'associate' }, ...prev];
         });
         if (mapped.authUserId === authUser.id) {
           setOceanPass(mapped.oceanPass ?? 0);
@@ -1201,29 +1237,49 @@ export default function App() {
 
   const handleSubmitChargeRequest = async (e) => {
     e.preventDefault();
-    if (blockRestrictedGuestAction('오션 패스 충전 요청', e)) return;
+    if (blockRestrictedGuestAction('포인트 충전 요청', e)) return;
     const qty = Math.max(1, Number(requestChargeCount) || 1);
+    const unitPrice = chargeMode === 'sp' ? SP_CHARGE_UNIT_PRICE : 50000;
+    const unitLabel = chargeMode === 'sp' ? 'SP' : 'OP';
     const draftReq = {
       id: `cr-${Date.now()}`,
       memberId: selectedMemberId || authUser?.id || null,
       authUserId: authUser?.id || null,
       memberName: currentParticipantName,
       memberEmail: authUser?.email || '',
+      chargeType: chargeMode,
       count: qty,
-      amount: qty * 50000,
+      amount: qty * unitPrice,
       status: 'pending',
       createdAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
     };
     const saved = await insertChargeRequestCloud(draftReq, authUser);
     setChargeRequests((prev) => [saved || draftReq, ...prev]);
     setModal(null);
-    setGuestNotice(`오션 패스 충전 요청(${qty} OP · ${(qty * 50000).toLocaleString()}원)이 접수되었습니다.`);
+    setGuestNotice(`${unitLabel} 포인트 충전 요청(${qty} ${unitLabel} · ${(qty * unitPrice).toLocaleString()}원)이 접수되었습니다.`);
   };
 
   const handleDecideChargeRequest = async (reqId, decision, e) => {
     const targetReq = chargeRequests.find((r) => r.id === reqId);
     if (!targetReq) return;
     if (decision === 'approved') {
+      if (targetReq.chargeType === 'sp') {
+        const addSp = Number(targetReq.count) || 1;
+        setChargeRequests((prev) => prev.map((r) => (r.id === reqId ? { ...r, status: 'approved' } : r)));
+        if (canSyncCloud(authUser)) await updateChargeRequestCloud(reqId, { status: 'approved' });
+        setServicePass((prevSp) => prevSp + addSp);
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.id === targetReq.memberId || (targetReq.authUserId && m.authUserId === targetReq.authUserId)
+              ? { ...m, servicePass: (m.servicePass || 0) + addSp }
+              : m
+          )
+        );
+        appendCreditLog(`SP 포인트 충전 수락 (+${addSp} SP)`, `${targetReq.memberName} · ${(addSp * SP_CHARGE_UNIT_PRICE).toLocaleString()}원`);
+        popBbyong('buy', e, `charge-approve-${reqId}`);
+        return;
+      }
+
       try {
         if (canSyncCloud(authUser)) {
           const rpcResult = await approveChargeRequestAtomicCloud(reqId);
@@ -1255,6 +1311,63 @@ export default function App() {
     popBbyong('bbyong', e, `charge-decline-${reqId}`);
   };
 
+  const handleChangeSelectedMemberGrade = async (nextGrade, e) => {
+    const targetMember = members.find((m) => m.id === selectedMemberId) || members[0];
+    if (!targetMember) return;
+    const isSwitchingToAssociate = nextGrade === 'associate';
+    const nextSpForAssociate =
+      isSwitchingToAssociate && (Number(targetMember.servicePass) || 0) === 0
+        ? ASSOCIATE_INITIAL_SP
+        : Math.max(0, Number(targetMember.servicePass) || 0);
+
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.id === targetMember.id
+          ? {
+              ...m,
+              grade: nextGrade,
+              servicePass: isSwitchingToAssociate ? nextSpForAssociate : m.servicePass
+            }
+          : m
+      )
+    );
+
+    if (authUser?.id === targetMember.authUserId || authUser?.id === targetMember.id) {
+      setMemberGrade(nextGrade);
+      if (isSwitchingToAssociate && servicePass === 0) {
+        setServicePass(ASSOCIATE_INITIAL_SP);
+      }
+    }
+
+    if (canSyncCloud(authUser) && isSwitchingToAssociate && nextSpForAssociate > (targetMember.servicePass || 0)) {
+      const diffSp = nextSpForAssociate - (targetMember.servicePass || 0);
+      try {
+        const updated = await adjustMemberPassesAtomicCloud(
+          targetMember.id,
+          0,
+          diffSp,
+          `준회원 등급 전환 (${diffSp} SP 지급)`
+        );
+        if (updated) {
+          setMembers((prev) =>
+            prev.map((m) => (m.id === updated.id ? { ...updated, grade: nextGrade } : m))
+          );
+          if (authUser?.id === updated.authUserId) {
+            setServicePass(updated.servicePass ?? nextSpForAssociate);
+          }
+        }
+      } catch (err) {
+        setGuestNotice(err?.message || '준회원 SP 반영 중 오류가 발생했습니다.');
+      }
+    }
+
+    appendCreditLog(
+      `회원 등급 변경 (${targetMember.nickname || targetMember.name}) → ${nextGrade === 'regular' ? '정회원' : '준회원'}`,
+      nextGrade === 'regular' ? '정기 트레이닝 SP 차감 없이 무료 참여' : `비강습 준회원 · 보유 SP ${nextSpForAssociate}`
+    );
+    popBbyong('approve', e, 'change-member-grade-btn');
+  };
+
   const handleGrantCourseCoins = async (e) => {
     const addOp = Math.max(0, Number(grantOpInput) || 0);
     const addSp = Math.max(0, Number(grantSpInput) || 0);
@@ -1266,10 +1379,17 @@ export default function App() {
       if (canSyncCloud(authUser)) {
         const updated = await adjustMemberPassesAtomicCloud(targetMember.id, addOp, addSp, `${preset.label} (+${addOp}OP/+${addSp}SP)`);
         if (updated) {
-          setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+          setMembers((prev) =>
+            prev.map((m) =>
+              m.id === updated.id ? { ...updated, grade: 'regular' } : m
+            )
+          );
           if (authUser?.id === updated.authUserId || selectedMemberId === updated.id) {
             setOceanPass(updated.oceanPass ?? 0);
             setServicePass(updated.servicePass ?? 0);
+          }
+          if (authUser?.id === updated.authUserId) {
+            setMemberGrade('regular');
           }
           appendCreditLog(`코스 코인 지급 (${updated.nickname || updated.name}) · +${addOp} OP / +${addSp} SP`, preset.label);
           popBbyong('approve', e, 'grant-course-coins-btn');
@@ -1282,10 +1402,19 @@ export default function App() {
     }
     const nextOp = (targetMember.oceanPass || 0) + addOp;
     const nextSp = (targetMember.servicePass || 0) + addSp;
-    setMembers((prev) => prev.map((m) => (m.id === targetMember.id ? { ...m, oceanPass: nextOp, servicePass: nextSp } : m)));
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.id === targetMember.id
+          ? { ...m, grade: 'regular', oceanPass: nextOp, servicePass: nextSp }
+          : m
+      )
+    );
     if (selectedMemberId === targetMember.id) {
       setOceanPass(nextOp);
       setServicePass(nextSp);
+    }
+    if (authUser?.id === targetMember.authUserId) {
+      setMemberGrade('regular');
     }
     popBbyong('approve', e, 'grant-course-coins-btn');
   };
@@ -1300,7 +1429,11 @@ export default function App() {
       if (canSyncCloud(authUser)) {
         const updated = await adjustMemberPassesAtomicCloud(targetMember.id, -subOp, -subSp, null);
         if (updated) {
-          setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+          setMembers((prev) =>
+            prev.map((m) =>
+              m.id === updated.id ? { ...updated, grade: m.grade || targetMember.grade || 'associate' } : m
+            )
+          );
           if (authUser?.id === updated.authUserId || selectedMemberId === updated.id) {
             setOceanPass(updated.oceanPass ?? 0);
             setServicePass(updated.servicePass ?? 0);
@@ -1362,13 +1495,52 @@ export default function App() {
   };
 
   const handleJoinTraining = async (trItem, e) => {
-    if (blockRestrictedGuestAction('정기 트레이닝 참여', e)) return;
+    if (!isLoggedInSession || !authUser) {
+      setModal('loginRequired');
+      popBbyong('bbyong', e, `tr-login-${trItem.id}`);
+      return;
+    }
     if (roleView === 'student' && isPastDateKey(trItem.date)) {
       setGuestNotice('지난 일정에는 수강생 예약이 불가합니다.');
       return;
     }
     if (!trItem.isOpen || joinedTrainingIds.includes(trItem.id)) return;
     if (!trItem.unlimited && trItem.enrolled >= trItem.capacity) return;
+
+    if (!isRegularMember) {
+      if (servicePass < 1) {
+        setChargeMode('sp');
+        setRequestChargeCount('1');
+        setModal('spShortage');
+        return;
+      }
+      const nextSp = servicePass - 1;
+      setServicePass(nextSp);
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === selectedMemberId || (authUser?.id && m.authUserId === authUser.id)
+            ? { ...m, servicePass: nextSp }
+            : m
+        )
+      );
+      if (canSyncCloud(authUser) && selectedMemberId) {
+        try {
+          await adjustMemberPassesAtomicCloud(selectedMemberId, 0, -1, null);
+        } catch (_err) {
+          // 로컬 잔액과 이력을 우선 반영
+        }
+      }
+      appendCreditLog(
+        `준회원 정기 트레이닝 참여 (-1 SP)`,
+        `${trItem.title} · 잔여 ${nextSp} SP`
+      );
+    } else {
+      appendCreditLog(
+        `정회원 정기 트레이닝 무료 참여 (SP 차감 없음)`,
+        trItem.title
+      );
+    }
+
     const customTitle = `${trItem.title} · ${formatTrainingDateTime12h(trItem.date, trItem.timeLabel)}`;
     try {
       if (canSyncCloud(authUser)) {
@@ -1522,7 +1694,11 @@ export default function App() {
   };
 
   const handleRequestTourJoin = async (trItem, e) => {
-    if (blockRestrictedGuestAction('투어 참여 요청', e)) return;
+    if (!isLoggedInSession || !authUser) {
+      setModal('loginRequired');
+      popBbyong('bbyong', e, `tour-login-${trItem.id}`);
+      return;
+    }
     const existing = bookings.find(
       (b) => b.category === 'tour' && b.tourId === trItem.id && b.status !== 'declined'
     );
@@ -1843,6 +2019,9 @@ export default function App() {
     </div>
   );
 
+  const activeAdminMember = members.find((m) => m.id === selectedMemberId) || members[0];
+  const activeAdminMemberGrade = activeAdminMember?.grade === 'regular' ? 'regular' : 'associate';
+
   const renderAdminCoinBox = () => (
     <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3 space-y-2">
       <button
@@ -1850,7 +2029,7 @@ export default function App() {
         onClick={() => setOpenAdminCoinBox((v) => !v)}
         className="w-full flex items-center justify-between text-left text-xs font-black text-amber-300"
       >
-        <span>🪙 회원 코인 지급 / 차감</span>
+        <span>🪙 회원 코인 지급 / 차감 &amp; 등급 관리</span>
         <span className="text-[10px] text-slate-400">{openAdminCoinBox ? '접기 ▲' : '펼치기 ▼'}</span>
       </button>
 
@@ -1863,10 +2042,52 @@ export default function App() {
           >
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} OP / {m.servicePass ?? 0} SP
+                [{m.grade === 'regular' ? '정회원' : '준회원'}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} OP / {m.servicePass ?? 0} SP
               </option>
             ))}
           </select>
+
+          {activeAdminMember && (
+            <div className="p-2 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-300 font-bold">회원 등급</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    activeAdminMemberGrade === 'regular'
+                      ? 'bg-emerald-400 text-slate-950'
+                      : 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/40'
+                  }`}
+                >
+                  {activeAdminMemberGrade === 'regular' ? '정회원 (트레이닝 무료)' : '준회원 (4 SP 지급 · 1 SP/회)'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => handleChangeSelectedMemberGrade('associate', e)}
+                  className={`py-1.5 rounded-lg text-[10px] font-black border transition ${
+                    activeAdminMemberGrade === 'associate'
+                      ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                      : 'bg-slate-900 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  준회원 전환
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleChangeSelectedMemberGrade('regular', e)}
+                  className={`py-1.5 rounded-lg text-[10px] font-black border transition ${
+                    activeAdminMemberGrade === 'regular'
+                      ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                      : 'bg-slate-900 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  정회원 전환
+                </button>
+              </div>
+            </div>
+          )}
+
           <select
             value={selectedPresetId}
             onChange={(e) => {
@@ -2018,7 +2239,13 @@ export default function App() {
           <div>
             <h1 className="text-base font-black tracking-wider text-cyan-400">🌊 THE OCEAN 51</h1>
             <p className="text-[10px] text-slate-400">
-              {roleView === 'admin' ? '관리자 승인·코인 관리' : isGuest ? '게스트 모드' : isLoggedInSession ? `${nickname ? `${nickname} · ` : ''}${authUser?.email || '회원'}` : '디오션51'}
+              {roleView === 'admin'
+                ? '관리자 승인·코인·등급 관리'
+                : isGuest
+                ? '게스트 모드'
+                : isLoggedInSession
+                ? `${nickname ? `${nickname} · ` : ''}${isRegularMember ? '정회원' : '준회원'} · ${authUser?.email || '회원'}`
+                : '디오션51'}
             </p>
           </div>
           <button
@@ -2063,7 +2290,7 @@ export default function App() {
                 <div className="bg-slate-900/95 border border-emerald-500/35 rounded-2xl p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-black text-emerald-300 truncate">
-                      ✨ {nickname ? `${nickname}님` : '회원'} · {oceanPass} OP / {servicePass} SP
+                      ✨ {nickname ? `${nickname}님` : '회원'} ({isRegularMember ? '정회원' : '준회원'}) · {oceanPass} OP / {servicePass} SP
                     </div>
                     <div className="text-[10px] text-slate-300 truncate">{authUser?.email || 'Google 계정'}</div>
                   </div>
@@ -2108,11 +2335,13 @@ export default function App() {
 
               {roleView === 'admin' && chargeRequests.length > 0 && (
                 <div className="bg-slate-900/95 border border-cyan-400/45 rounded-2xl p-3 space-y-1.5">
-                  <div className="text-xs font-black text-cyan-300">💳 오션 패스 충전 요청</div>
+                  <div className="text-xs font-black text-cyan-300">💳 포인트 충전 요청</div>
                   {chargeRequests.map((req) => (
                     <div key={req.id} className="p-2 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1 text-[11px]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-white">{req.memberName} · +{req.count} OP</span>
+                        <span className="font-extrabold text-white">
+                          {req.memberName} · +{req.count} {req.chargeType === 'sp' ? 'SP' : 'OP'}
+                        </span>
                         {renderStatusBadge(req.status)}
                       </div>
                       {req.status === 'pending' && (
@@ -2259,6 +2488,27 @@ export default function App() {
                 </button>
                 {openTrainingsBox && (
                   <div className="space-y-2 pt-1">
+                    {isLoggedInSession && (
+                      <div className="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-[10px]">
+                        <span className="font-bold text-cyan-200">
+                          {isRegularMember ? '정회원: SP 차감 없이 무료 참여' : `준회원: 참여 시 1 SP 차감 (보유 ${servicePass} SP)`}
+                        </span>
+                        {!isRegularMember && servicePass < 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setChargeMode('sp');
+                              setRequestChargeCount('1');
+                              setModal('spShortage');
+                            }}
+                            className="px-2 py-0.5 rounded bg-amber-300 text-slate-950 font-black"
+                          >
+                            SP 충전
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {roleView === 'admin' && (
                       <form onSubmit={handleCreateTraining} className="p-2.5 rounded-xl bg-slate-950/85 border border-amber-400/35 space-y-1.5">
                         <input type="text" value={trTitle} onChange={(e) => setTrTitle(e.target.value)} placeholder="트레이닝명" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
@@ -2309,9 +2559,9 @@ export default function App() {
                           ) : (
                             <button
                               type="button"
-                              disabled={!tr.isOpen || isFull || isGuest}
+                              disabled={!tr.isOpen || isFull}
                               onClick={(e) => handleJoinTraining(tr, e)}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 ${!tr.isOpen || isFull || isGuest ? 'bg-slate-800 text-slate-500' : 'bg-cyan-400 text-slate-950'}`}
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 ${!tr.isOpen || isFull ? 'bg-slate-800 text-slate-500' : 'bg-cyan-400 text-slate-950'}`}
                             >
                               {isFull ? '정원초과' : '참여하기'}
                             </button>
@@ -2431,30 +2681,51 @@ export default function App() {
                     onClick={() => setOpenPassRulesBox((v) => !v)}
                     className="w-full flex items-center justify-between text-left font-black text-cyan-300"
                   >
-                    <span>📌 오션 패스 사용 규칙 & 충전</span>
+                    <span>📌 오션 패스 &amp; SP 포인트 규칙</span>
                     <span className="text-[10px] text-slate-400">{openPassRulesBox ? '접기 ▲' : '펼치기 ▼'}</span>
                   </button>
                   {openPassRulesBox && (
                     <div className="space-y-1.5 pt-0.5">
-                      <div>• 잔여 크레딧 : <strong className="text-white">{oceanPass} OP {servicePass} SP</strong></div>
-                      <div>• 강습 예약 : <strong className="text-cyan-300">1 OP 사용</strong></div>
+                      <div>• 잔여 크레딧 : <strong className="text-white">{oceanPass} OP {servicePass} SP</strong> ({isRegularMember ? '정회원' : '준회원'})</div>
+                      <div>• 정회원(강습회원) : <strong className="text-emerald-300">정기 트레이닝 SP 차감 없이 무료 참여</strong></div>
+                      <div>• 준회원(비강습회원) : <strong className="text-cyan-300">4 SP 지급 · 정기 트레이닝 참여 시 1 SP 차감</strong></div>
+                      <div>• SP 포인트 충전 : <strong className="text-amber-300">1 SP = 10,000원</strong> · 오션 패스 충전 : <strong className="text-cyan-300">1 OP = 50,000원</strong></div>
                       <div>• 1일 전 취소 : <strong className="text-amber-300">1 SP 상실</strong>, 당일 취소 또는 노쇼(<strong className="text-rose-300">2 SP 상실</strong>)</div>
-                      <div>• 서비스 패스 모두 상실 시 <strong className="text-cyan-300">오션 패스 1씩 차감</strong>(1일 전 취소, 당일 취소 동일)</div>
-                      <div>• 크레딧 충전 : <strong className="text-cyan-300">오션 패스 충전(1 OP = 50,000)</strong></div>
                       <div className="mt-2 p-2.5 rounded-xl bg-amber-400/10 border border-amber-300/40 font-bold text-amber-100">
-                        오션 패스 충전 계좌: 100-167-990275 케이뱅크 최창민
+                        포인트 충전 계좌: 100-167-990275 케이뱅크 최창민
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (blockRestrictedGuestAction('오션 패스 충전 요청')) return;
-                          setRequestChargeCount('1');
-                          setModal('chargeRequest');
-                        }}
-                        className="mt-2 w-full py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs transition"
-                      >
-                        💳 오션 패스 충전(1 OP = 50,000)
-                      </button>
+                      <div className="grid grid-cols-2 gap-1.5 mt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isLoggedInSession || !authUser) {
+                              setModal('loginRequired');
+                              return;
+                            }
+                            setChargeMode('sp');
+                            setRequestChargeCount('1');
+                            setModal('chargeRequest');
+                          }}
+                          className="py-2.5 px-2 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-black text-[11px] transition"
+                        >
+                          ⚡ SP 충전 (1SP=10,000원)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isLoggedInSession || !authUser) {
+                              setModal('loginRequired');
+                              return;
+                            }
+                            setChargeMode('op');
+                            setRequestChargeCount('1');
+                            setModal('chargeRequest');
+                          }}
+                          className="py-2.5 px-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-[11px] transition"
+                        >
+                          💳 OP 충전 (1OP=50,000원)
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2843,12 +3114,9 @@ export default function App() {
                         ) : (
                           <button
                             type="button"
-                            disabled={isGuest}
                             onClick={(e) => handleRequestTourJoin(tr, e)}
                             className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition shadow-lg ${
-                              isGuest
-                                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                : isTourFull
+                              isTourFull
                                 ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-cyan-300 hover:brightness-105 text-slate-950'
                                 : 'bg-gradient-to-r from-cyan-400 via-sky-300 to-emerald-300 hover:brightness-105 text-slate-950'
                             }`}
@@ -3124,7 +3392,53 @@ export default function App() {
         {modal && (
           <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-5 z-50">
             <div className="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-2xl bbyong-pop">
-              {modal === 'nickname' ? (
+              {modal === 'loginRequired' ? (
+                <div className="space-y-3 text-center">
+                  <h3 className="text-sm font-black text-cyan-300">🌊 회원 인증 안내</h3>
+                  <p className="text-xs text-slate-200 leading-relaxed">
+                    회원 가입 후 이용이 가능합니다.
+                    <br />
+                    정기 트레이닝 허수 참여 방지를 위해 로그인해 주세요.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={async (e) => {
+                      setModal(null);
+                      await handleGoogleAuthClick(e);
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition"
+                  >
+                    <span>G</span>
+                    <span>Google로 로그인 &amp; 회원 가입</span>
+                  </button>
+                  <button type="button" onClick={() => setModal(null)} className="w-full py-1.5 text-xs text-slate-400">
+                    닫기
+                  </button>
+                </div>
+              ) : modal === 'spShortage' ? (
+                <div className="space-y-3 text-center">
+                  <h3 className="text-sm font-black text-amber-300">SP 포인트가 부족합니다</h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    준회원 SP 포인트(기본 4 SP)를 모두 소진하셨습니다.
+                    <br />
+                    SP 포인트 충전(1 SP = 10,000원) 후 정기 트레이닝에 참여할 수 있습니다.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChargeMode('sp');
+                      setRequestChargeCount('1');
+                      setModal('chargeRequest');
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs transition"
+                  >
+                    ⚡ SP 포인트 충전하기 (1 SP = 10,000원)
+                  </button>
+                  <button type="button" onClick={() => setModal(null)} className="w-full py-1.5 text-xs text-slate-400">
+                    닫기
+                  </button>
+                </div>
+              ) : modal === 'nickname' ? (
                 <form onSubmit={handleSaveNickname} className="space-y-2.5 text-center">
                   <h3 className="text-sm font-black text-cyan-300">
                     {isSignupNicknamePrompt ? '회원 가입 닉네임 설정' : '닉네임 변경'}
@@ -3175,10 +3489,38 @@ export default function App() {
                 )
               ) : modal === 'chargeRequest' ? (
                 <form onSubmit={handleSubmitChargeRequest} className="space-y-2.5">
-                  <h3 className="text-sm font-black text-amber-300">오션 패스 충전(1 OP = 50,000)</h3>
-                  <p className="text-[11px] text-slate-200">오션 패스 충전 계좌: 100-167-990275 케이뱅크 최창민</p>
+                  <h3 className="text-sm font-black text-amber-300">
+                    {chargeMode === 'sp'
+                      ? `SP 포인트 충전 (1 SP = ${SP_CHARGE_UNIT_PRICE.toLocaleString()}원)`
+                      : '오션 패스 충전 (1 OP = 50,000원)'}
+                  </h3>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setChargeMode('sp')}
+                      className={`py-1.5 rounded-lg text-[11px] font-black border ${
+                        chargeMode === 'sp'
+                          ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                          : 'bg-slate-950 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      SP (10,000원)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChargeMode('op')}
+                      className={`py-1.5 rounded-lg text-[11px] font-black border ${
+                        chargeMode === 'op'
+                          ? 'bg-amber-300 text-slate-950 border-amber-200'
+                          : 'bg-slate-950 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      OP (50,000원)
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-200">충전 계좌: 100-167-990275 케이뱅크 최창민</p>
                   <div className="flex items-center justify-between text-xs bg-slate-950 border border-slate-800 rounded-xl p-2.5">
-                    <span>충전 개수 (OP)</span>
+                    <span>충전 개수 ({chargeMode === 'sp' ? 'SP' : 'OP'})</span>
                     <input
                       type="number"
                       min="1"
@@ -3188,6 +3530,9 @@ export default function App() {
                       onChange={(e) => setRequestChargeCount(e.target.value)}
                       className="w-16 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-center text-cyan-300 font-black"
                     />
+                  </div>
+                  <div className="text-center text-[11px] font-bold text-amber-200">
+                    충전 금액: {(Math.max(1, Number(requestChargeCount) || 1) * (chargeMode === 'sp' ? SP_CHARGE_UNIT_PRICE : 50000)).toLocaleString()}원
                   </div>
                   <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
                     관리자에게 충전 요청
