@@ -283,12 +283,12 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
   const [isLoggedInSession, setIsLoggedInSession] = useState(false);
 
-  const [nickname, setNickname] = useState(() => readStorageJson(STORAGE_KEYS.nickname, ''));
-  const [nicknameInput, setNicknameInput] = useState(() => readStorageJson(STORAGE_KEYS.nickname, ''));
+  const [nickname, setNickname] = useState('');
+  const [nicknameInput, setNicknameInput] = useState('');
   const [isSignupNicknamePrompt, setIsSignupNicknamePrompt] = useState(false);
 
   const [members, setMembers] = useState(() => readStorageJson(STORAGE_KEYS.members, INITIAL_MEMBERS));
-  const [selectedMemberId, setSelectedMemberId] = useState(() => readStorageJson(STORAGE_KEYS.members, INITIAL_MEMBERS)[0]?.id || '');
+  const [selectedMemberId, setSelectedMemberId] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState(COURSE_COIN_PRESETS[2].id);
   const [grantOpInput, setGrantOpInput] = useState(String(COURSE_COIN_PRESETS[2].op));
   const [grantSpInput, setGrantSpInput] = useState(String(COURSE_COIN_PRESETS[2].sp));
@@ -296,7 +296,7 @@ export default function App() {
   const [deductSpInput, setDeductSpInput] = useState('0');
   const [openAdminCoinBox, setOpenAdminCoinBox] = useState(false);
 
-  const [chargeRequests, setChargeRequests] = useState(() => readStorageJson(STORAGE_KEYS.chargeRequests, INITIAL_CHARGE_REQUESTS));
+  const [chargeRequests, setChargeRequests] = useState([]);
   const [requestChargeCount, setRequestChargeCount] = useState('1');
 
   const [postLessonReminder, setPostLessonReminder] = useState(() => readStorageJson(STORAGE_KEYS.postLessonReminder, INITIAL_POST_LESSON_REMINDER));
@@ -334,9 +334,9 @@ export default function App() {
   const [selectedSlotId, setSelectedSlotId] = useState('slot-1');
   const [selectedVenueId] = useState('suwon');
 
-  const [oceanPass, setOceanPass] = useState(() => Math.max(0, Number(readStorageJson(STORAGE_KEYS.oceanPass, 0)) || 0));
-  const [servicePass, setServicePass] = useState(() => Math.max(0, Number(readStorageJson(STORAGE_KEYS.servicePass, 0)) || 0));
-  const [creditHistory, setCreditHistory] = useState(() => readStorageJson(STORAGE_KEYS.creditHistory, INITIAL_CREDIT_HISTORY));
+  const [oceanPass, setOceanPass] = useState(0);
+  const [servicePass, setServicePass] = useState(0);
+  const [creditHistory, setCreditHistory] = useState(INITIAL_CREDIT_HISTORY);
 
   const [trainings, setTrainings] = useState(() => readStorageJson(STORAGE_KEYS.trainings, INITIAL_TRAININGS));
   const [openTrainingsBox, setOpenTrainingsBox] = useState(false);
@@ -358,7 +358,7 @@ export default function App() {
   const [consultCourse, setConsultCourse] = useState(null);
   const [analogConsultText, setAnalogConsultText] = useState('');
   const [consultSubmitted, setConsultSubmitted] = useState(false);
-  const [consultations, setConsultations] = useState(() => readStorageJson(STORAGE_KEYS.consultations, INITIAL_CONSULTATIONS));
+  const [consultations, setConsultations] = useState([]);
   const [openConsultReplyId, setOpenConsultReplyId] = useState(null);
   const [consultReplyInputs, setConsultReplyInputs] = useState({});
 
@@ -373,7 +373,7 @@ export default function App() {
   const [tourCapacity, setTourCapacity] = useState(8);
   const [tourInitialEnrolled, setTourInitialEnrolled] = useState(0);
 
-  const [bookings, setBookings] = useState(() => readStorageJson(STORAGE_KEYS.bookings, INITIAL_BOOKINGS));
+  const [bookings, setBookings] = useState([]);
 
   const [combo, setCombo] = useState(0);
   const [modal, setModal] = useState(null);
@@ -457,6 +457,20 @@ export default function App() {
     }));
   };
 
+  const resetAccountSessionState = () => {
+    setNickname('');
+    setNicknameInput('');
+    setIsSignupNicknamePrompt(false);
+    setSelectedMemberId('');
+    setOceanPass(0);
+    setServicePass(0);
+    setBookings([]);
+    setChargeRequests([]);
+    setConsultations([]);
+    setJoinedTrainingIds([]);
+    setCreditHistory(INITIAL_CREDIT_HISTORY);
+  };
+
   const handleRoleSwitchClick = (e) => {
     popBbyong('bbyong', e, 'role-btn');
     if (roleView === 'admin') {
@@ -485,56 +499,62 @@ export default function App() {
 
   const applyAuthenticatedMember = (user) => {
     if (!user?.id) return;
-    const googleDefaultName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || '다이버';
+    const googleDefaultName =
+      user.user_metadata?.full_name ||
+      user.user_metadata?.name ||
+      user.email?.split('@')[0] ||
+      '다이버';
     const userEmailLower = (user.email || '').trim().toLowerCase();
 
-    let isFirstSignup = false;
-    setMembers((prev) => {
-      const idx = prev.findIndex(
-        (m) => m.id === user.id || m.authUserId === user.id || (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
-      );
-      if (idx >= 0) {
-        const target = prev[idx];
-        setSelectedMemberId(target.id);
-        setOceanPass(target.oceanPass ?? 0);
-        setServicePass(target.servicePass ?? 0);
-        if (target.nickname) {
-          setNickname(target.nickname);
-          setNicknameInput(target.nickname);
-        }
-        return prev;
-      }
-      isFirstSignup = true;
-      const created = {
-        id: user.id,
-        authUserId: user.id,
-        name: googleDefaultName,
-        nickname: '',
-        email: user.email || '',
-        provider: 'google',
-        oceanPass: 0,
-        servicePass: 0,
-        grantedCourses: [],
-        joinedAt: TODAY_DATE_KEY
-      };
-      setSelectedMemberId(created.id);
-      setOceanPass(0);
-      setServicePass(0);
-      return [created, ...prev];
-    });
+    const matchedMember = members.find(
+      (m) =>
+        m.authUserId === user.id ||
+        m.id === user.id ||
+        (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
+    );
 
+    if (matchedMember) {
+      const nextNick = (matchedMember.nickname || '').trim();
+      setSelectedMemberId(matchedMember.id);
+      setOceanPass(Math.max(0, Number(matchedMember.oceanPass) || 0));
+      setServicePass(Math.max(0, Number(matchedMember.servicePass) || 0));
+      setNickname(nextNick);
+      setNicknameInput(nextNick);
+      setIsLoggedInSession(true);
+      setMemberType('member');
+
+      if (!nextNick) {
+        setIsSignupNicknamePrompt(true);
+        setModal('nickname');
+      } else {
+        setIsSignupNicknamePrompt(false);
+      }
+      return;
+    }
+
+    const created = {
+      id: user.id,
+      authUserId: user.id,
+      name: googleDefaultName,
+      nickname: '',
+      email: user.email || '',
+      provider: 'google',
+      oceanPass: 0,
+      servicePass: 0,
+      grantedCourses: [],
+      joinedAt: TODAY_DATE_KEY
+    };
+
+    setMembers((prev) => [created, ...prev]);
+    setSelectedMemberId(created.id);
+    setOceanPass(0);
+    setServicePass(0);
+    setNickname('');
+    setNicknameInput('');
     setIsLoggedInSession(true);
     setMemberType('member');
-
-    const storedNick = readStorageJson(STORAGE_KEYS.nickname, '');
-    if (isFirstSignup || !storedNick) {
-      setNicknameInput(storedNick || '');
-      setIsSignupNicknamePrompt(true);
-      setModal('nickname');
-    } else {
-      setNickname(storedNick);
-      setNicknameInput(storedNick);
-    }
+    setIsSignupNicknamePrompt(true);
+    setModal('nickname');
   };
 
   useEffect(() => {
@@ -555,7 +575,10 @@ export default function App() {
       const user = session?.user ?? null;
       setAuthUser(user);
       if (user) applyAuthenticatedMember(user);
-      else setIsLoggedInSession(false);
+      else {
+        setIsLoggedInSession(false);
+        resetAccountSessionState();
+      }
       setAuthLoading(false);
     });
     return () => {
@@ -567,49 +590,119 @@ export default function App() {
   useEffect(() => {
     if (!canSyncCloud(authUser)) return;
     let active = true;
+    const userEmailLower = (authUser.email || '').trim().toLowerCase();
+    const isAdminUser = normalizedAllowedAdmins.includes(userEmailLower);
+
     (async () => {
+      const fallbackName =
+        authUser.user_metadata?.full_name ||
+        authUser.user_metadata?.name ||
+        authUser.email?.split('@')[0] ||
+        '회원';
+
+      const existingLocalMember = members.find(
+        (m) =>
+          m.authUserId === authUser.id ||
+          m.id === authUser.id ||
+          (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
+      );
+
       const me = await upsertMemberCloud(
         {
-          name: nickname || authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || '회원',
-          nickname,
+          name: existingLocalMember?.nickname || existingLocalMember?.name || fallbackName,
+          nickname: existingLocalMember?.nickname || '',
           email: authUser.email,
-          oceanPass,
-          servicePass
+          oceanPass: existingLocalMember?.oceanPass ?? 0,
+          servicePass: existingLocalMember?.servicePass ?? 0
         },
         authUser
       );
+
       if (!active) return;
+
       if (me) {
+        const syncedNick = (me.nickname || '').trim();
         setSelectedMemberId(me.id);
-        setOceanPass(me.oceanPass);
-        setServicePass(me.servicePass);
-        if (me.nickname) {
-          setNickname(me.nickname);
-          setNicknameInput(me.nickname);
+        setOceanPass(Math.max(0, Number(me.oceanPass) || 0));
+        setServicePass(Math.max(0, Number(me.servicePass) || 0));
+        setNickname(syncedNick);
+        setNicknameInput(syncedNick);
+        if (!syncedNick) {
+          setIsSignupNicknamePrompt(true);
+          setModal('nickname');
         }
       }
-      const [remoteMembers, remoteBookings, remoteTrainings, remoteTours, remoteConsultations, remoteCharges, remoteLogs] =
-        await Promise.all([
-          fetchMembersCloud(authUser),
-          fetchBookingsCloud(authUser),
-          fetchTrainingsCloud(),
-          fetchToursCloud(),
-          fetchConsultationsCloud(authUser),
-          fetchChargeRequestsCloud(authUser),
-          fetchDiveLogsCloud(authUser)
-        ]);
+
+      const [
+        remoteMembers,
+        remoteBookings,
+        remoteTrainings,
+        remoteTours,
+        remoteConsultations,
+        remoteCharges,
+        remoteLogs
+      ] = await Promise.all([
+        fetchMembersCloud(authUser),
+        fetchBookingsCloud(authUser),
+        fetchTrainingsCloud(),
+        fetchToursCloud(),
+        fetchConsultationsCloud(authUser),
+        fetchChargeRequestsCloud(authUser),
+        fetchDiveLogsCloud(authUser)
+      ]);
+
       if (!active) return;
-      if (remoteMembers?.length) setMembers(remoteMembers);
-      if (remoteBookings) setBookings(remoteBookings);
+
+      if (remoteMembers?.length) {
+        setMembers(remoteMembers);
+        const myRemote = remoteMembers.find(
+          (m) =>
+            m.authUserId === authUser.id ||
+            (userEmailLower && (m.email || '').trim().toLowerCase() === userEmailLower)
+        );
+        if (myRemote) {
+          const rNick = (myRemote.nickname || '').trim();
+          setSelectedMemberId(myRemote.id);
+          setOceanPass(Math.max(0, Number(myRemote.oceanPass) || 0));
+          setServicePass(Math.max(0, Number(myRemote.servicePass) || 0));
+          setNickname(rNick);
+          setNicknameInput(rNick);
+        }
+      }
+
+      if (remoteBookings) {
+        setBookings(
+          isAdminUser
+            ? remoteBookings
+            : remoteBookings.filter((b) => !b.authUserId || b.authUserId === authUser.id)
+        );
+      }
       if (remoteTrainings?.length) setTrainings(remoteTrainings);
       if (remoteTours?.length) setTours(remoteTours);
-      if (remoteConsultations) setConsultations(remoteConsultations);
-      if (remoteCharges) setChargeRequests(remoteCharges);
+      if (remoteConsultations) {
+        setConsultations(
+          isAdminUser
+            ? remoteConsultations
+            : remoteConsultations.filter((c) => !c.authUserId || c.authUserId === authUser.id)
+        );
+      }
+      if (remoteCharges) {
+        setChargeRequests(
+          isAdminUser
+            ? remoteCharges
+            : remoteCharges.filter(
+                (r) =>
+                  r.authUserId === authUser.id ||
+                  (userEmailLower && (r.memberEmail || '').trim().toLowerCase() === userEmailLower)
+              )
+        );
+      }
       if (remoteLogs) {
-        if (remoteLogs.freediving.length) setFreedivingLogs(remoteLogs.freediving);
-        if (remoteLogs.scuba.length) setScubaLogs(remoteLogs.scuba);
+        setFreedivingLogs(remoteLogs.freediving.length ? remoteLogs.freediving : INITIAL_FREEDIVING_LOGS);
+        setScubaLogs(remoteLogs.scuba.length ? remoteLogs.scuba : INITIAL_SCUBA_LOGS);
       }
     })();
+
     return () => {
       active = false;
     };
@@ -617,6 +710,9 @@ export default function App() {
 
   useEffect(() => {
     if (!canSyncCloud(authUser)) return;
+    const userEmailLower = (authUser.email || '').trim().toLowerCase();
+    const isAdminUser = normalizedAllowedAdmins.includes(userEmailLower);
+
     return subscribeOcean51Realtime({
       authUser,
       onMemberChange: (payload) => {
@@ -633,10 +729,9 @@ export default function App() {
         if (mapped.authUserId === authUser.id) {
           setOceanPass(mapped.oceanPass ?? 0);
           setServicePass(mapped.servicePass ?? 0);
-          if (mapped.nickname) {
-            setNickname(mapped.nickname);
-            setNicknameInput(mapped.nickname);
-          }
+          const nextNick = (mapped.nickname || '').trim();
+          setNickname(nextNick);
+          setNicknameInput(nextNick);
         }
       },
       onBookingChange: (payload) => {
@@ -646,6 +741,7 @@ export default function App() {
           return;
         }
         const mapped = mapBookingRow(payload.new);
+        if (!isAdminUser && mapped.authUserId && mapped.authUserId !== authUser.id) return;
         setBookings((prev) => (prev.some((b) => b.id === mapped.id) ? prev.map((b) => (b.id === mapped.id ? mapped : b)) : [mapped, ...prev]));
       },
       onTrainingChange: (payload) => {
@@ -673,6 +769,7 @@ export default function App() {
           return;
         }
         const mapped = mapConsultationRow(payload.new);
+        if (!isAdminUser && mapped.authUserId && mapped.authUserId !== authUser.id) return;
         setConsultations((prev) => (prev.some((c) => c.id === mapped.id) ? prev.map((c) => (c.id === mapped.id ? mapped : c)) : [mapped, ...prev]));
       },
       onChargeRequestChange: (payload) => {
@@ -682,20 +779,20 @@ export default function App() {
           return;
         }
         const mapped = mapChargeRequestRow(payload.new);
+        if (!isAdminUser && mapped.authUserId && mapped.authUserId !== authUser.id) return;
         setChargeRequests((prev) => (prev.some((r) => r.id === mapped.id) ? prev.map((r) => (r.id === mapped.id ? mapped : r)) : [mapped, ...prev]));
       }
     });
   }, [authUser?.id]);
 
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.nickname, nickname); }, [nickname]);
+  useEffect(() => {
+    if (isLoggedInSession && authUser?.id) {
+      writeStorageJson(`${STORAGE_KEYS.nickname}_${authUser.id}`, nickname);
+    }
+  }, [nickname, isLoggedInSession, authUser?.id]);
+
   useEffect(() => { writeStorageJson(STORAGE_KEYS.members, members); }, [members]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.chargeRequests, chargeRequests); }, [chargeRequests]);
   useEffect(() => { writeStorageJson(STORAGE_KEYS.postLessonReminder, postLessonReminder); }, [postLessonReminder]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.bookings, bookings); }, [bookings]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.consultations, consultations); }, [consultations]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.oceanPass, oceanPass); }, [oceanPass]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.servicePass, servicePass); }, [servicePass]);
-  useEffect(() => { writeStorageJson(STORAGE_KEYS.creditHistory, creditHistory); }, [creditHistory]);
   useEffect(() => { writeStorageJson(STORAGE_KEYS.trainings, trainings); }, [trainings]);
   useEffect(() => { writeStorageJson(STORAGE_KEYS.tours, tours); }, [tours]);
   useEffect(() => { writeStorageJson(STORAGE_KEYS.closedFullDates, closedFullDates); }, [closedFullDates]);
@@ -738,6 +835,7 @@ export default function App() {
     setIsLoggedInSession(false);
     setRoleView('student');
     setMemberType('guest');
+    resetAccountSessionState();
   };
 
   const openNicknameModal = (e) => {
@@ -888,6 +986,7 @@ export default function App() {
 
     const draftBooking = {
       id: `bk-${Date.now()}`,
+      authUserId: authUser?.id || null,
       date: selectedDateKey,
       applicantName: currentParticipantName,
       category: 'freediving',
@@ -1049,6 +1148,7 @@ export default function App() {
     const draftReq = {
       id: `cr-${Date.now()}`,
       memberId: selectedMemberId || authUser?.id || null,
+      authUserId: authUser?.id || null,
       memberName: currentParticipantName,
       memberEmail: authUser?.email || '',
       count: qty,
@@ -1227,7 +1327,7 @@ export default function App() {
     }
     setJoinedTrainingIds((prev) => [...prev, trItem.id]);
     setTrainings((prev) => prev.map((tr) => (tr.id === trItem.id ? { ...tr, enrolled: tr.enrolled + 1, participants: [...(tr.participants || []), currentParticipantName] } : tr)));
-    setBookings((prev) => [{ id: `bk-tr-${trItem.id}-${Date.now()}`, trainingId: trItem.id, date: trItem.date, applicantName: currentParticipantName, category: 'training', customTitle, isSpecial: true, slotId: 'slot-1', venueId: trItem.venueId, peopleCount: 1, opSpent: 0, status: 'approved', consultRequired: false }, ...prev]);
+    setBookings((prev) => [{ id: `bk-tr-${trItem.id}-${Date.now()}`, authUserId: authUser?.id || null, trainingId: trItem.id, date: trItem.date, applicantName: currentParticipantName, category: 'training', customTitle, isSpecial: true, slotId: 'slot-1', venueId: trItem.venueId, peopleCount: 1, opSpent: 0, status: 'approved', consultRequired: false }, ...prev]);
     popBbyong('attend', e, trItem.id);
   };
 
@@ -1265,6 +1365,7 @@ export default function App() {
     if (!consultCourse || !analogConsultText.trim()) return;
     const draftConsult = {
       id: `cns-${Date.now()}`,
+      authUserId: authUser?.id || null,
       date: selectedDateKey,
       category: 'course',
       courseName: `${consultCourse.name} · ${consultCourse.base2Price}`,
@@ -2466,7 +2567,6 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    {/* 스쿠버 로그북 작성 (기본 펼침) */}
                     <form onSubmit={handleAddScubaLog} className="bg-slate-950/85 border border-sky-500/35 rounded-2xl p-3 space-y-2">
                       <div className="text-xs font-black text-sky-300">📝 스쿠버 로그북 작성</div>
                       <div className="grid grid-cols-2 gap-2">
@@ -2520,7 +2620,6 @@ export default function App() {
                       </button>
                     </form>
 
-                    {/* 지난 로그북 목록 (기본 접힘, 펼쳤을 때 5개 단위 페이지네이션) */}
                     <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-2">
                       <button
                         type="button"
