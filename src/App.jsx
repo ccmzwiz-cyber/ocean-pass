@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { restoreSpecialties } from './utils/specialties';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import {
   canSyncCloud,
@@ -48,6 +49,24 @@ import {
   formatTrainingDateTime12h,
   getTourDatesInPeriod
 } from './utils/ocean51Helpers';
+
+function CalendarPicker({unit, value, onStep}) {
+  const stepButton = (direction, label) => (
+    <button type="button" aria-label={label} onClick={e => onStep(direction, e)}
+      className="grid h-8 place-items-center rounded-full text-cyan-200 transition hover:bg-cyan-400/15 active:bg-cyan-400/25">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={direction < 0 ? 'M10 3 5 8l5 5' : 'M6 3l5 5-5 5'} />
+      </svg>
+    </button>
+  );
+  return (
+    <div className="calendar-picker rounded-full bg-slate-800/90 ring-1 ring-slate-700/70">
+      {stepButton(-1, unit === '월' ? '이전 달' : '이전 연도')}
+      <span aria-live="polite" className="text-center whitespace-nowrap text-xs tabular-nums font-black text-white">{value}{unit}</span>
+      {stepButton(1, unit === '월' ? '다음 달' : '다음 연도')}
+    </div>
+  );
+}
 
 function SlotBadge({state}) {
   if (!state) return null;
@@ -139,14 +158,6 @@ const INITIAL_QUESTS = [
   { id: 'q-3', title: '프리 이머전(FIM) 18m 기록', targetLabel: 'FIM 18m+', statKey: 'fim', threshold: 18, done: false },
   { id: 'q-4', title: '콘스턴트 웨이트(CWT) 20m 클리어', targetLabel: 'CWT 20m+', statKey: 'cwt', threshold: 20, done: false },
   { id: 'q-5', title: '레스큐 수심 10m 완수', targetLabel: '레스큐 10m+', statKey: 'rescue', threshold: 10, done: false }
-];
-
-const INITIAL_SPECIALTIES = [
-  { id: 'sp-1', koName: '엔리치드 에어 (나이트록스) 다이버', reason: '잠수시간 연장', cleared: false },
-  { id: 'sp-2', koName: '딥 다이버', reason: '심해 수심 확장', cleared: false },
-  { id: 'sp-3', koName: '픽 퍼포먼스 보얀시 (정밀 중성부력)', reason: '부력 정밀 제어', cleared: false },
-  { id: 'sp-4', koName: '드라이슈트 다이버', reason: '저수온 보온', cleared: false },
-  { id: 'sp-5', koName: '난파선 (렉) 다이버', reason: '침몰선 탐사', cleared: false }
 ];
 
 const CATEGORY_LABELS = {
@@ -342,7 +353,7 @@ function OceanApp({authUser}) {
   const [scTank, setScTank] = useState('');
   const [scNote, setScNote] = useState('');
 
-  const [specialties, setSpecialties] = useState(() => readStorageJson(accountKey(userId,'specialties'), INITIAL_SPECIALTIES));
+  const [specialties, setSpecialties] = useState(() => restoreSpecialties(readStorageJson(accountKey(userId,'specialties'), [])));
 
   const [selectedYear, setSelectedYear] = useState(TODAY_YEAR);
   const [selectedMonth, setSelectedMonth] = useState(TODAY_MONTH);
@@ -596,11 +607,12 @@ function OceanApp({authUser}) {
     if (!userId) return;
     writeStorageJson(accountKey(userId, 'reminder'), postLessonReminder);
     writeStorageJson(accountKey(userId, 'quests'), quests);
-    writeStorageJson(accountKey(userId, 'specialties'), specialties);
+    writeStorageJson(accountKey(userId, 'specialties'), specialties.map(({id,cleared}) => ({id,cleared})));
   }, [userId, postLessonReminder, quests, specialties]);
 
   // Refresh when entering the calendar, including guests without realtime subscriptions.
   useEffect(() => {
+    document.scrollingElement?.scrollTo({top:0, behavior:'instant'});
     if (tab === 'pass' || tab === 'courses') reload.current();
   }, [tab]);
 
@@ -746,7 +758,7 @@ function OceanApp({authUser}) {
     }
 
     const slotObj = getSlotObj(selectedSlotId);
-    const customTitle = `[강습 신청] ${slotObj.label} · 1 OP 사용`;
+    const customTitle = `[강습 신청] ${slotObj.label} · 1 OP`;
     const nextOp = oceanPass - 1;
     const targetSlot = Math.min(3, Math.max(1, 3 - nextOp));
     const targetEl = document.getElementById('pass-slot-' + targetSlot);
@@ -1587,16 +1599,19 @@ function OceanApp({authUser}) {
 
   const renderSharedCalendar = (calendarKeyPrefix = 'cal') => (
     <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-2">
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <div className="flex items-center gap-1">
-          <button type="button" onClick={(e) => cycleCalendarYear(-1, e)} className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-black text-cyan-300">←</button>
-          <span className="text-xs font-black text-white">📆 {selectedYear}년</span>
-          <button type="button" onClick={(e) => cycleCalendarYear(1, e)} className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-black text-cyan-300">→</button>
-          <button type="button" onClick={(e) => cycleCalendarMonth(-1, e)} className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-black text-cyan-300 ml-1">‹</button>
-          <span className="text-xs font-black text-cyan-200">{selectedMonth}월</span>
-          <button type="button" onClick={(e) => cycleCalendarMonth(1, e)} className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-black text-cyan-300">›</button>
-        </div>
-        <div className="text-[10px] text-slate-400">{formatMonthDayWeekday(selectedDateKey)}</div>
+      <div className="calendar-tools">
+        <button type="button" aria-label={`오늘 ${formatMonthDayWeekday(today)}로 이동`}
+          className="justify-self-start text-left font-bold leading-tight text-cyan-300"
+          onClick={() => {
+            setSelectedYear(TODAY_YEAR);
+            setSelectedMonth(TODAY_MONTH);
+            setSelectedDay(TODAY_DAY);
+          }}>
+          <span className="block text-[10px]">오늘</span>
+          <span className="block whitespace-nowrap text-xs text-white">{formatMonthDayWeekday(today).replace('월 ','.').replace('일','')}</span>
+        </button>
+        <CalendarPicker unit="월" value={selectedMonth} onStep={cycleCalendarMonth} />
+        <CalendarPicker unit="년" value={selectedYear} onStep={cycleCalendarYear} />
       </div>
 
       <div className="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500">
@@ -1704,26 +1719,20 @@ function OceanApp({authUser}) {
       ))}
 
       <div className="w-full max-w-md min-h-screen bg-[#0B192C] flex flex-col relative shadow-2xl border-x border-slate-800">
-        <header className="px-4 py-3 flex items-center justify-between border-b border-slate-800/80 bg-[#0B192C]/95 sticky top-0 z-20">
+        <header className={`px-4 py-3 flex items-center border-b border-slate-800/80 bg-[#0B192C]/95 sticky top-0 z-20 ${isDesignatedAdminAccount ? 'justify-between' : 'justify-center'}`}>
           <div>
-            <h1 className="text-base font-black tracking-wider text-cyan-400">🌊 THE OCEAN 51</h1>
-            <p className="text-[10px] text-slate-400">
-              {roleView === 'admin'
-                ? '관리자 승인·코인·등급 관리'
-                : isGuest
-                ? '게스트 모드'
-                : isLoggedInSession
-                ? `${nickname ? `${nickname} · ` : ''}${gradeLabel(memberGrade)} · ${authUser?.email || '회원'}`
-                : '디오션51'}
-            </p>
+            <h1 className="text-lg font-black tracking-wider leading-tight text-cyan-300">THE OCEAN 51</h1>
+            <p className="mt-1 text-[11px] leading-none font-bold tracking-widest text-slate-300">디오션51</p>
           </div>
-          <button
-            type="button"
-            onClick={handleRoleSwitchClick}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold border transition ${roleView === 'admin' ? 'bg-amber-300 text-slate-950 border-amber-200' : 'bg-slate-800 text-cyan-300 border-slate-700'}`}
-          >
-            {roleView === 'student' ? '🛡️ 관리자 화면' : '🤿 수강생 화면'}
-          </button>
+          {isDesignatedAdminAccount && (
+            <button
+              type="button"
+              onClick={handleRoleSwitchClick}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold border transition ${roleView === 'admin' ? 'bg-amber-300 text-slate-950 border-amber-200' : 'bg-slate-800 text-cyan-300 border-slate-700'}`}
+            >
+              {roleView === 'student' ? '🛡️ 관리자 화면' : '🤿 수강생 화면'}
+            </button>
+          )}
         </header>
 
         {loadError && <button className="p-2 bg-rose-950 text-white" onClick={() => reload.current()}>{loadError}</button>}
@@ -1764,7 +1773,6 @@ function OceanApp({authUser}) {
                     <div className="text-xs font-black text-emerald-300 truncate">
                       ✨ {nickname ? `${nickname}님` : '회원'} ({gradeLabel(memberGrade)}) · <span className="text-amber-300">{oceanPass} OP</span> / <span className="text-sky-300">{servicePass} SP</span>
                     </div>
-                    <div className="text-[10px] text-slate-300 truncate">{authUser?.email || 'Google 계정'}</div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button type="button" onClick={openNicknameModal} className="px-2.5 py-1.5 rounded-lg bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-black">
@@ -1886,7 +1894,7 @@ function OceanApp({authUser}) {
                     }}
                     className="py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-cyan-200 border border-cyan-500/35 font-extrabold text-xs transition"
                   >
-                    📆 캘린더 일정 보기
+                    📆 다이빙 예약 일정 보기
                   </button>
                 </div>
               </div>
@@ -1949,6 +1957,7 @@ function OceanApp({authUser}) {
             </div>
           ) : tab === 'pass' ? (
             <>
+              <h2 className="pt-1 text-center text-xl font-black tracking-tight text-white">다이빙 예약</h2>
               {renderSharedCalendar('cal-main')}
 
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2">
@@ -1965,7 +1974,7 @@ function OceanApp({authUser}) {
                     {isLoggedInSession && (
                       <div className="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-[10px]">
                         <span className="font-bold text-sky-200">
-                          {!memberGrade ? '참여 전 회원 등급 확인이 필요합니다.' : isRegularMember ? '정회원: SP 차감 없이 무료 참여' : `준회원: 참여 시 1 SP 차감 (보유 ${servicePass} SP)`}
+                          {!memberGrade ? '참여 전 회원 등급 확인이 필요합니다.' : isRegularMember ? '정회원: SP 차감 없이 무료 참여' : `준회원(비강습회원): 참여 시 1 SP 차감 (보유 ${servicePass} SP)`}
                         </span>
                         {memberGrade === 'associate' && servicePass < 1 && (
                           <button
@@ -2051,15 +2060,13 @@ function OceanApp({authUser}) {
                       </div>
                     )}
 
-                    <div className="text-center space-y-1 pt-2 border-t border-slate-800/90">
-                      <div className="text-[11px] font-bold text-white leading-snug">
-                        준회원은 최초 가입 시 2 SP 지급 · 참여 시 1 SP 차감.
-                        <br />
-                        참여 취소 시 사용한 1 SP 반환
-                      </div>
-                      <div className="text-[11px] font-black text-white tracking-wide">
-                        정회원(강습회원) 평생 무료 참여 가능.
-                      </div>
+                    <div className="text-center space-y-2 pt-2 border-t border-slate-800/90">
+                      <p className="text-[11px] font-bold text-slate-300 leading-relaxed [word-break:keep-all]">
+                        준회원(비강습회원)은 최초 가입 시 2 SP 지급 · 참여 시 1 SP 차감.
+                      </p>
+                      <p className="rounded-xl border border-amber-300/40 bg-gradient-to-r from-amber-400/10 to-amber-300/5 px-2 py-3 text-sm font-black text-amber-200 [word-break:keep-all]">
+                        정회원(강습회원) <strong className="text-amber-300">평생 무료 참여 가능.</strong>
+                      </p>
                     </div>
                   </div>
                 )}
@@ -2073,71 +2080,90 @@ function OceanApp({authUser}) {
                   </span>
                 </div>
 
-                <div className="bg-gradient-to-br from-slate-800/90 to-slate-950 border border-slate-700/80 rounded-2xl p-2.5 space-y-1.5">
-                  <div className="flex items-center justify-center gap-2">
-                    {[1, 2, 3].map((slotIndex) => {
-                      const isSpent = slotIndex <= spentOpSlots;
-                      return (
-                        <div
-                          key={`op-${slotIndex}`}
-                          id={'pass-slot-' + slotIndex}
-                          className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 ${
-                            poppingSlot === slotIndex ? 'pass-pop-anim' : ''
-                          } ${!isSpent ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-200' : 'bg-slate-950 text-slate-600 border-slate-800'}`}
-                        >
-                          {!isSpent ? 'OP' : '×'}
-                        </div>
-                      );
-                    })}
-                    <div className="w-px h-6 bg-slate-700 mx-0.5" />
-                    {[1, 2].map((num) => (
-                      <div
-                        key={`sp-${num}`}
-                        className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 ${
-                          num <= servicePass ? 'bg-gradient-to-b from-sky-300 to-blue-500 text-slate-950 border-sky-200' : 'bg-slate-950 text-slate-700 border-slate-800'
-                        }`}
-                      >
-                        {num <= servicePass ? 'SP' : '×'}
+                <div className="relative isolate">
+                  <div className={isGuest ? 'space-y-3 select-none opacity-50 blur-[3px] pointer-events-none' : 'space-y-3'} inert={isGuest}>
+                    <div className="bg-gradient-to-br from-slate-800/90 to-slate-950 border border-slate-700/80 rounded-2xl p-2.5 space-y-1.5">
+                      <div className="flex items-center justify-center gap-2">
+                        {[1, 2, 3].map((slotIndex) => {
+                          const isSpent = slotIndex <= spentOpSlots;
+                          return (
+                            <div
+                              key={`op-${slotIndex}`}
+                              id={'pass-slot-' + slotIndex}
+                              className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 ${
+                                poppingSlot === slotIndex ? 'pass-pop-anim' : ''
+                              } ${!isSpent ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-200' : 'bg-slate-950 text-slate-600 border-slate-800'}`}
+                            >
+                              {!isSpent ? 'OP' : '×'}
+                            </div>
+                          );
+                        })}
+                        <div className="w-px h-6 bg-slate-700 mx-0.5" />
+                        {[1, 2].map((num) => (
+                          <div
+                            key={`sp-${num}`}
+                            className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 ${
+                              num <= servicePass ? 'bg-gradient-to-b from-sky-300 to-blue-500 text-slate-950 border-sky-200' : 'bg-slate-950 text-slate-700 border-slate-800'
+                            }`}
+                          >
+                            {num <= servicePass ? 'SP' : '×'}
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                  <div className="text-center text-[10px] text-slate-400 font-bold">
-                    오션 패스(OP) <strong className="text-amber-300">{oceanPass}</strong> · 서비스 패스(SP) <strong className="text-sky-300">{servicePass}</strong> · 🔥 {combo} 콤보
-                  </div>
-                </div>
+                      <div className="text-center text-[10px] text-slate-400 font-bold">
+                        오션 패스(OP) <strong className="text-amber-300">{oceanPass}</strong> · 서비스 패스(SP) <strong className="text-sky-300">{servicePass}</strong> · 🔥 {combo} 콤보
+                      </div>
+                    </div>
 
-                <div className="space-y-1">
-                  {TIME_SLOTS.map((slot) => {
-                    const closed = isFullClosed || closedSlotsForDay.includes(slot.id) || (roleView === 'student' && isSelectedDatePast);
-                    const active = selectedSlotId === slot.id && !closed;
-                    return (
-                      <button
-                        key={slot.id}
-                        type="button"
-                        disabled={closed}
-                        onClick={() => setSelectedSlotId(slot.id)}
-                        className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between border ${
-                          closed ? 'bg-slate-950/40 border-rose-500/25 text-slate-400 gap-1' : active ? 'bg-slate-800 border-amber-300 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-400'
-                        }`}
-                      >
-                        <span>{slot.label}</span>
-                        <SlotBadge state={slotStates[slot.id]} />
-                        {active && <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">선택됨</span>}
-                      </button>
-                    );
-                  })}
-                </div>
+                    <div className="space-y-1">
+                      {TIME_SLOTS.map((slot) => {
+                        const closed = isFullClosed || closedSlotsForDay.includes(slot.id) || (roleView === 'student' && isSelectedDatePast);
+                        const active = selectedSlotId === slot.id && !closed;
+                        return (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            disabled={closed}
+                            onClick={() => setSelectedSlotId(slot.id)}
+                            className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between border ${
+                              closed ? 'bg-slate-950/40 border-rose-500/25 text-slate-400 gap-1' : active ? 'bg-slate-800 border-amber-300 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-400'
+                            }`}
+                          >
+                            <span>{slot.label}</span>
+                            <SlotBadge state={slotStates[slot.id]} />
+                            {active && <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">선택됨</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                <button
-                  type="button"
-                  disabled={cannotBook}
-                  onClick={handleApplyLessonWithOp}
-                  className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
-                    cannotBook ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-300 hover:bg-amber-200 text-slate-950'
-                  }`}
-                >
-                  ✨ 강습 신청 (1 오션 패스 사용)
-                </button>
+                    <button
+                      type="button"
+                      disabled={cannotBook}
+                      onClick={handleApplyLessonWithOp}
+                      className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
+                        cannotBook ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-300 hover:bg-amber-200 text-slate-950'
+                      }`}
+                    >
+                      ✨ 강습 신청 (1 OP)
+                    </button>
+                  </div>
+                  {isGuest && (
+                    <div role="dialog" aria-labelledby="lesson-signup" className="absolute inset-0 flex items-center justify-center rounded-xl bg-slate-950/20 px-2">
+                      <div className="w-full max-w-[17rem] rounded-2xl border border-emerald-300/30 bg-slate-950/90 px-3 py-5 text-center shadow-xl">
+                        <svg aria-hidden="true" className="mx-auto mb-2 text-emerald-300" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <rect x="5" y="10" width="14" height="11" rx="3" />
+                          <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" strokeLinecap="round" />
+                        </svg>
+                        <h3 id="lesson-signup" className="text-sm font-black text-white [word-break:keep-all]">회원 가입 후 신청 가능합니다.</h3>
+                        <button type="button" onClick={handleGoogleAuthClick} disabled={authLoading}
+                          className="mt-3 rounded-full bg-emerald-300 px-2.5 py-2.5 text-xs tracking-tight font-black text-slate-950 disabled:opacity-50">
+                          Google로 로그인 및 회원 가입
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 {renderLessonApplicationsCard()}
 
@@ -2147,8 +2173,8 @@ function OceanApp({authUser}) {
                     onClick={() => setOpenPassGuideBox((v) => !v)}
                     className="w-full flex items-center justify-between text-left text-xs font-black text-amber-300"
                   >
-                    <span>🌊 오션 패스(Ocean Pass) 제도 안내</span>
-                    <span className="text-[10px] text-slate-400">{openPassGuideBox ? '접기 ▲' : '펼치기 ▼'}</span>
+                    <span className="[word-break:keep-all]">🌊 오션 패스(Ocean Pass) 제도 안내</span>
+                    <span className="text-[10px] shrink-0 text-slate-400">{openPassGuideBox ? '접기 ▲' : '펼치기 ▼'}</span>
                   </button>
                   {openPassGuideBox && (
                     <div className="space-y-1.5 pt-0.5 text-[11px] text-slate-200 leading-relaxed">
@@ -2169,8 +2195,8 @@ function OceanApp({authUser}) {
                     onClick={() => setOpenPassRulesBox((v) => !v)}
                     className="w-full flex items-center justify-between text-left font-black text-amber-300"
                   >
-                    <span>📌 오션 패스 &amp; SP 포인트 규칙 <span className="text-rose-300">· 취소 정책</span></span>
-                    <span className="text-[10px] text-slate-400">{openPassRulesBox ? '접기 ▲' : '펼치기 ▼'}</span>
+                    <span className="[word-break:keep-all]">📌 오션 패스 &amp; SP 포인트 규칙 <span className="text-rose-300">· 취소 정책</span></span>
+                    <span className="text-[10px] shrink-0 text-slate-400">{openPassRulesBox ? '접기 ▲' : '펼치기 ▼'}</span>
                   </button>
                   {openPassRulesBox && (
                     <div className="space-y-1.5 pt-0.5">
@@ -2277,11 +2303,22 @@ function OceanApp({authUser}) {
             </>
           ) : tab === 'courses' ? (
             <div className="space-y-3">
-              <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 text-center space-y-1">
-                <h2 className="text-sm font-black text-amber-300">📘 코스 등록 · 일정 둘러보기</h2>
-                <p className="text-xs text-slate-200 font-bold">모든 과정은 1:1 프라이빗 진행됩니다.</p>
-                <p className="text-[11px] text-amber-200/90 font-semibold">카카오채널 '디오션51' 또는 010-7128-8253</p>
-              </div>
+              <h2 className="pt-1 text-center text-lg font-black text-white tracking-tight">가능한 일정과 코스 둘러 보기🌊</h2>
+              <section className="course-intro relative isolate overflow-hidden rounded-2xl border border-cyan-400/35 px-3 py-4 text-center">
+                <svg aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 w-full text-cyan-300/20" viewBox="0 0 400 68" fill="none">
+                  <path d="M-8 21 Q75 65 195 33 T410 30 V70 H-8Z" fill="currentColor" opacity=".22" />
+                  <path d="M-8 21 Q75 65 195 33 T410 30 M-8 35 Q85 68 207 41 T410 42 M-8 47 Q85 80 211 51 T410 52" stroke="currentColor" />
+                </svg>
+                <p className="text-sm leading-relaxed font-black text-white [word-break:keep-all]">
+                  모든 코스는 <strong className="text-cyan-200">1:1 프라이빗</strong>으로 안전하게 진행됩니다.
+                </p>
+                <p className="mt-2 text-xs font-semibold text-slate-100 leading-relaxed [word-break:keep-all]">
+                  빠른 문의: 카카오 채널 '디오션51', 또는 <a className="whitespace-nowrap text-amber-200 font-bold" href="tel:01071288253">010-7128-8253</a>
+                </p>
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-slate-950/50 px-3 py-1 text-[11px] font-bold text-cyan-100">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-300" />상담 시간: 06시~24시
+                </p>
+              </section>
 
               {renderSharedCalendar('cal-course')}
 
@@ -2350,17 +2387,15 @@ function OceanApp({authUser}) {
               </div>
 
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-4 space-y-3 text-center">
-                <div className="text-xs font-black text-amber-300">
-                  💰 가격에 포함된 사항
-                </div>
+                <h3 className="text-base font-black text-amber-300">💰 가격에 포함된 사항</h3>
                 <div className="space-y-0.5 text-[11px]">
-                  <div className="font-black text-emerald-300">포함사항</div>
+                  <div className="text-xs font-black text-emerald-300">포함사항</div>
                   <div className="text-slate-200 leading-relaxed">
                     이론 강습, 라이선스 등록비, e-러닝(PADI 프리, 스쿠버과정), 장비렌탈
                   </div>
                 </div>
                 <div className="space-y-0.5 text-[11px]">
-                  <div className="font-black text-amber-300">불포함사항</div>
+                  <div className="text-xs font-black text-amber-300">불포함사항</div>
                   <div className="text-slate-300 leading-relaxed">
                     다이빙 풀 입장료, 해양 실습 실비(스쿠버), 수원 성남 다이빙 풀 장비 렌탈
                   </div>
@@ -2368,9 +2403,9 @@ function OceanApp({authUser}) {
               </div>
 
               <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                <div className="text-xs font-black text-amber-300">📍 강습 가능 다이빙 풀</div>
+                <h3 className="text-base text-center font-black text-amber-300">📍 강습 가능 다이빙 풀</h3>
                 {VENUES.map((v) => (
-                  <div key={v.id} className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-left">
+                  <div key={v.id} className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-center">
                     <div className="text-xs font-extrabold text-white">{v.name}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">{v.info}</div>
                   </div>
@@ -2400,7 +2435,7 @@ function OceanApp({authUser}) {
                       <input type="text" value={tourDepositLabel} onChange={(e) => setTourDepositLabel(e.target.value)} placeholder="100,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-bold" />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] text-sky-200 font-bold block">총 참가 금액</label>
+                      <label className="text-[10px] text-sky-200 font-bold block">투어비(예약금포함)</label>
                       <input type="text" value={tourTotalFeeLabel} onChange={(e) => setTourTotalFeeLabel(e.target.value)} placeholder="890,000원" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-sky-300 font-bold" />
                     </div>
                   </div>
@@ -2489,7 +2524,7 @@ function OceanApp({authUser}) {
                         <div className="text-xs font-black text-amber-300 leading-tight mt-0.5">{tr.depositLabel || '100,000원'}</div>
                       </div>
                       <div className="rounded-xl bg-slate-950/90 border border-sky-400/50 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
-                        <div className="text-[10px] font-extrabold text-sky-200 leading-tight">총 참가 금액</div>
+                        <div className="text-[10px] font-extrabold text-sky-200 leading-tight">투어비(예약금포함)</div>
                         <div className="text-xs font-black text-sky-300 leading-tight mt-0.5">{tr.totalFeeLabel || '890,000원'}</div>
                       </div>
                     </div>
@@ -2532,7 +2567,7 @@ function OceanApp({authUser}) {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-[10px] text-sky-200 font-bold block">총 참가 금액</label>
+                            <label className="text-[10px] text-sky-200 font-bold block">투어비(예약금포함)</label>
                             <input
                               type="text"
                               value={editTourTotalFeeLabel}
@@ -2841,20 +2876,26 @@ function OceanApp({authUser}) {
                       )}
                     </div>
 
-                    <div className="bg-slate-950/80 border border-sky-500/35 rounded-2xl p-3 space-y-1.5 mt-2">
-                      <div className="text-xs font-black text-sky-200">⚓ 스페셜티</div>
+                    <div className="specialty-list bg-slate-950/80 border border-sky-500/35 rounded-2xl p-2 space-y-1.5 mt-2">
+                      <h3 className="flex items-center justify-between pb-1 text-sm font-black text-sky-200">
+                        ⚓ 스페셜티
+                        <span className="text-[11px] font-bold text-slate-300">{specialties.filter(sp => sp.cleared).length} / {specialties.length} 완료</span>
+                      </h3>
                       {specialties.map((sp) => (
-                        <div key={sp.id} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-white truncate">{sp.koName}</span>
-                          <button
+                        <div key={sp.id} className="px-2 py-2 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-1 text-xs text-left tracking-tight">
+                          <div className="min-w-0 leading-snug [word-break:keep-all]">
+                            <div className="font-bold text-white">{sp.koName}</div>
+                            <div lang="en" className="mt-0.5 text-[11px] text-slate-400">{sp.enName}</div>
+                          </div>
+                          <button aria-pressed={sp.cleared} aria-label={sp.koName + ' 완료 표시'}
                             type="button"
                             onClick={(e) => {
                               if (blockRestrictedGuestAction('스페셜티 변경', e)) return;
                               setSpecialties((prev) => prev.map((item) => (item.id === sp.id ? { ...item, cleared: !item.cleared } : item)));
                             }}
-                            className={`px-2 py-0.5 rounded text-[10px] font-black shrink-0 ${sp.cleared ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-sky-200'}`}
+                            className={`px-2 py-2 rounded-lg text-[11px] font-black shrink-0 ${sp.cleared ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-sky-200'}`}
                           >
-                            {sp.cleared ? '✨ 완료' : '도전'}
+                            {sp.cleared ? '완료' : '도전'}
                           </button>
                         </div>
                       ))}
@@ -2870,7 +2911,7 @@ function OceanApp({authUser}) {
           {[
             { id: 'home', label: '홈', icon: '🏝️' },
             { id: 'courses', label: '코스등록', icon: '📘' },
-            { id: 'pass', label: '캘린더', icon: '📆' },
+            { id: 'pass', label: '예약', icon: '📆' },
             { id: 'tours', label: '투어', icon: '🚤' },
             { id: 'logbook', label: '로그북', icon: '📓' }
           ].map((item) => (

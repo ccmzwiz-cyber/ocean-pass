@@ -2,6 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {build} from 'vite'
 import {JSDOM} from 'jsdom'
+import {restoreSpecialties} from '../src/utils/specialties.js'
+
+test('Bilingual specialty catalog preserves the original progress by id',()=>{
+  const all=restoreSpecialties([{id:'sp-2',cleared:true,koName:'old'},null,{id:'sp-3',cleared:false}])
+  assert.equal(all.length,26)
+  assert.equal(new Set(all.map(row=>row.id)).size,26)
+  assert.deepEqual(all.filter(row=>row.cleared).map(row=>row.koName),['딥 다이버'])
+  assert.ok(all.every(row=>row.koName && row.enName))
+  assert.equal(restoreSpecialties(null).some(row=>row.cleared),false)
+})
 import {validTourPeriod,todayInSeoul,bestStats,mergeById} from '../src/utils/ocean51Helpers.js'
 
 test('Korean midnight, true log maximum, realtime deduplication',()=>{
@@ -24,6 +34,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   const writes=[]
   w.localStorage.setItem('ocean51_v2_members',JSON.stringify([{nickname:'cachedSecret'}]))
   w.localStorage.setItem('ocean51_v2_freediving_logs',JSON.stringify([{note:'cachedNote'}]))
+  w.localStorage.setItem('ocean51_v3_DiverA_specialties',JSON.stringify([{id:'sp-1',cleared:true}]))
   let oauth, payment, credited=false, confirmed=false
   w.confirm=message=>confirmed && message.includes('10,000원')
   const member=()=>({id:user.id+'-id',auth_user_id:user.id,nickname:user.id,grade:'regular',ocean_pass:6,service_pass:credited && user.id==='DiverA'?3:2})
@@ -50,6 +61,10 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
       let payload,owner
       const get=()=>{
         if(table==='members')return [member()]
+        if(table==='bookings' && user.id==='DiverA')return [{
+          id:'old',auth_user_id:'DiverA',booking_date:todayInSeoul(),category:'freediving',slot_id:'slot-2',
+          status:'approved',custom_title:'[강습 신청] 2부 · 14:00 ~ 17:00 · 1 OP 사용'
+        }]
         if(table==='dive_logs'){
           assert.equal(owner,user.id)
           return [{id:1,log_type:'freediving',stat_key:'sta',stat_value:200,log_date:'2025-01-01',record_label:'STA 200초',note:user.id+'-note'}]
@@ -87,14 +102,44 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   }
   await tick()
   assert.match(text(),/Google로 로그인/)
-  for(const label of ['코스등록','캘린더','투어','로그북','홈'])await click(label)
+  const header=()=>d.querySelector('header').textContent
+  assert.equal(header(),'THE OCEAN 51디오션51')
+  await click('코스등록')
+  assert.match(text(),/가능한 일정과 코스 둘러 보기🌊/)
+  assert.match(text(),/상담 시간: 06시~24시/)
+  await click('📆예약')
+  assert.match(text(),/다이빙 예약/)
+  assert.ok(d.querySelector('[inert]')?.textContent.includes('강습 신청 (1 OP)'))
+  assert.ok(!d.querySelector('[inert]').textContent.includes('포인트 규칙'))
+  assert.match(d.querySelector('[role=dialog]').textContent,/회원 가입 후 신청 가능합니다/)
+  await click('Google로 로그인 및 회원 가입')
+  assert.equal(oauth.provider,'google')
+  const year=Number(todayInSeoul().slice(0,4))
+  d.querySelector('[aria-label="다음 연도"]').click()
+  await tick()
+  assert.ok(text().includes((year+1)+'년'))
+  d.querySelector('[aria-label^="오늘 "]').click()
+  await tick()
+  assert.ok(text().includes(year+'년'))
+  for(const label of ['투어','로그북','홈'])await click(label)
   assert.doesNotMatch(text(),/cachedSecret|cachedNote/)
   await click('Google로 로그인')
   assert.equal(oauth.provider,'google')
   assert.equal(oauth.options.redirectTo,'https://ocean.test/')
   await login('DiverA')
   assert.match(text(),/DiverA/)
+  assert.equal(header(),'THE OCEAN 51디오션51')
+  assert.doesNotMatch(text(),/@example.test|1 OP 사용/)
+  assert.match(text(),/17:00 · 1 OP/)
   await click('로그북')
+  await click('스쿠버')
+  assert.equal(d.querySelectorAll('[lang=en]').length,26)
+  assert.match(text(),/좀비 아포칼립스 디스팅티브Zombie Apocalypse/)
+  assert.equal(d.querySelector('[aria-label^="엔리치드"]').getAttribute('aria-pressed'),'true')
+  d.querySelector('[aria-label^="좀비 아포칼립스"]').click()
+  await tick()
+  assert.ok(JSON.parse(w.localStorage.getItem('ocean51_v3_DiverA_specialties')).find(row=>row.id==='zombie').cleared)
+  await click('프리')
   assert.match(text(),/DiverA-note/)
   const form=d.querySelector('form')
   const input=form.querySelector('input[type=number]')
@@ -110,7 +155,9 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   failed=false
   await click('기록 저장 및 반영')
   assert.match(text(),/최고 200/)
-  await click('📆캘린더')
+  await click('📆예약')
+  assert.equal(d.querySelector('[inert]'),null)
+  assert.doesNotMatch(text(),/회원 가입 후 신청 가능합니다|1 OP 사용/)
   for(const label of ['강습 신청 중','예약 마감']){
     const slot=[...d.querySelectorAll('button')].find(b=>b.textContent.includes(label) && b.textContent.includes('부'))
     assert.ok(slot?.disabled,label)

@@ -32,7 +32,10 @@ export function mapBookingRow(row) {
     date: row.booking_date,
     applicantName: row.applicant_name || '',
     category: row.category,
-    customTitle: row.custom_title || '',
+    // Older reservations and rescheduled lessons can carry the previous label.
+    customTitle: ['freediving','scuba','hybrid'].includes(row.category)
+      ? (row.custom_title || '').replace(/(1\s*OP)\s*사용\s*$/i, '$1')
+      : row.custom_title || '',
     isSpecial: Boolean(row.is_special),
     isWaitlist: Boolean(row.is_waitlist),
     slotId: row.slot_id || 'slot-1',

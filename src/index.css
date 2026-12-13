@@ -114,6 +114,33 @@ code {
 @tailwind components;
 @tailwind utilities;
 
+.course-intro {
+  background: radial-gradient(ellipse at top left, #14546988, transparent 72%),
+              linear-gradient(120deg, #0d293f, #101d35);
+}
+
+.calendar-tools {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0 6px;
+}
+.calendar-picker {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 30px minmax(32px, auto) 30px;
+}
+.calendar-picker:last-child { justify-self: end; }
+@media (max-width: 375px) {
+  .calendar-picker { grid-template-columns: 24px minmax(26px, auto) 24px; }
+  .calendar-picker span { font-size: 11px; }
+  .specialty-list { margin-inline: -8px; padding: 6px; }
+  .specialty-list > div { padding-inline: 6px; }
+  .specialty-list button { padding-inline: 6px; }
+  .specialty-list [lang=en] { font-size: 10px; }
+}
+
 nav.fixed { inset-inline: 0; margin-inline: auto; padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
 main.flex-1 { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .fixed.inset-0 > .bbyong-pop { max-height: calc(100dvh - 3rem); overflow-y: auto; }
