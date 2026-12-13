@@ -79,6 +79,8 @@ const STORAGE_KEYS = {
 
 const ADMIN_GOOGLE_EMAILS = ['ccmzwizard@gmail.com'];
 const CAFE_COMMUNITY_URL = 'https://cafe.naver.com/theocean51';
+const BLOG_URL = 'https://blog.naver.com/the_ocean51_freedive';
+const SMART_STORE_URL = 'https://mkt.shopping.naver.com/link/6afeb44cf072e06bc99b4ea3';
 
 const OCEAN51_SERVICES = [
   { id: 'private', title: '프라이빗 교육', subtitle: '나에게 맞춘 1:1 전문 교육', icon: '🤿', targetTab: 'courses', externalUrl: null },
@@ -122,7 +124,7 @@ const FREEDIVING_COURSES = [
 const SCUBA_COURSES = [
   { id: 'sc-trial', category: 'scuba', name: '스쿠버 체험', scheduleText: '3시간 진행', base2Price: '70,000원', soloAddText: '3시간 진행 · 1인 개인 등록 +30,000원', featured: false },
   { id: 'sc-ow', category: 'scuba', name: '오픈 워터 다이버', scheduleText: '3일 과정', base2Price: '490,000원', soloAddText: '3일 과정 · 1인 개인 등록 +70,000원', featured: false },
-  { id: 'sc-aow', category: 'scuba', name: '어드밴스드 오픈 워터', scheduleText: '2일 과정', base2Price: '400,000원', soloAddText: '2일 과정 · 1인 개인 등록 +100,000원', featured: false },
+  { id: 'sc-aow', category: 'scuba', name: '어드밴스드 오픈 워터', scheduleText: '2일 과정', base2Price: '450,000원', soloAddText: '2일 과정 · 1인 개인 등록 +100,000원', featured: false },
   { id: 'sc-oa', category: 'scuba', name: '★ 오픈+어드 패키지', scheduleText: '5일 과정', base2Price: '890,000원', soloAddText: '5일 과정 · 1인 개인 등록 +100,000원', featured: true }
 ];
 
@@ -1895,12 +1897,11 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setMemberType('guest');
-                      setRoleView('student');
+                      setTab('courses');
                     }}
-                    className="w-full py-2 px-3 rounded-xl text-xs font-black bg-slate-950/70 text-slate-400 border border-slate-800"
+                    className="w-full py-2 px-3 rounded-xl text-xs font-black bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/35 transition"
                   >
-                    👀 게스트 둘러보기
+                    📘 코스 등록 바로 보기
                   </button>
                 </div>
               ) : (
@@ -2056,6 +2057,36 @@ export default function App() {
                     <div className="text-[11px] text-slate-400 leading-snug">{svc.subtitle}</div>
                   </button>
                 ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <a
+                  href={BLOG_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-3.5 rounded-2xl bg-slate-900/95 hover:bg-slate-900 border border-cyan-500/35 hover:border-cyan-300 text-left space-y-1 transition block"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-lg">📝</span>
+                    <span className="text-[10px] font-black text-cyan-300">블로그 ↗</span>
+                  </div>
+                  <div className="text-xs font-black text-white">디오션51 블로그</div>
+                  <div className="text-[11px] text-slate-400 leading-snug">교육 후기 및 다이빙 기록</div>
+                </a>
+
+                <a
+                  href={SMART_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-3.5 rounded-2xl bg-slate-900/95 hover:bg-slate-900 border border-amber-400/40 hover:border-amber-300 text-left space-y-1 transition block"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-lg">🛍️</span>
+                    <span className="text-[10px] font-black text-amber-300">스토어 ↗</span>
+                  </div>
+                  <div className="text-xs font-black text-white">네이버 스마트 스토어</div>
+                  <div className="text-[11px] text-slate-400 leading-snug">장비 및 강습 상품 바로가기</div>
+                </a>
               </div>
             </div>
           ) : tab === 'pass' ? (
