@@ -20,7 +20,7 @@
   <a class="skip" href="#courses">코스로 바로 가기</a>
   <header>
     <div class="wrap bar">
-      <a href="#top" class="logo"><img src="/ocean-51.svg" width="36" height="36" alt="">THE OCEAN 51</a>
+      <a href="#top" class="logo"><img src="/dolphin-white.png" width="56" height="30" alt="">THE OCEAN 51</a>
       <nav id="sections" aria-label="주 메뉴">
         <a href="#about">센터 소개</a><a href="#courses">다이빙 코스</a><a href="#reviews">수강 후기</a><a href="#fees">강습 요금</a>
         <a href="#locations">교육 장소</a><a href="#faq">FAQ</a><a href="#contact">문의</a>
@@ -42,9 +42,23 @@
           <h1>수원에서 배우고,<br>바다에서 만나요<span>.</span></h1>
           <p>프리다이빙과 스쿠버다이빙, 첫 체험부터 국내외 투어까지<br class="wide"> 디오션51과 함께하세요.</p>
           <div class="actions">
-            <a class="button" href="https://pass.ocean-51.com/">오션 패스 예약하기 <span aria-hidden="true">↗</span></a>
+            <a class="button" href="https://pass.ocean-51.com/lessons">강습 신청하기 <span aria-hidden="true">↗</span></a>
             <a class="button ghost" href="#courses">코스 고르기 <span aria-hidden="true">↓</span></a>
+            <a class="consult" href="/4125.png" aria-haspopup="dialog" aria-controls="consult-dialog">
+              <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="currentColor" d="M12 2C5.9 2 1 5.9 1 10.8c0 3.1 2 5.8 5.1 7.4L5 22.5l5-3c.7.1 1.3.1 2 .1 6.1 0 11-3.9 11-8.8S18.1 2 12 2Z"/></svg>
+              지금 바로 상담하기
+            </a>
           </div>
+          <dialog id="consult-dialog" aria-label="카카오톡 상담 안내">
+            <form method="dialog"><button aria-label="상담 안내 닫기" autofocus>×</button></form>
+            <a href="https://pf.kakao.com/_jPddn" target="_blank" rel="noopener noreferrer">
+              <img src="/4125.png" alt="디오션51 카카오톡 상담 QR 코드. 전화 010-7128-8253, 상담 가능 시간 06시부터 24시까지" width="860" height="860" loading="lazy">
+            </a>
+            <div class="consult-links">
+              <a href="tel:01071288253">전화 상담</a>
+              <a href="https://pf.kakao.com/_jPddn" target="_blank" rel="noopener noreferrer">카카오톡 채널 열기 ↗</a>
+            </div>
+          </dialog>
         </div>
         <div class="gallery" role="group" aria-label="대표 이미지 선택" hidden>
           <span class="counter">01</span>
@@ -105,11 +119,6 @@
           <p class="eyebrow">DIVER REVIEWS</p>
           <h2 id="reviews-heading">수강생들의 이야기</h2>
         </div>
-        <div class="review-controls" hidden>
-          <button type="button" aria-label="이전 후기" aria-controls="review-track">←</button>
-          <span aria-live="polite" aria-atomic="true"><b>1</b> / 2</span>
-          <button type="button" aria-label="다음 후기" aria-controls="review-track">→</button>
-        </div>
       </div>
       <div id="review-track" tabindex="0" role="group" aria-label="수강 후기 3개씩 좌우로 넘기기">
         <div class="review-page" role="group" aria-label="첫 번째 페이지">
@@ -133,13 +142,18 @@
           </figure>
           <figure>
             <img src="/reviews/7.png" width="400" height="250" alt="수직 잠수풀 위로 헤엄치는 프리다이버" loading="lazy">
-            <blockquote>풀장 3회 중 1회를 수업 받았습니다. 강사님이 굉장히 친절하십니다. 수업도 자세하고 재밌게 설명해주시는게 노련하시다 느꼈어요! 영상으로 찍어주시니 자세나 고쳐야 될 습관 같은게 잘 보입니다:) 앞으로 남은 2회 수업 잘 받아서 자격증 꼭 따겠습니다~!</blockquote>
+            <blockquote>친절한 강사님과 함께 재밌는 다이빙! 비수가 풀장에 사람도 적어서 쾌적하게 수업하고 있어요~ 역시 다이빙은 비수기에 배우는게 😋👍 처음엔 좀 걱정되고 하면서 막막할때도 있지만 강사님이 가르쳐주시는대로만 하면 안되던 것도 되는 마법✨ 치얼업해주시니 더 용기가 납니다 감사해요^^ 남은 세션도 화이팅!!🔥💪🏻</blockquote>
           </figure>
           <figure>
             <img src="/reviews/8.png" width="400" height="250" alt="잠수풀 벽화 앞에 떠 있는 다이버" loading="lazy">
             <blockquote>강습 내용 설명 잘해주시고 친절하십니다 너무 재미있게 프리다이빙 즐기고 있습니다 ^^</blockquote>
           </figure>
         </div>
+      </div>
+      <div class="review-controls" hidden>
+        <button type="button" aria-label="이전 후기" aria-controls="review-track">←</button>
+        <span aria-live="polite" aria-atomic="true"><b>1</b> / 2</span>
+        <button type="button" aria-label="다음 후기" aria-controls="review-track">→</button>
       </div>
     </section>
 
@@ -148,7 +162,7 @@
         <p class="eyebrow">COURSES &amp; PRICES</p>
         <h2>강습 요금</h2>
         <p class="copy">코스별 일정과 비용을 비교해 보세요.<br>혼자 등록할 때는 기본요금에 1인 추가금을 더합니다.</p>
-        <a class="button dark" href="https://pass.ocean-51.com/">오션 패스 예약하기 <span>↗</span></a>
+        <a class="button dark" href="https://pass.ocean-51.com/lessons">강습 신청하기 <span>↗</span></a>
       </div>
       <div class="rates">
         <details id="freediving" open>
@@ -215,18 +229,18 @@
     </section>
   </main>
   <footer>
-    <div class="wrap bar">
-      <a class="logo" href="#top"><img src="/ocean-51.svg" width="32" height="32" alt="">THE OCEAN 51</a>
-      <a href="#top">맨 위로 ↑</a>
-    </div>
     <div class="wrap company" aria-label="기업 정보">
-      <p><span>상호명 디오션51</span><span>대표자 최창민</span><span>사업자등록번호 135-27-30767</span></p>
-      <p><span>통신판매업 신고번호 제 2012-고양일산동-0220 호</span><span>개인정보보호책임자 최창민</span></p>
-      <p><span>주소 경기도 수원시 장안구 장안로53번길 26.</span></p>
-      <p><span>고객센터 <a href="tel:050713978328">0507-1397-8328</a></span><span>이메일 <a href="mailto:ccmzwiz@naver.com">ccmzwiz@naver.com</a></span><span>운영시간 06:00 - 24:00</span></p>
-      <p><span>입금계좌 케이뱅크 100-300-142951</span><span>예금주 최창민(디오션51)</span></p>
-      <small>THE OCEAN 51 ALL RIGHTS RESERVED</small>
+      <a class="logo" href="#top" aria-label="디오션51 맨 위로"><img src="/dolphin-white.png" width="46" height="25" alt="">THE OCEAN 51</a>
+      <small>© 2026 THE OCEAN 51 ALL RIGHTS RESERVED</small>
+      <p><span><b>상호명</b> 디오션51</span><span><b>대표자</b> 최창민</span><span><b>사업자등록번호</b> 135-27-30767</span></p>
+      <p><span><b>통신판매업 신고번호</b> 제 2012-고양일산동-0220 호</span><span><b>개인정보보호책임자</b> 최창민</span></p>
+      <p><span><b>주소</b> 경기도 수원시 장안구 장안로53번길 26</span></p>
+      <p><span><b>고객센터</b> <a href="tel:050713978328">0507-1397-8328</a></span><span><b>이메일</b> <a href="mailto:ccmzwiz@naver.com">ccmzwiz@naver.com</a></span><span><b>운영시간</b> 06:00 - 24:00</span></p>
+      <p><span><b>입금계좌</b> 케이뱅크 100-300-142951</span><span><b>예금주</b> 최창민(디오션51)</span></p>
     </div>
+    <nav class="legal-nav" aria-label="정책 안내">
+      <a href="/privacy-policy.html">개인정보처리방침</a><span aria-hidden="true">·</span><a href="/terms.html">이용약관</a>
+    </nav>
   </footer>
 </body>
 </html>

@@ -19,7 +19,8 @@ test('Hub uses the supplied review photos in two groups, the company contacts an
   const png = readFileSync('public' + icon.href)
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)], [120,120])
   const company = doc.querySelector('footer .company')
-  for (const link of company.querySelectorAll('a')) {
+  assert.match(company.textContent,/케이뱅크 100-300-142951/)
+  for (const link of company.querySelectorAll('p a')) {
     assert.equal(link.href.split(':')[1],link.textContent.replaceAll('-',''))
   }
 })
@@ -36,7 +37,28 @@ test('Hub prices, registration surcharges and destinations agree with Ocean Pass
   }
   for (const link of doc.querySelectorAll('a[href^="#"]')) assert.ok(doc.getElementById(link.hash.slice(1)))
   for (const link of doc.querySelectorAll('#contact nav a')) assert.ok(app.includes(link.href))
-  for (const link of doc.querySelectorAll('.book,.button:not(.ghost)')) assert.equal(link.href,'https://pass.ocean-51.com/')
+  assert.equal(doc.querySelector('.book').href,'https://pass.ocean-51.com/')
+  for (const link of doc.querySelectorAll('.button:not(.ghost)')) {
+    assert.equal(link.href,'https://pass.ocean-51.com/lessons')
+    assert.match(link.textContent,/강습 신청하기/)
+  }
+})
+
+test('Consultation, updated review, brand and linked policies are available', () => {
+  const doc = new JSDOM(html).window.document
+  assert.ok(doc.querySelector('#review-track + .review-controls'))
+  assert.match(doc.querySelectorAll('blockquote')[4].textContent,/치얼업해주시니 더 용기가 납니다/)
+  assert.equal(doc.querySelectorAll('.logo img[src="/dolphin-white.png"]').length,2)
+  const dialog = doc.getElementById(doc.querySelector('.actions .ghost + .consult').getAttribute('aria-controls'))
+  assert.equal(dialog.querySelector('img').src,'/4125.png')
+  assert.equal(dialog.querySelector('a').href,'https://pf.kakao.com/_jPddn')
+  const links = [...doc.querySelectorAll('.legal-nav a')]
+  assert.deepEqual(links.map(a=>a.href),['/privacy-policy.html','/terms.html'])
+  for(const link of links) {
+    const page = new JSDOM(readFileSync('public'+link.href,'utf8')).window.document
+    assert.equal(page.querySelector('h1').textContent,link.textContent)
+    for(const a of page.querySelectorAll('a[href^="#"]')) assert.ok(page.getElementById(a.hash.slice(1)))
+  }
 })
 
 test('Hub menu, course shortcuts and reduced-motion gallery', () => {
@@ -46,6 +68,13 @@ test('Hub menu, course shortcuts and reduced-motion gallery', () => {
   try {
     window.matchMedia = () => ({matches:true,addEventListener(){}})
     window.eval(readFileSync('public/hub.js','utf8'))
+    const dialog = doc.querySelector('dialog')
+    dialog.showModal = () => { dialog.open = true }
+    dialog.close = () => { dialog.open = false }
+    doc.querySelector('.consult').click()
+    assert.ok(dialog.open)
+    dialog.click()
+    assert.ok(!dialog.open)
     doc.querySelector('.menu').click()
     assert.equal(doc.querySelector('.menu').getAttribute('aria-expanded'),'true')
     doc.querySelector('#sections a').click()

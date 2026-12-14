@@ -256,6 +256,17 @@ function DiveStarChart({ stats, pulseKey }) {
   );
 }
 
+const chargeAccount = '케이뱅크 100-300-142951 최창민(디오션51)';
+const lessonReturnKey = 'o51:lessonReturnUntil';
+
+function initialTab(userId) {
+  if (/^\/lessons\/?$/.test(window.location.pathname)) return 'pass';
+  try {
+    if (userId && Number(window.sessionStorage.getItem(lessonReturnKey)) > Date.now()) return 'pass';
+  } catch { /* Storage may be disabled. */ }
+  return 'home';
+}
+
 export default function App() {
   const [user, setUser] = useState(isSupabaseConfigured ? undefined : null);
   useEffect(() => {
@@ -301,7 +312,12 @@ function OceanApp({authUser}) {
       reload.current();
     }
   };
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState(() => initialTab(userId));
+  const lastTab = useRef(tab);
+  useEffect(() => {
+    if (!userId) return;
+    try { window.sessionStorage.removeItem(lessonReturnKey); } catch { /* Storage disabled. */ }
+  }, [userId]);
   const [roleView, setRoleView] = useState('student');
 
   const [guestNotice, setGuestNotice] = useState('');
@@ -613,7 +629,8 @@ function OceanApp({authUser}) {
   // Refresh when entering the calendar, including guests without realtime subscriptions.
   useEffect(() => {
     document.scrollingElement?.scrollTo({top:0, behavior:'instant'});
-    if (tab === 'pass' || tab === 'courses') reload.current();
+    if (lastTab.current !== tab && (tab === 'pass' || tab === 'courses')) reload.current();
+    lastTab.current = tab;
   }, [tab]);
 
   const applyMember = member => {
@@ -642,6 +659,11 @@ function OceanApp({authUser}) {
       setGuestNotice('Supabase 환경 변수를 확인해 주세요.');
       return;
     }
+    // Keep the approved OAuth callback at / and resume sign-up in this tab.
+    try {
+      if (tab === 'pass') window.sessionStorage.setItem(lessonReturnKey, String(Date.now() + 600000));
+      else window.sessionStorage.removeItem(lessonReturnKey);
+    } catch { /* Login still works if storage is blocked. */ }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin + '/' }
@@ -1721,8 +1743,12 @@ function OceanApp({authUser}) {
       <div className="w-full max-w-md min-h-screen bg-[#0B192C] flex flex-col relative shadow-2xl border-x border-slate-800">
         <header className={`px-4 py-3 flex items-center border-b border-slate-800/80 bg-[#0B192C]/95 sticky top-0 z-20 ${isDesignatedAdminAccount ? 'justify-between' : 'justify-center'}`}>
           <div>
-            <h1 className="text-lg font-black tracking-wider leading-tight text-cyan-300"><a href="https://ocean-51.com/" aria-label="디오션51 홈페이지로 이동">THE OCEAN 51</a></h1>
-            <p className="mt-1 text-[11px] leading-none font-bold tracking-widest text-slate-300">디오션51</p>
+            <h1 className="text-base sm:text-lg font-black tracking-wider leading-tight text-cyan-300">
+              <a href="https://ocean-51.com/" className="flex items-center gap-2" aria-label="디오션51 홈페이지로 이동">
+                <img src="/dolphin-white.png" width="40" height="22" alt="" />THE OCEAN 51
+              </a>
+            </h1>
+            <p className="ml-12 mt-1 text-[11px] leading-none font-bold tracking-widest text-slate-300">디오션51</p>
           </div>
           {isDesignatedAdminAccount && (
             <button
@@ -1957,7 +1983,10 @@ function OceanApp({authUser}) {
             </div>
           ) : tab === 'pass' ? (
             <>
-              <h2 className="pt-1 text-center text-xl font-black tracking-tight text-white">다이빙 예약</h2>
+              <div className="pt-1 text-center">
+                <h2 className="text-xl font-black tracking-tight text-white">강습 신청하기</h2>
+                <p className="mt-1 text-xs text-slate-300">다이빙 예약 날짜와 시간대를 선택하세요.</p>
+              </div>
               {renderSharedCalendar('cal-main')}
 
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2">
@@ -2213,7 +2242,7 @@ function OceanApp({authUser}) {
                         <p className="mt-2 text-[11px] text-slate-200">전날까지 같은 규정이 적용됩니다. 당일 1 SP만 남았다면 SP를 보존하고 1 OP만 차감합니다.</p>
                       </section>
                       <div className="mt-2 p-2.5 rounded-xl bg-amber-400/10 border border-amber-300/40 font-bold text-amber-100">
-                        포인트 충전 계좌: 100-167-990275 케이뱅크 최창민
+                        포인트 충전 계좌: {chargeAccount}
                       </div>
                       <div className="grid grid-cols-2 gap-1.5 mt-2">
                         <button
@@ -2905,6 +2934,10 @@ function OceanApp({authUser}) {
               </div>
             </div>
           )}
+          <div className="flex justify-center gap-4 py-4 text-xs text-slate-300">
+            <a href="https://ocean-51.com/privacy-policy.html" className="font-bold underline">개인정보처리방침</a>
+            <a href="https://ocean-51.com/terms.html" className="underline">이용약관</a>
+          </div>
         </main>
 
         <nav className="fixed bottom-0 w-full max-w-md bg-slate-950/95 border-t border-slate-800 grid grid-cols-5 py-2 px-1 z-20">
@@ -3068,7 +3101,7 @@ function OceanApp({authUser}) {
                       OP (50,000원)
                     </button>
                   </div>
-                  <p className="text-[11px] text-slate-200">충전 계좌: 100-167-990275 케이뱅크 최창민</p>
+                  <p className="text-[11px] text-slate-200">충전 계좌: {chargeAccount}</p>
                   <div className="flex items-center justify-between text-xs bg-slate-950 border border-slate-800 rounded-xl p-2.5">
                     <span>충전 개수 ({chargeMode === 'sp' ? 'SP' : 'OP'})</span>
                     <input

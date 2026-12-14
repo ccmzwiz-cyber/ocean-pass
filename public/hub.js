@@ -32,6 +32,16 @@ function openRate() {
 window.addEventListener('hashchange', openRate)
 openRate()
 
+const consultation = document.querySelector('#consult-dialog')
+document.querySelector('.consult').addEventListener('click', event => {
+  if (!consultation.showModal) return
+  event.preventDefault()
+  consultation.showModal()
+})
+consultation.addEventListener('click', event => {
+  if (event.target === consultation) consultation.close()
+})
+
 const gallery = document.querySelector('.gallery')
 const photos = document.querySelectorAll('.photos img')
 const controls = gallery.querySelectorAll('[aria-pressed]')
@@ -84,8 +94,15 @@ function moveReviews(step) {
   const index = (reviewIndex() + step + pages.length) % pages.length
   track.scrollTo({left:index * track.clientWidth, behavior:reduced.matches ? 'instant' : 'smooth'})
 }
-previous.addEventListener('click', () => moveReviews(-1))
-next.addEventListener('click', () => moveReviews(1))
+function pageReviews(step) {
+  moveReviews(step)
+  if (track.getBoundingClientRect().top < 0) {
+    track.focus({preventScroll:true})
+    track.scrollIntoView({block:'start'})
+  }
+}
+previous.addEventListener('click', () => pageReviews(-1))
+next.addEventListener('click', () => pageReviews(1))
 track.addEventListener('scroll', () => {
   const number = String(reviewIndex() + 1)
   if (pageNumber.textContent !== number) pageNumber.textContent = number
