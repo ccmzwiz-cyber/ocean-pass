@@ -4,6 +4,26 @@ import {readFileSync} from 'node:fs'
 import {JSDOM} from 'jsdom'
 
 const html = readFileSync('public/hub.html', 'utf8')
+test('Hub uses the supplied review photos in two groups, the company contacts and a 120px tab icon', () => {
+  const doc = new JSDOM(html).window.document
+  assert.equal(doc.querySelector('#courses').nextElementSibling.id, 'reviews')
+  const groups = [...doc.querySelectorAll('#review-track .review-page')]
+  assert.deepEqual(groups.map(group => [...group.querySelectorAll('figure')].map(card => {
+    const image = card.querySelector('img')
+    assert.ok(card.querySelector('img + blockquote').textContent.trim())
+    const bytes = readFileSync('public' + image.src)
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [400,250])
+    return image.src
+  })), [['/reviews/6.png','/reviews/3.png','/reviews/2.png'],['/reviews/5.png','/reviews/7.png','/reviews/8.png']])
+  const icon = doc.querySelector('link[rel="icon"][sizes="120x120"]')
+  const png = readFileSync('public' + icon.href)
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)], [120,120])
+  const company = doc.querySelector('footer .company')
+  for (const link of company.querySelectorAll('a')) {
+    assert.equal(link.href.split(':')[1],link.textContent.replaceAll('-',''))
+  }
+})
+
 test('Hub prices, registration surcharges and destinations agree with Ocean Pass', () => {
   const doc = new JSDOM(html).window.document
   const app = readFileSync('src/App.jsx','utf8')

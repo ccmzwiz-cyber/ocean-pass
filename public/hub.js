@@ -70,3 +70,44 @@ reduced.addEventListener('change', () => {
 })
 gallery.hidden = false
 syncPlayer()
+
+const track = document.querySelector('#review-track')
+const pager = document.querySelector('.review-controls')
+const pages = track.querySelectorAll('.review-page')
+const pageNumber = pager.querySelector('b')
+const [previous, next] = pager.querySelectorAll('button')
+
+function reviewIndex() {
+  return Math.round(track.scrollLeft / (track.clientWidth || 1))
+}
+function moveReviews(step) {
+  const index = (reviewIndex() + step + pages.length) % pages.length
+  track.scrollTo({left:index * track.clientWidth, behavior:reduced.matches ? 'instant' : 'smooth'})
+}
+previous.addEventListener('click', () => moveReviews(-1))
+next.addEventListener('click', () => moveReviews(1))
+track.addEventListener('scroll', () => {
+  const number = String(reviewIndex() + 1)
+  if (pageNumber.textContent !== number) pageNumber.textContent = number
+}, {passive:true})
+track.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  moveReviews(event.key === 'ArrowRight' ? 1 : -1)
+})
+// Touchscreens and trackpads use native scroll snapping. Mouse users can drag a photo.
+let dragStart = null
+track.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || !event.target.matches('img')) return
+  event.preventDefault()
+  track.setPointerCapture(event.pointerId)
+  dragStart = event.clientX
+})
+track.addEventListener('pointerup', event => {
+  if (dragStart === null) return
+  const delta = dragStart - event.clientX
+  dragStart = null
+  if (Math.abs(delta) > 40) moveReviews(Math.sign(delta))
+})
+track.addEventListener('lostpointercapture', () => { dragStart = null })
+pager.hidden = false
