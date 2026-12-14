@@ -9,6 +9,7 @@
 - Vercel의 기존 프로젝트에서 루트 디렉터리를 저장소 루트로 지정한다. Node 24 LTS 권장. 설치는 `npm ci`, 빌드는 `npm run build`, 산출물은 `dist`다. 프로덕션 빌드는 HTTPS URL과 공개용 키를 요구한다.
 - 환경 변수는 `VITE_SUPABASE_URL`과 `VITE_SUPABASE_PUBLISHABLE_KEY`를 사용한다. 이전 형식인 `VITE_SUPABASE_ANON_KEY`도 지원한다. VITE_ 변수는 클라이언트에 포함되므로 관리자용 키를 넣지 않는다.
 - https://ocean-51.com/ 은 브랜드 허브(`public/hub.html`)이고 www는 허브로 이동한다. https://pass.ocean-51.com/ 은 예약 앱이다. 두 사이트는 동일한 Vercel 프로젝트를 사용한다. 로컬에서는 /hub.html과 /로 각각 확인한다.
+- Vercel은 기본 index.html을 도메인별 재작성 규칙보다 먼저 제공한다. 따라서 vercel.json의 buildCommand가 배포 때만 dist/index.html을 dist/pass.html로 이름을 바꾼다. 배포 후 두 도메인의 루트 경로에서 서로 다른 페이지 제목이 표시되는지 확인한다.
 - Supabase의 Site URL과 로그인 복귀 주소는 https://pass.ocean-51.com/ 이다. Google 웹 원본은 https://pass.ocean-51.com 이며 Google 콜백은 기존 Supabase 프로젝트의 /auth/v1/callback 이다. 로컬 로그인은 `npm run dev`로 localhost:5173에서 확인한다.
 - 배포 후 허브의 예약 버튼, 예약 앱의 공개 일정, Google 로그인 후 pass 도메인 복귀를 확인한다. 이전 호스트에서 로그인했던 회원은 새 주소에서 같은 계정으로 다시 로그인한다.
 - `npm run check`는 lint, 테스트, 빌드를 실행한다. `npm run check:release`는 위 검사에 실제 운영 공개 일정 조회와 빌드 대상·키 검사를 추가한다. 운영 DB를 변경하지 않는다.
