@@ -14,39 +14,162 @@
   <meta property="og:description" content="오션 패스에서 다이빙 일정을 확인하고 강습과 트레이닝을 예약하세요.">
   <meta property="og:image" content="https://ocean-51.com/ocean-51-dive.jpg">
   <link rel="stylesheet" href="/hub.css">
+  <script src="/hub.js" defer></script>
 </head>
-<body>
-  <img class="ocean" src="/ocean-51-dive.jpg" alt="" fetchpriority="high">
+<body id="top">
+  <a class="skip" href="#courses">코스로 바로 가기</a>
   <header>
-    <div class="brand"><img src="/ocean-51.svg" width="36" height="36" alt="">디오션51</div>
-    <span class="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>SUWON, KOREA</span>
+    <div class="wrap bar">
+      <a href="#top" class="logo"><img src="/ocean-51.svg" width="36" height="36" alt="">THE OCEAN 51</a>
+      <nav id="sections" aria-label="주 메뉴">
+        <a href="#about">센터 소개</a><a href="#courses">다이빙 코스</a><a href="#fees">강습 요금</a>
+        <a href="#locations">교육 장소</a><a href="#faq">FAQ</a><a href="#contact">문의</a>
+      </nav>
+      <a class="book" href="https://pass.ocean-51.com/">오션 패스 <span aria-hidden="true">↗</span></a>
+      <button class="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="메뉴 열기"><i></i><i></i></button>
+    </div>
   </header>
   <main>
-    <p class="discipline">FREEDIVING &amp; SCUBA DIVING</p>
-    <h1>THE OCEAN <span>51</span></h1>
-    <p class="intro">다이빙을 처음 배우는 날부터 바다로 떠나는 날까지,<br>디오션51에서 함께해요.</p>
-    <a class="pass" href="https://pass.ocean-51.com/">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>
-      오션 패스 예약하기
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
-    </a>
+    <section class="hero" aria-label="디오션51 수중 갤러리">
+      <div class="photos" aria-hidden="true">
+        <img src="/ocean-51-dive.jpg" alt="" fetchpriority="high" class="active">
+        <img src="/ocean-51-scuba.jpg" alt="" fetchpriority="low">
+        <img src="/ocean-51-reef.jpg" alt="" fetchpriority="low">
+      </div>
+      <div class="wrap hero-inner">
+        <div class="pitch">
+          <p class="eyebrow">SUWON &nbsp; / &nbsp; DIVING CENTER</p>
+          <h1>수원에서 배우고,<br>바다에서 만나요<span>.</span></h1>
+          <p>프리다이빙과 스쿠버다이빙, 첫 체험부터 국내외 투어까지<br class="wide"> 디오션51과 함께하세요.</p>
+          <div class="actions">
+            <a class="button" href="https://pass.ocean-51.com/">오션 패스 예약하기 <span aria-hidden="true">↗</span></a>
+            <a class="button ghost" href="#courses">코스 고르기 <span aria-hidden="true">↓</span></a>
+          </div>
+        </div>
+        <div class="gallery" role="group" aria-label="대표 이미지 선택" hidden>
+          <span class="counter">01</span>
+          <button aria-label="프리다이빙 사진" aria-pressed="true"></button>
+          <button aria-label="스쿠버다이빙 사진" aria-pressed="false"></button>
+          <button aria-label="바다거북 사진" aria-pressed="false"></button>
+          <span>03</span>
+          <button class="play" aria-label="자동 재생" type="button">▶</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="wrap section split">
+      <div>
+        <p class="eyebrow">ABOUT US</p>
+        <h2>처음 물에 들어가는 날도,<br>자격증을 딴 다음 날도.</h2>
+        <p class="copy">디오션51은 수원에서 시작한 다이빙 교육센터입니다. 물에 익숙해지는 속도에 맞춰 개별 강습을 진행하고, 수료 후에는 정기 트레이닝과 투어에서 함께 다이빙합니다.</p>
+        <a class="line" href="#contact">첫 강습 상담하기 <span>↘</span></a>
+      </div>
+      <div class="highlights">
+        <p><b>01</b><span>1:1 프라이빗 강습<small>강사와 함께 내 수준과 목표에 맞춰 연습해요.</small></span></p>
+        <p><b>02</b><span>정기 트레이닝<small>정회원은 SP 차감 없이 참여할 수 있어요.</small></span></p>
+        <p><b>03</b><span>국내외 다이빙 투어<small>오션 패스에서 여행지별 모집 일정과 비용을 확인하세요.</small></span></p>
+      </div>
+    </section>
+
+    <section id="courses" class="tint">
+      <div class="wrap section">
+        <p class="eyebrow">DIVING COURSES</p>
+        <h2>어떤 다이빙을 해보고 싶으세요?</h2>
+        <div class="cards">
+          <a href="#freediving">
+            <img src="/ocean-51-dive.jpg" alt="" loading="lazy">
+            <div><small>FREEDIVING</small><h3>프리다이빙</h3>
+            <p>공기통 없이 한 호흡으로 잠수해요. 3시간 체험부터 레벨별 자격 과정까지 선택할 수 있어요.</p>
+            <strong>체험 70,000원부터 <span>↓</span></strong></div>
+          </a>
+          <a href="#scuba">
+            <img src="/ocean-51-scuba.jpg" alt="" loading="lazy">
+            <div><small>SCUBA DIVING</small><h3>스쿠버다이빙</h3>
+            <p>장비로 호흡하며 수중 세계를 탐험해요. 체험 후 오픈 워터와 어드밴스드 과정으로 이어갈 수 있어요.</p>
+            <strong>체험 70,000원부터 <span>↓</span></strong></div>
+          </a>
+          <a href="#hybrid">
+            <img src="/ocean-51-reef.jpg" alt="" loading="lazy">
+            <div><small>BLUE HYBRID</small><h3>블루 하이브리드</h3>
+            <p>두 종목을 함께 배워요. 프리다이빙 Level 1+2와 스쿠버 자격 과정을 묶은 패키지예요.</p>
+            <strong>패키지 750,000원부터 <span>↓</span></strong></div>
+          </a>
+        </div>
+        <p class="note">기본요금 기준입니다. 아래 요금표에서 1인 등록 추가금과 별도 비용을 확인하세요.</p>
+      </div>
+    </section>
+
+    <section class="wrap section split" id="fees">
+      <div>
+        <p class="eyebrow">COURSES &amp; PRICES</p>
+        <h2>강습 요금</h2>
+        <p class="copy">코스별 일정과 비용을 비교해 보세요.<br>혼자 등록할 때는 기본요금에 1인 추가금을 더합니다.</p>
+        <a class="button dark" href="https://pass.ocean-51.com/">오션 패스 예약하기 <span>↗</span></a>
+      </div>
+      <div class="rates">
+        <details id="freediving" open>
+          <summary>프리다이빙</summary>
+          <table aria-label="프리다이빙 요금"><thead><tr><th>코스</th><th>기본요금</th><th>1인 추가금</th></tr></thead><tbody>
+            <tr id="fd-trial"><th>체험<small>3시간</small></th><td>70,000원</td><td>30,000원</td></tr>
+            <tr id="fd-lv1"><th>Level 1</th><td>120,000원</td><td>30,000원</td></tr>
+            <tr id="fd-lv2-pool2"><th>Level 2<small>풀장 2회</small></th><td>250,000원</td><td>없음</td></tr>
+            <tr id="fd-lv12"><th>Level 1+2<small>풀장 3회</small></th><td>290,000원</td><td>50,000원</td></tr>
+            <tr id="fd-lv123"><th>Level 1+2+3<small>풀장 6회</small></th><td>590,000원</td><td>70,000원</td></tr>
+          </tbody></table>
+        </details>
+        <details id="scuba">
+          <summary>스쿠버다이빙</summary>
+          <table aria-label="스쿠버다이빙 요금"><thead><tr><th>코스</th><th>기본요금</th><th>1인 추가금</th></tr></thead><tbody>
+            <tr id="sc-trial"><th>체험<small>3시간</small></th><td>70,000원</td><td>30,000원</td></tr>
+            <tr id="sc-ow"><th>오픈 워터 다이버<small>3일</small></th><td>490,000원</td><td>70,000원</td></tr>
+            <tr id="sc-aow"><th>어드밴스드 오픈 워터<small>2일</small></th><td>450,000원</td><td>40,000원</td></tr>
+            <tr id="sc-oa"><th>오픈 워터 + 어드밴스드<small>5일</small></th><td>890,000원</td><td>100,000원</td></tr>
+          </tbody></table>
+        </details>
+        <details id="hybrid">
+          <summary>블루 하이브리드</summary>
+          <table aria-label="블루 하이브리드 요금"><thead><tr><th>코스</th><th>기본요금</th><th>1인 추가금</th></tr></thead><tbody>
+            <tr id="hy-fw"><th>프리 Level 1+2<br>+ 오픈 워터</th><td>750,000원</td><td>100,000원</td></tr>
+            <tr id="hy-foad"><th>프리 Level 1+2<br>+ 오픈 워터<br>+ 어드밴스드</th><td>1,150,000원</td><td>150,000원</td></tr>
+          </tbody></table>
+        </details>
+        <p class="note">다이빙 풀 입장료, 스쿠버 해양 실습 실비, 수원·성남 다이빙 풀 장비 대여료는 별도입니다.</p>
+      </div>
+    </section>
+    <section id="locations">
+      <div class="wrap section">
+        <p class="eyebrow">TRAINING POOLS</p>
+        <h2>강습은 어디에서 하나요?</h2>
+        <div class="pools">
+          <a href="https://map.naver.com/p/search/수원%20스포츠아일랜드"><small>SUWON</small><h3>수원 스포츠아일랜드</h3><p>입문과 기초 트레이닝</p>지도 보기 ↗</a>
+          <a href="https://map.naver.com/p/search/오산%20테마잠수풀"><small>OSAN</small><h3>오산 테마잠수풀</h3><p>수심 단계별 연습과 버디 훈련</p>지도 보기 ↗</a>
+          <a href="https://map.naver.com/p/search/용인%20딥스테이션"><small>YONGIN</small><h3>용인 딥스테이션</h3><p>심도 훈련과 수중 촬영</p>지도 보기 ↗</a>
+        </div>
+      </div>
+    </section>
+    <section id="faq" class="wrap section split">
+      <div><p class="eyebrow">FAQ</p><h2>자주 묻는 질문</h2></div>
+      <div>
+        <details><summary>처음인데 어떤 코스로 시작하면 좋을까요?</summary><p>프리다이빙과 스쿠버다이빙 모두 3시간 체험 과정이 있어요. 두 종목 중 고민된다면 상담할 때 수영 경험과 해보고 싶은 다이빙을 알려주세요.</p></details>
+        <details><summary>혼자 신청할 수 있나요?</summary><p>네. 1인 등록이 가능합니다. 코스에 따라 추가금이 달라지니 <a href="#fees">강습 요금표</a>를 확인하세요.</p></details>
+        <details><summary>예약 가능한 시간은 어떻게 확인하나요?</summary><p>오션 패스에서 ‘다이빙 예약 일정 보기’를 누른 뒤 날짜를 선택하세요. 1부는 10~13시, 2부는 14~17시입니다. 저녁 강습은 먼저 상담해 주세요.</p></details>
+        <details><summary>정기 트레이닝에도 비용이 드나요?</summary><p>정회원은 SP 차감 없이 참여합니다. 준회원은 1회에 1 SP를 사용하며, 1 SP 충전 금액은 10,000원입니다. 풀 입장료는 별도입니다.</p></details>
+        <details><summary>기존 회원은 다시 가입해야 하나요?</summary><p>기존에 사용하던 Google 계정으로 오션 패스에 로그인하세요. 같은 계정의 예약 내역과 보유 패스를 확인할 수 있습니다.</p></details>
+      </div>
+    </section>
+    <section id="contact" class="tint">
+      <div class="wrap section split">
+        <div><p class="eyebrow">CONTACT</p><h2>강습·투어 문의</h2>
+        <p class="copy">카카오톡에서 ‘디오션51’ 채널을 검색하거나 전화해 주세요.<br>상담 시간은 오전 6시부터 자정까지입니다.</p>
+        <a class="phone" href="tel:01071288253">010-7128-8253 ↗</a></div>
+        <nav aria-label="디오션51 채널">
+          <a href="https://cafe.naver.com/theocean51">네이버 카페 <span>커뮤니티 ↗</span></a>
+          <a href="https://blog.naver.com/the_ocean51_freedive">블로그 <span>다이빙 이야기 ↗</span></a>
+          <a href="https://mkt.shopping.naver.com/link/6afeb44cf072e06bc99b4ea3">스마트스토어 <span>쇼핑 ↗</span></a>
+        </nav>
+      </div>
+    </section>
   </main>
-  <nav aria-label="디오션51 채널">
-    <a href="https://cafe.naver.com/theocean51">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 10c0 4-4 7-9 7l-7 4 1-6c-2-1-3-3-3-5 0-4 4-7 9-7s9 3 9 7Z"/><path d="M8 10h.2m3.8 0h.2m3.8 0h.2" stroke-width="2.4"/></svg>
-      <span><small>COMMUNITY</small>네이버 카페</span>
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path id="arrow" d="M5 19 19 5M6 5h13v13"/></svg>
-    </a>
-    <a href="https://blog.naver.com/the_ocean51_freedive">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v15"/></svg>
-      <span><small>DIVE STORIES</small>블로그</span>
-      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#arrow"/></svg>
-    </a>
-    <a href="https://mkt.shopping.naver.com/link/6afeb44cf072e06bc99b4ea3">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3L4 7Zm4 3V6a4 4 0 0 1 8 0v4"/></svg>
-      <span><small>SHOP</small>스마트스토어</span>
-      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#arrow"/></svg>
-    </a>
-  </nav>
+  <footer><div class="wrap bar"><a class="logo" href="#top"><img src="/ocean-51.svg" width="32" height="32" alt="">THE OCEAN 51</a><a href="#top">맨 위로 ↑</a></div></footer>
 </body>
 </html>
