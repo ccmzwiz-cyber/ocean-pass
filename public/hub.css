@@ -1,0 +1,110 @@
+* { box-sizing: border-box }
+body {
+  --aqua: #76f5e9;
+  --navy: #03162c;
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(24px,5vh,64px) 7vw max(5vh,env(safe-area-inset-bottom));
+  background: var(--navy);
+  color: white;
+  font-family: Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  word-break: keep-all;
+}
+.ocean, body::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  object-fit: cover;
+  object-position: 76% 42%;
+}
+body::before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(180deg,#00122670,transparent 22%,transparent 60%,#011329ee),
+              linear-gradient(90deg,#01132a80,transparent 70%);
+}
+svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+header, .brand, .location, .pass, nav a, .discipline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header { justify-content: space-between }
+.brand { font-size: 21px; font-weight: 800; letter-spacing: -.045em }
+.location, .discipline, small { font-weight: 700; font-size: 12px; letter-spacing: .18em }
+.location { gap: 7px; font-size: 11px; text-shadow: 0 1px 5px #022741 }
+.location svg { width: 16px }
+main { margin: auto 0; padding: 9vh 0 }
+.discipline { color: var(--aqua); margin: 0 }
+.discipline::before { content: ""; width: 36px; height: 2px; background: currentColor }
+h1 {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-weight: 900;
+  font-size: clamp(48px,7.05vw,148px);
+  line-height: 1;
+  letter-spacing: -.065em;
+  margin: .2em 0 .28em -.045em;
+}
+h1 span { color: var(--aqua) }
+.intro { font-size: clamp(16px,1.25vw,23px); line-height: 1.7; letter-spacing: -.03em; margin: 0 }
+a { color: inherit; text-decoration: none }
+a:focus-visible { outline: 3px solid white; outline-offset: 5px }
+.pass {
+  width: fit-content;
+  background: var(--aqua);
+  color: var(--navy);
+  margin-top: clamp(26px,4.5vh,56px);
+  padding: 19px 26px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  border-radius: 50px;
+}
+.pass svg { width: 21px; height: 21px; stroke-width: 2 }
+.pass svg:last-child { margin-left: 20px }
+.pass:hover { background: white }
+nav { display: grid; grid-template-columns: repeat(3,1fr); border-top: 1px solid #ffffff55 }
+nav a { gap: 1.5vw; padding: 0 3.5vw; margin: 30px 0 12px; font-weight: 700; font-size: 19px; letter-spacing: -.04em }
+nav a:first-child { padding-left: 0 }
+nav a:last-child { padding-right: 0 }
+nav a + a { border-left: 1px solid #ffffff45 }
+nav svg:first-child { width: 30px; height: 30px; color: var(--aqua) }
+nav svg:last-child { margin-left: auto; width: 19px }
+small { display: block; margin-bottom: 7px; font-size: 10px; color: #b1cdda }
+nav a:hover { color: var(--aqua) }
+@media (max-aspect-ratio: 5/4), (max-width: 800px) {
+  body { padding: 24px 6vw max(22px,env(safe-area-inset-bottom)) }
+  .ocean { height: 60%; object-position: 85% 30% }
+  body::before { background: linear-gradient(#01172b85, transparent 14%, transparent 25%, #03162c94 38%, var(--navy) 59%) }
+  .brand { font-size: 18px; gap: 8px }
+  .brand img { width: 30px; height: 30px }
+  .location { font-size: 9px; letter-spacing: .12em }
+  main { padding: 32svh 0 5vh }
+  .discipline { font-size: 10px; letter-spacing: .14em }
+  .discipline::before { width: 24px }
+  h1 { font-size: 10.95vw; margin-top: .32em; margin-bottom: .4em }
+  .intro { font-size: clamp(14px,3.7vw,19px) }
+  .pass { font-size: 16px; padding: 16px 22px; margin-top: 24px }
+  nav a { padding: 0; margin: 22px 0 4px; gap: 10px; flex-direction: column; font-size: clamp(13px,3.5vw,17px) }
+  nav svg:first-child { width: 24px; height: 24px }
+  nav svg:last-child, small { display: none }
+}
+@media (max-width: 600px) {
+  .pass { width: 100%; justify-content: center; position: relative }
+  .pass svg:last-child { position: absolute; right: 21px }
+}

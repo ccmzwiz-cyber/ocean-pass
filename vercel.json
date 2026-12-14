@@ -21,6 +21,11 @@
   "rewrites": [
     {
       "source": "/(.*)",
+      "has": [{ "type": "host", "value": "ocean-51.com" }],
+      "destination": "/hub.html"
+    },
+    {
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ]

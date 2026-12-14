@@ -1721,7 +1721,7 @@ function OceanApp({authUser}) {
       <div className="w-full max-w-md min-h-screen bg-[#0B192C] flex flex-col relative shadow-2xl border-x border-slate-800">
         <header className={`px-4 py-3 flex items-center border-b border-slate-800/80 bg-[#0B192C]/95 sticky top-0 z-20 ${isDesignatedAdminAccount ? 'justify-between' : 'justify-center'}`}>
           <div>
-            <h1 className="text-lg font-black tracking-wider leading-tight text-cyan-300">THE OCEAN 51</h1>
+            <h1 className="text-lg font-black tracking-wider leading-tight text-cyan-300"><a href="https://ocean-51.com/" aria-label="디오션51 홈페이지로 이동">THE OCEAN 51</a></h1>
             <p className="mt-1 text-[11px] leading-none font-bold tracking-widest text-slate-300">디오션51</p>
           </div>
           {isDesignatedAdminAccount && (
