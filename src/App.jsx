@@ -260,6 +260,7 @@ const chargeAccount = '케이뱅크 100-300-142951 최창민(디오션51)';
 const lessonReturnKey = 'o51:lessonReturnUntil';
 
 function initialTab(userId) {
+  if (/^\/courses\/?$/.test(window.location.pathname)) return 'courses';
   if (/^\/lessons\/?$/.test(window.location.pathname)) return 'pass';
   try {
     if (userId && Number(window.sessionStorage.getItem(lessonReturnKey)) > Date.now()) return 'pass';
@@ -382,7 +383,7 @@ function OceanApp({authUser}) {
   const [servicePass, setServicePass] = useState(0);
   const [creditHistory, setCreditHistory] = useState([]);
   const [trainings, setTrainings] = useState([]);
-  const [openTrainingsBox, setOpenTrainingsBox] = useState(false);
+  const [openTrainingsBox, setOpenTrainingsBox] = useState(true);
 
   const [openPassGuideBox, setOpenPassGuideBox] = useState(false);
   const [openPassRulesBox, setOpenPassRulesBox] = useState(false);
@@ -1666,6 +1667,8 @@ function OceanApp({authUser}) {
                   ? 'bg-slate-900/40 text-slate-600 border border-slate-800/50 cursor-not-allowed opacity-50'
                   : isSelected
                   ? 'bg-cyan-400 text-slate-950 font-black'
+                  : hasTraining
+                  ? 'bg-teal-700 text-white border border-teal-200'
                   : isToday
                   ? 'bg-violet-500/30 text-violet-100 border border-violet-300/70'
                   : 'bg-slate-800/45 text-slate-200 hover:bg-slate-800'
@@ -1801,8 +1804,8 @@ function OceanApp({authUser}) {
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onClick={openNicknameModal} className="px-2.5 py-1.5 rounded-lg bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-black">
-                      닉네임 변경
+                    <button type="button" onClick={() => setModal('account')} className="px-2.5 py-1.5 rounded-lg bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-black">
+                      계정 관리
                     </button>
                     <button type="button" onClick={handleLogoutClick} className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-rose-300 border border-slate-700 text-[10px] font-black">
                       로그아웃
@@ -1992,6 +1995,7 @@ function OceanApp({authUser}) {
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2">
                 <button
                   type="button"
+                  aria-expanded={openTrainingsBox}
                   onClick={() => setOpenTrainingsBox((v) => !v)}
                   className="w-full flex items-center justify-between text-left text-xs font-black text-cyan-300"
                 >
@@ -2101,7 +2105,8 @@ function OceanApp({authUser}) {
                 )}
               </div>
 
-              <div className="bg-slate-900/95 border-2 border-emerald-400/65 rounded-2xl p-3.5 space-y-3 shadow-[0_0_24px_rgba(52,211,153,0.16)]">
+              <div className="relative isolate bg-slate-900/95 border-2 border-emerald-400/65 rounded-2xl p-3.5 space-y-3 shadow-[0_0_24px_rgba(52,211,153,0.16)]">
+                  <div className={isGuest ? 'space-y-3 select-none opacity-50 blur-[3px] pointer-events-none' : 'space-y-3'} inert={isGuest}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-black text-emerald-300">🎟️ 강습 신청</span>
                   <span className="text-[11px] font-black">
@@ -2109,8 +2114,6 @@ function OceanApp({authUser}) {
                   </span>
                 </div>
 
-                <div className="relative isolate">
-                  <div className={isGuest ? 'space-y-3 select-none opacity-50 blur-[3px] pointer-events-none' : 'space-y-3'} inert={isGuest}>
                     <div className="bg-gradient-to-br from-slate-800/90 to-slate-950 border border-slate-700/80 rounded-2xl p-2.5 space-y-1.5">
                       <div className="flex items-center justify-center gap-2">
                         {[1, 2, 3].map((slotIndex) => {
@@ -2178,7 +2181,7 @@ function OceanApp({authUser}) {
                     </button>
                   </div>
                   {isGuest && (
-                    <div role="dialog" aria-labelledby="lesson-signup" className="absolute inset-0 flex items-center justify-center rounded-xl bg-slate-950/20 px-2">
+                    <div role="dialog" aria-labelledby="lesson-signup" className="absolute inset-0 flex items-center justify-center rounded-xl bg-slate-950/60 backdrop-blur-sm px-2">
                       <div className="w-full max-w-[17rem] rounded-2xl border border-emerald-300/30 bg-slate-950/90 px-3 py-5 text-center shadow-xl">
                         <svg aria-hidden="true" className="mx-auto mb-2 text-emerald-300" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                           <rect x="5" y="10" width="14" height="11" rx="3" />
@@ -2192,7 +2195,6 @@ function OceanApp({authUser}) {
                       </div>
                     </div>
                   )}
-                </div>
 
                 {renderLessonApplicationsCard()}
 
@@ -2388,21 +2390,21 @@ function OceanApp({authUser}) {
                 </div>
               </div>
 
-              <div className="bg-slate-900/95 border border-amber-300/50 rounded-2xl p-4 space-y-3">
-                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-300 text-slate-950 text-center">
+              <div className="bg-slate-900/95 border border-sky-300/50 rounded-2xl p-4 space-y-3">
+                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-sky-300 to-blue-400 text-slate-950 text-center">
                   <span className="text-xs font-black tracking-wider">🤿 프리다이빙</span>
                 </div>
                 <div className="space-y-2.5">
-                  {FREEDIVING_COURSES.map((fc) => renderCourseCardItem(fc, 'ring-amber-300'))}
+                  {FREEDIVING_COURSES.map((fc) => renderCourseCardItem(fc, 'ring-sky-300'))}
                 </div>
               </div>
 
-              <div className="bg-slate-900/95 border border-sky-400/50 rounded-2xl p-4 space-y-3">
-                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-400 text-slate-950 text-center">
+              <div className="bg-slate-900/95 border border-yellow-400/50 rounded-2xl p-4 space-y-3">
+                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 text-center">
                   <span className="text-xs font-black tracking-wider">⚓ 스쿠버다이빙</span>
                 </div>
                 <div className="space-y-2.5">
-                  {SCUBA_COURSES.map((sc) => renderCourseCardItem(sc, 'ring-sky-300'))}
+                  {SCUBA_COURSES.map((sc) => renderCourseCardItem(sc, 'ring-yellow-300'))}
                 </div>
               </div>
 
@@ -2458,6 +2460,7 @@ function OceanApp({authUser}) {
                   <input type="text" value={tourTitle} onChange={(e) => setTourTitle(e.target.value)} placeholder="투어 제목" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <input type="text" value={tourPeriod} onChange={(e) => setTourPeriod(e.target.value)} placeholder="YYYY.MM.DD ~ YYYY.MM.DD" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <input type="text" value={tourRecruitmentNotice} onChange={(e) => setTourRecruitmentNotice(e.target.value)} placeholder="모집 안내 (예: 최대 8인 모집 / 8인 모집 완료)" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-amber-200" />
+                  <textarea aria-label="투어 설명" rows={2} value={tourDesc} onChange={(e) => setTourDesc(e.target.value)} placeholder="설명" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                     <div className="space-y-1">
                       <label className="text-[10px] text-amber-200 font-bold block">예약금</label>
@@ -2478,7 +2481,6 @@ function OceanApp({authUser}) {
                       <input type="number" min="1" value={tourCapacity} onChange={(e) => setTourCapacity(e.target.value)} className="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-sky-300" />
                     )}
                   </div>
-                  <textarea rows={2} value={tourDesc} onChange={(e) => setTourDesc(e.target.value)} placeholder="설명" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <button type="submit" className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">투어 게시 및 캘린더 연동</button>
                 </form>
               )}
@@ -2499,21 +2501,13 @@ function OceanApp({authUser}) {
                         : 'bg-gradient-to-br from-cyan-950/65 via-slate-900 to-indigo-950/65 border-2 border-amber-300/60 shadow-[0_0_24px_rgba(251,191,36,0.14)]'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="text-sm font-black text-white leading-snug text-left flex-1 min-w-0">
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="text-sm font-black text-white leading-snug text-center flex-1 min-w-0">
                         {tr.title}
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span
-                          className={`text-[10px] px-2.5 py-0.5 rounded-full font-black shrink-0 ${
-                            isTourFull
-                              ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
-                              : 'bg-amber-300 text-slate-950'
-                          }`}
-                        >
-                          {isTourFull ? '🔥모집 완료' : '모집진행중'}
-                        </span>
+                      <div className="empty:hidden flex items-center gap-1 shrink-0">
+                        {isTourFull && <span className="text-xs text-rose-200">모집 완료</span>}
 
                         {roleView === 'admin' && (
                           <>
@@ -2547,6 +2541,7 @@ function OceanApp({authUser}) {
                       </div>
                     </div>
 
+                    {tr.description && <p className="whitespace-pre-wrap break-words rounded-xl border border-slate-600 bg-slate-950/60 p-3 text-xs text-slate-200 leading-relaxed">{tr.description}</p>}
                     <div className="grid grid-cols-2 gap-1.5">
                       <div className="rounded-xl bg-slate-950/90 border border-amber-300/45 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
                         <div className="text-[10px] font-extrabold text-amber-200 leading-tight">예약금</div>
@@ -2558,7 +2553,6 @@ function OceanApp({authUser}) {
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-200 leading-relaxed">{tr.description}</p>
 
                     {roleView === 'admin' && isEditingThis && (
                       <form onSubmit={(e) => handleSaveEditedTour(tr.id, e)} className="p-2.5 rounded-xl bg-slate-950/90 border border-amber-300/40 space-y-2">
@@ -2583,6 +2577,13 @@ function OceanApp({authUser}) {
                           onChange={(e) => setEditTourRecruitmentNotice(e.target.value)}
                           placeholder="모집 안내 문구 (임의 입력)"
                           className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-200"
+                        />
+                        <textarea aria-label="투어 설명"
+                          rows={2}
+                          value={editTourDesc}
+                          onChange={(e) => setEditTourDesc(e.target.value)}
+                          placeholder="투어 설명"
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                         />
                         <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                           <div className="space-y-1">
@@ -2638,13 +2639,6 @@ function OceanApp({authUser}) {
                             </div>
                           )}
                         </div>
-                        <textarea
-                          rows={2}
-                          value={editTourDesc}
-                          onChange={(e) => setEditTourDesc(e.target.value)}
-                          placeholder="투어 설명"
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                        />
                         <button
                           type="submit"
                           className="w-full py-1.5 rounded-lg bg-amber-300 text-slate-950 font-black text-xs"
@@ -2697,15 +2691,15 @@ function OceanApp({authUser}) {
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-black text-amber-300">📓 다이빙 로그북</h2>
                   <div className="flex gap-1">
-                    <button type="button" onClick={() => setLogMode('freediving')} className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${logMode === 'freediving' ? 'bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>프리</button>
-                    <button type="button" onClick={() => setLogMode('scuba')} className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${logMode === 'scuba' ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>스쿠버</button>
+                    <button type="button" onClick={() => setLogMode('freediving')} className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${logMode === 'freediving' ? 'bg-sky-300 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>프리</button>
+                    <button type="button" onClick={() => setLogMode('scuba')} className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${logMode === 'scuba' ? 'bg-yellow-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>스쿠버</button>
                   </div>
                 </div>
 
                 {logMode === 'freediving' ? (
                   <>
                     <DiveStarChart stats={stats} pulseKey={starPulseKey} />
-                    <div className="text-[11px] text-amber-200 font-bold">{lastGainBanner}</div>
+                    <div className="text-[11px] text-sky-200 font-bold">{lastGainBanner}</div>
                     <form onSubmit={handleUpdateStatFromLog} className="space-y-2">
                       <input aria-label="프리다이빙 날짜" type="date" max={today} value={logDate} onChange={e=>setLogDate(e.target.value)} required className="w-full rounded-xl bg-slate-950 border border-slate-700 px-2 py-1 text-xs" />
                       <div className="grid grid-cols-2 gap-2">
@@ -2715,7 +2709,7 @@ function OceanApp({authUser}) {
                             setTargetStat(e.target.value);
                             setNewStatValue('');
                           }}
-                          className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-200 font-bold"
+                          className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-sky-200 font-bold"
                         >
                           <option value="sta">STA (초)</option>
                           <option value="dyn">DYN (m)</option>
@@ -2727,14 +2721,14 @@ function OceanApp({authUser}) {
                       </div>
                       <input type="text" value={logSite} onChange={e=>setLogSite(e.target.value)} placeholder="다이빙 장소" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-xs" />
                       <input type="text" value={sessionNote} onChange={(e) => setSessionNote(e.target.value)} placeholder="세션 메모" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-                      <button type="submit" className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">기록 저장 및 반영</button>
+                      <button type="submit" className="w-full py-2 rounded-xl bg-sky-300 text-slate-950 font-black text-xs">기록 저장 및 반영</button>
                     </form>
 
                     <div className="space-y-1.5 pt-1">
                       {freedivingLogs.map((fd) => (
                         <div key={fd.id} className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] flex items-center justify-between">
                           <span className="font-bold text-white">{fd.record} · {[fd.site,fd.note].filter(Boolean).join(' · ')}</span>
-                          <span className="text-[10px] text-amber-300">{formatMonthDayWeekday(fd.date)}</span>
+                          <span className="text-[10px] text-sky-300">{formatMonthDayWeekday(fd.date)}</span>
                         </div>
                       ))}
                     </div>
@@ -2751,7 +2745,7 @@ function OceanApp({authUser}) {
                                 setFederation(fed);
                                 setSelectedLevelIdx(0);
                               }}
-                              className={`px-2 py-0.5 rounded text-[10px] font-black ${federation === fed ? 'bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-300'}`}
+                              className={`px-2 py-0.5 rounded text-[10px] font-black ${federation === fed ? 'bg-sky-300 text-slate-950' : 'bg-slate-800 text-slate-300'}`}
                             >
                               {fed}
                             </button>
@@ -2764,7 +2758,7 @@ function OceanApp({authUser}) {
                             key={lv.level}
                             type="button"
                             onClick={() => setSelectedLevelIdx(idx)}
-                            className={`py-1.5 px-2 rounded-xl text-[11px] font-black border truncate ${selectedLevelIdx === idx ? 'bg-amber-300 text-slate-950 border-amber-200' : 'bg-slate-900 text-slate-300 border-slate-800'}`}
+                            className={`py-1.5 px-2 rounded-xl text-[11px] font-black border truncate ${selectedLevelIdx === idx ? 'bg-sky-300 text-slate-950 border-sky-200' : 'bg-slate-900 text-slate-300 border-slate-800'}`}
                           >
                             {lv.level}
                           </button>
@@ -2772,12 +2766,12 @@ function OceanApp({authUser}) {
                       </div>
                       <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] space-y-0.5">
                         <div className="font-black text-white">{federation} · {activeLevelObj.level}</div>
-                        <div className="text-slate-300">CWT: <strong className="text-amber-300">{activeLevelObj.cwtPass}</strong> · STA: <strong className="text-sky-300">{activeLevelObj.staLabel}</strong> · DYN: <strong className="text-amber-300">{activeLevelObj.dynLabel}</strong></div>
+                        <div className="text-slate-300">CWT: <strong className="text-sky-300">{activeLevelObj.cwtPass}</strong> · STA: <strong className="text-sky-300">{activeLevelObj.staLabel}</strong> · DYN: <strong className="text-sky-300">{activeLevelObj.dynLabel}</strong></div>
                       </div>
                     </div>
 
                     <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-2 mt-2">
-                      <div className="text-xs font-black text-amber-300">⚔️ 달성 퀘스트</div>
+                      <div className="text-xs font-black text-sky-300">⚔️ 달성 퀘스트</div>
                       {quests.map((q) => {
                         const done = q.done || (stats[q.statKey] || 0) >= q.threshold;
                         return (
@@ -2799,8 +2793,8 @@ function OceanApp({authUser}) {
                   </>
                 ) : (
                   <>
-                    <form onSubmit={handleAddScubaLog} className="bg-slate-950/85 border border-sky-500/35 rounded-2xl p-3 space-y-2">
-                      <div className="text-xs font-black text-sky-300">📝 스쿠버 로그북 작성</div>
+                    <form onSubmit={handleAddScubaLog} className="bg-slate-950/85 border border-yellow-500/35 rounded-2xl p-3 space-y-2">
+                      <div className="text-xs font-black text-yellow-300">📝 스쿠버 로그북 작성</div>
                       <div className="grid grid-cols-2 gap-2">
                         <input
                           type="text"
@@ -2847,7 +2841,7 @@ function OceanApp({authUser}) {
                         placeholder="로그 메모"
                         className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white"
                       />
-                      <button type="submit" className="w-full py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs transition">
+                      <button type="submit" className="w-full py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-xs transition">
                         로그북 저장
                       </button>
                     </form>
@@ -2856,7 +2850,7 @@ function OceanApp({authUser}) {
                       <button
                         type="button"
                         onClick={() => setOpenScubaLogsBox((v) => !v)}
-                        className="w-full flex items-center justify-between text-left text-xs font-black text-sky-200"
+                        className="w-full flex items-center justify-between text-left text-xs font-black text-yellow-200"
                       >
                         <span>📖 지난 로그북 ({scubaLogs.length}개)</span>
                         <span className="text-[10px] text-slate-400">{openScubaLogsBox ? '접기 ▲' : '펼치기 ▼'}</span>
@@ -2869,7 +2863,7 @@ function OceanApp({authUser}) {
                               <div key={sc.id} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-[11px] space-y-0.5">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-bold text-white">{sc.site} · {sc.depth} · {sc.time}</span>
-                                  <span className="text-[10px] text-sky-300 shrink-0">{formatMonthDayWeekday(sc.date)}</span>
+                                  <span className="text-[10px] text-yellow-300 shrink-0">{formatMonthDayWeekday(sc.date)}</span>
                                 </div>
                                 <div className="text-[10px] text-slate-400">
                                   {sc.tank} {sc.note ? `· ${sc.note}` : ''}
@@ -2884,7 +2878,7 @@ function OceanApp({authUser}) {
                                 type="button"
                                 disabled={safeScubaPage <= 1}
                                 onClick={() => setScubaPage((p) => Math.max(1, p - 1))}
-                                className="px-2.5 py-1 rounded-lg bg-slate-800 disabled:opacity-40 text-[10px] font-black text-sky-300"
+                                className="px-2.5 py-1 rounded-lg bg-slate-800 disabled:opacity-40 text-[10px] font-black text-yellow-300"
                               >
                                 ‹ 이전
                               </button>
@@ -2895,7 +2889,7 @@ function OceanApp({authUser}) {
                                 type="button"
                                 disabled={safeScubaPage >= totalScubaPages}
                                 onClick={() => setScubaPage((p) => Math.min(totalScubaPages, p + 1))}
-                                className="px-2.5 py-1 rounded-lg bg-slate-800 disabled:opacity-40 text-[10px] font-black text-sky-300"
+                                className="px-2.5 py-1 rounded-lg bg-slate-800 disabled:opacity-40 text-[10px] font-black text-yellow-300"
                               >
                                 다음 ›
                               </button>
@@ -2905,8 +2899,8 @@ function OceanApp({authUser}) {
                       )}
                     </div>
 
-                    <div className="specialty-list bg-slate-950/80 border border-sky-500/35 rounded-2xl p-2 space-y-1.5 mt-2">
-                      <h3 className="flex items-center justify-between pb-1 text-sm font-black text-sky-200">
+                    <div className="specialty-list bg-slate-950/80 border border-yellow-500/35 rounded-2xl p-2 space-y-1.5 mt-2">
+                      <h3 className="flex items-center justify-between pb-1 text-sm font-black text-yellow-200">
                         ⚓ 스페셜티
                         <span className="text-[11px] font-bold text-slate-300">{specialties.filter(sp => sp.cleared).length} / {specialties.length} 완료</span>
                       </h3>
@@ -2922,7 +2916,7 @@ function OceanApp({authUser}) {
                               if (blockRestrictedGuestAction('스페셜티 변경', e)) return;
                               setSpecialties((prev) => prev.map((item) => (item.id === sp.id ? { ...item, cleared: !item.cleared } : item)));
                             }}
-                            className={`px-2 py-2 rounded-lg text-[11px] font-black shrink-0 ${sp.cleared ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-sky-200'}`}
+                            className={`px-2 py-2 rounded-lg text-[11px] font-black shrink-0 ${sp.cleared ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-yellow-200'}`}
                           >
                             {sp.cleared ? '완료' : '도전'}
                           </button>
@@ -2934,6 +2928,7 @@ function OceanApp({authUser}) {
               </div>
             </div>
           )}
+          {tab === 'home' && <a href="https://ocean-51.com/" className="block rounded-xl bg-sky-950 border border-sky-700 py-3 text-center text-sm font-bold text-white">홈페이지로 돌아가기 ↗</a>}
           <div className="flex justify-center gap-4 py-4 text-xs text-slate-300">
             <a href="https://ocean-51.com/privacy-policy.html" className="font-bold underline">개인정보처리방침</a>
             <a href="https://ocean-51.com/terms.html" className="underline">이용약관</a>
@@ -2963,7 +2958,22 @@ function OceanApp({authUser}) {
         {modal && (
           <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-5 z-50">
             <div className="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-2xl bbyong-pop">
-              {modal === 'move' ? (
+              {modal === 'account' ? (
+                <div role="dialog" aria-label="계정 관리" className="grid gap-3 text-center text-sm text-white">
+                  <h3 className="font-bold">계정 관리</h3>
+                  <button className="rounded-xl bg-sky-700 p-3" onClick={openNicknameModal}>닉네임 변경</button>
+                  <a className="rounded-xl bg-slate-700 p-3" href="https://pf.kakao.com/_jPddn" target="_blank" rel="noopener noreferrer">관리자 문의</a>
+                  <button className="p-2 text-rose-300" onClick={() => setModal('withdraw')}>탈퇴</button>
+                  <button onClick={() => setModal(null)}>닫기</button>
+                </div>
+              ) : modal === 'withdraw' ? (
+                <div role="dialog" aria-label="탈퇴 확인" className="grid gap-4 text-sm text-white">
+                  <p>탈퇴하면 남은 OP(오션패스 강습권) {oceanPass}개와 SP(서비스패스) {servicePass}개가 모두 사라집니다. 탈퇴를 진행하시겠습니까?</p>
+                  <p>관리자에게 탈퇴 요청을 보내 주세요. 본인 확인 후 처리됩니다.</p>
+                  <a className="rounded-xl bg-rose-800 text-center p-3" href="mailto:ccmzwiz@naver.com?subject=Ocean%20Pass%20회원%20탈퇴%20요청">탈퇴 요청 메일 작성</a>
+                  <button onClick={() => setModal('account')}>취소</button>
+                </div>
+              ) : modal === 'move' ? (
                 <>
                   <h3 className="font-black text-sm text-amber-300">강습 일정 변경</h3>
                   <p className="text-xs leading-relaxed text-slate-200">전날까지 변경할 수 있습니다. 1 SP를 차감하며 SP가 없으면 1 OP를 추가로 사용합니다. 변경한 강습은 관리자 수락이 필요합니다.</p>

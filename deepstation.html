@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>딥스테이션 · OCEAN 3D VIEW</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f6fbff;background:#031223;font:15px/1.4 Arial,"Malgun Gothic",sans-serif}
+main{height:100svh;position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 53% 38%,#11456a 0%,#092746 38%,#041629 70%,#020d1b)}
+main:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#aadfff09 1px,transparent 1px),linear-gradient(90deg,#aadfff09 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(ellipse,black,transparent 90%);z-index:-2}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;z-index:-1}canvas:active{cursor:grabbing}
+header,footer,aside,article,svg{pointer-events:none;position:absolute}
+header{top:5%;left:4%}strong{font:700 12px Arial;letter-spacing:2.3px;color:#79e4ff;display:flex;align-items:center;gap:12px}
+h1{text-shadow:0 2px 12px #06203b;margin:26px 0 7px;font-size:clamp(32px,3.5vw,68px);line-height:1.15;letter-spacing:-.06em}
+p{margin:0;color:#b5d1e4;font-size:14px}aside{top:5%;right:4%;color:#c9e8fa;font-size:12px;text-align:right;letter-spacing:.1em}
+aside b{display:block;color:white;font:400 33px/1.25 Arial;letter-spacing:-1px}
+footer{bottom:4%;left:4%;right:4%;display:flex;align-items:end;justify-content:space-between;gap:12px}
+small{color:#88a8c6;font-size:12px;display:block;margin-top:6px}
+button{cursor:pointer;pointer-events:auto;color:white;border:1px solid #aeeaff66;background:#0c3251cc;border-radius:30px;padding:12px 19px;font:600 14px Arial;white-space:nowrap}
+button:hover{background:#175b82}article,svg{inset:0;width:100%;height:100%}
+article div{position:absolute;transform:translateY(-50%);color:#fff;background:#03182cc9;border:1px solid #61c6fb40;border-radius:6px;padding:4px 8px;white-space:nowrap;font:bold 17px Arial;text-shadow:0 1px 4px #021328,0 0 10px #021328}
+article i{font:12px Arial;color:#9deaff}article small{display:inline;color:#c1e6ff;font-size:13px;margin:0 0 0 10px}
+#status{position:absolute;top:48%;text-align:center;width:100%}
+@media(max-width:700px),(max-height:560px){header,aside{top:3%}strong{font-size:10px}h1{font-size:25px;margin:12px 0 4px}aside b{font-size:25px}aside,p{font-size:11px}footer{bottom:3%}button{padding:9px 12px;font-size:12px}small{font-size:10px}article div{font-size:12px;padding:2px 4px}article small{display:none}article i{font-size:10px}}
+
+header a{pointer-events:auto;color:#91eaff;font-weight:bold;text-decoration:none;font-size:14px;padding-block:10px}
+header a:hover{text-decoration:underline}
+#status img{display:block;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}
+main.static #status{top:auto;bottom:3%;font-size:13px}
+main.static footer,main.static h1,main.static p,main.static aside,main.static canvas,main.static svg,main.static article{display:none}
+main.static header a{background:#03182c;padding:10px;border-radius:16px}
+</style><main>
+<header><a href="/#locations">← 교육 장소로 돌아가기</a><h1>딥스테이션</h1><p>경기도 용인시 · 실내 다이빙풀</p></header><aside>최대 수심<b>36 m</b></aside>
+<div id="status">수중 공간을 불러오는 중…</div>
+<svg></svg><article></article>
+<footer><div><p>드래그로 회전 · 휠 또는 두 손가락으로 확대·축소</p><small>공식 단면도와 사진을 바탕으로 재구성한 추정 모형</small></div><button>↺　초기 시점</button></footer>
+</main><script type="module" src="/src/ocean3d/view.js"></script></html>

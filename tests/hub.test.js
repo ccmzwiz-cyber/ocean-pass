@@ -39,7 +39,7 @@ test('Hub prices, registration surcharges and destinations agree with Ocean Pass
   for (const link of doc.querySelectorAll('#contact nav a')) assert.ok(app.includes(link.href))
   assert.equal(doc.querySelector('.book').href,'https://pass.ocean-51.com/')
   for (const link of doc.querySelectorAll('.button:not(.ghost)')) {
-    assert.equal(link.href,'https://pass.ocean-51.com/lessons')
+    assert.equal(link.href,'https://pass.ocean-51.com/courses')
     assert.match(link.textContent,/강습 신청하기/)
   }
 })
@@ -66,7 +66,7 @@ test('Hub menu, course shortcuts and reduced-motion gallery', () => {
   const {window} = dom
   const doc = window.document
   try {
-    window.matchMedia = () => ({matches:true,addEventListener(){}})
+    window.matchMedia = query => ({matches:query.includes("reduced-motion"),addEventListener(){}})
     window.eval(readFileSync('public/hub.js','utf8'))
     const dialog = doc.querySelector('dialog')
     dialog.showModal = () => { dialog.open = true }
@@ -95,4 +95,33 @@ test('Hub menu, course shortcuts and reduced-motion gallery', () => {
   } finally {
     window.close()
   }
+})
+
+test('Desktop cycles existing photos at five seconds', () => {
+  const dom = new JSDOM(html,{url:'https://ocean-51.com/',runScripts:'outside-only',pretendToBeVisual:true})
+  const {window}=dom
+  try {
+    let advance
+    window.matchMedia = query => ({matches:query.includes('801px'),addEventListener(){}})
+    window.setInterval=(fn,ms)=>{assert.equal(ms,5000);advance=fn}
+    window.eval(readFileSync('public/hub.js','utf8'))
+    const images=window.document.querySelectorAll('.photos img')
+    assert.deepEqual([...images].map(image=>image.getAttribute('src')),['/ocean-51-dive.jpg','/ocean-51-scuba.jpg','/ocean-51-reef.jpg'])
+    for(const image of images){
+      assert.ok(image.classList.contains('active'))
+      assert.ok(readFileSync('public'+image.getAttribute('src')).length)
+      advance()
+    }
+    assert.ok(images[0].classList.contains('active'))
+  } finally {window.close()}
+})
+
+test('Training pools link to the independent 3D view and back',()=>{
+  const hub=new JSDOM(html).window.document
+  const link=hub.querySelector('#locations .pool-preview')
+  assert.equal(link.href,'/deepstation.html')
+  assert.equal(link.querySelector('img').getAttribute('loading'),'lazy')
+  assert.ok(!html.includes('.glb'))
+  const viewer=new JSDOM(readFileSync('deepstation.html','utf8')).window.document
+  assert.equal(viewer.querySelector('header a').href,'/#locations')
 })

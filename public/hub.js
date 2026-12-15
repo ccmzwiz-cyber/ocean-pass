@@ -61,7 +61,7 @@ function syncPlayer() {
   toggle.textContent = playing ? 'Ⅱ' : '▶'
   toggle.setAttribute('aria-label', playing ? '자동 재생 정지' : '자동 재생')
   if (playing && !document.hidden) {
-    timer = setInterval(() => select((current + 1) % photos.length), 7500)
+    timer = setInterval(() => select((current + 1) % photos.length), 5000)
   }
 }
 controls.forEach((control, index) => control.addEventListener('click', () => {
