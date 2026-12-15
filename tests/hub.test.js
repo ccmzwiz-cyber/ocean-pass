@@ -6,7 +6,8 @@ import {JSDOM} from 'jsdom'
 const html = readFileSync('public/hub.html', 'utf8')
 test('Hub uses the supplied review photos in two groups, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
-  assert.equal(doc.querySelector('#courses').nextElementSibling.id, 'reviews')
+  assert.equal(doc.querySelector('#courses').nextElementSibling.id, 'locations')
+  assert.equal(doc.querySelector('#locations').nextElementSibling.id, 'reviews')
   const groups = [...doc.querySelectorAll('#review-track .review-page')]
   assert.deepEqual(groups.map(group => [...group.querySelectorAll('figure')].map(card => {
     const image = card.querySelector('img')
@@ -118,10 +119,28 @@ test('Desktop cycles existing photos at five seconds', () => {
 
 test('Training pools link to the independent 3D view and back',()=>{
   const hub=new JSDOM(html).window.document
-  const link=hub.querySelector('#locations .pool-preview')
-  assert.equal(link.href,'/deepstation.html')
-  assert.equal(link.querySelector('img').getAttribute('loading'),'lazy')
+  const links=[...hub.querySelectorAll('#locations .pool-preview')]
+  assert.deepEqual(links.map(a=>a.href),['/deepstation.html','/deepstation.html#osan','/deepstation.html#suwon'])
+  for(const a of links){
+    const image=a.querySelector('img')
+    assert.equal(image.getAttribute('loading'),'lazy')
+    assert.ok(readFileSync('public'+image.src).length)
+  }
   assert.ok(!html.includes('.glb'))
   const viewer=new JSDOM(readFileSync('deepstation.html','utf8')).window.document
   assert.equal(viewer.querySelector('header a').href,'/#locations')
+})
+
+test('All three facilities have valid independent GLBs and depth metadata',async()=>{
+  const {facilities}=await import('../src/ocean3d/facilities.js')
+  const viewer=new JSDOM(readFileSync('deepstation.html','utf8')).window.document
+  assert.deepEqual([...viewer.querySelectorAll('#facility option')].map(o=>o.value),Object.keys(facilities))
+  assert.equal(new Set(Object.values(facilities).map(p=>p.url)).size,3)
+  for(const pool of Object.values(facilities)){
+    const b=readFileSync(new URL(pool.url))
+    assert.equal(b.toString('ascii',0,4),'glTF')
+    assert.equal(b.readUInt32LE(8),b.length)
+    assert.equal(Math.max(...pool.labels.map(a=>a[0])),pool.depth)
+    assert.ok(readFileSync('public'+pool.poster).length)
+  }
 })

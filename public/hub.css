@@ -101,9 +101,9 @@ th:first-child { text-align:left }
 th small { font-size:13px }
 thead { background:#f3f6fc; font-size:14px }
 #locations { background:linear-gradient(90deg,#030920f0,#05183bce),url('/ocean-51-scuba.jpg') center / cover; color:white }
-.pools a { padding:24px 0 0; border-top:1px solid #fff8; font-size:14px }
-.pools p { margin-bottom:26px; color:#ffffff; font-size:16px }
-.pools a:hover { color:var(--ice) }
+
+
+
 details p { padding-bottom:22px }
 details a { color:var(--blue); text-decoration:underline }
 .phone { font-size:24px; letter-spacing:0 }
@@ -188,7 +188,7 @@ blockquote::before { content:"“" / ""; position:absolute; top:-21px; left:22px
   .logo { font-size:16px; gap:6px }
   .logo img { width:38px; height:auto }
   .bar { gap:6px }
-  .pools p { margin-bottom:8px }
+
   summary { font-size:17px; padding:18px 0 }
   th,td { padding:12px 4px; font-size:13px }
   th small { font-size:12px }
@@ -226,20 +226,28 @@ blockquote::before { content:"“" / ""; position:absolute; top:-21px; left:22px
 @media(min-width:801px){.photos img,.photos img:last-child{object-position:center 46%}.hero::after{background:linear-gradient(0deg,#020924db,transparent 75%),linear-gradient(90deg,#010724a8,transparent 75%)}}
 .cards a[href="#scuba"] small { background:#ffdb47; color:#112142; padding:4px 7px; border-radius:4px }
 
-.pool-preview {display:grid;grid-template-columns:1fr 1fr;align-items:center;margin-top:40px;border-radius:20px;overflow:hidden;background:#051a30;border:1px solid #bfeaff44}
-.pool-copy {padding:clamp(24px,4vw,56px);z-index:1}
-.pool-copy small {color:var(--ice);font:bold 12px Arial,sans-serif;letter-spacing:.08em}
-.pool-copy h3 {font-size:clamp(23px,2.35vw,34px);margin:14px 0}
-.pool-copy p {color:#d2e8ff;font-size:clamp(14px,1.2vw,17px)}
-.pool-copy span {display:inline-block;margin-top:24px;border-radius:30px;background:#1157e5;font-weight:bold;padding:10px 22px}
-.pool-preview:hover span {background:#266fff}
-.pool-art {overflow:hidden;position:relative;height:100%;min-height:350px}
-.pool-art img {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:100%;width:auto}
-.pool-art::after {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#051a30,transparent 22%,transparent 78%,#051a30)}
-@media(max-width:820px){
- .pool-preview {grid-template-columns:1fr;text-align:center}
- .pool-art {min-height:0;height:min(82vw,370px);grid-row:1}
- .pool-art::after {background:linear-gradient(0deg,#051a30,transparent 10%)}
- .pool-copy {padding:16px 12px 28px}
- .pool-copy h3 {margin:8px 0}
+
+.pool-intro {color:#cde1fa; margin-top:14px}
+.pool-card {position:relative; background:#061e35; border-radius:18px; border:1px solid #a2d6ff50; overflow:hidden}
+.pool-preview {display:block; height:100%}
+.pool-preview:focus-visible {outline-offset:-4px}
+.pool-preview img {display:block; width:100%; height:auto; aspect-ratio:1.5}
+.pool-copy {padding:22px clamp(16px,2vw,28px) 24px}
+.pool-copy p {font-size:15px; color:#c5d9f0; margin-bottom:26px}
+.pool-copy span {display:inline-block; background:#0c58df; padding:10px 17px; color:white; border-radius:30px; font-size:14px; font-weight:700}
+.pool-preview:hover span {background:#2372ff}
+.pool-map {position:absolute; bottom:25px; right:clamp(12px,1.5vw,24px); padding:10px 3px; font-size:13px; color:#cde6ff}
+.pool-map:hover {text-decoration:underline}
+@media(max-width:1030px) and (min-width:781px){
+ .pool-copy h3 {font-size:19px}
+ .pool-copy p {font-size:13px}
+ .pool-copy span {font-size:12px; padding:10px}
+ .pool-map {font-size:12px}
+}
+@media(max-width:780px){
+ .pool-intro {font-size:14px}
+ .pools {gap:20px}
+ .pool-copy {padding:16px 20px 22px}
+ .pool-copy p {margin-bottom:15px}
+ .pool-map {bottom:22px; right:16px}
 }

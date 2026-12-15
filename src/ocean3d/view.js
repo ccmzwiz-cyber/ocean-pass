@@ -1,3 +1,4 @@
+import {facilities} from './facilities.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -59,6 +60,20 @@ void main(){
    }
    if(kind==2.)c*=.75+.25*smoothstep(.0,1.3,min(abs(d-10.),abs(d-16.)));
  }
+ if(kind==13. || kind==14. || kind==15. || kind==16.){
+   float size=kind==15.?.55:.4;
+   vec2 cells=uv/size;
+   vec2 f=abs(fract(cells)-.5);
+   float seam=smoothstep(.465,.5,max(f.x,f.y));
+   float v=hash(floor(cells));
+   c*=.947+.073*v-.099*seam;
+   if(kind==13.||kind==14.){
+     c+=vec3(.0,.08,.16)*r;
+     c*=1.-.16*exp(-abs(p.z)*1.2);
+   }
+   if(kind==16.)c*=.83+.14*max(0.,N.y);
+ }
+ if(kind==17.)c=mix(c,vec3(.96,.99,1.),.4+.2*sin(uv.x+uv.y*.65));
  c*=light;
  if(kind==1. && d>14.)c+=vec3(.0,.10,.13);
  if(kind==4.)c*=.82+.18*sin(p.x*3.);
@@ -104,11 +119,41 @@ void main(){
  }
  gl_FragColor=vec4(c,a);
 }`
-const kinds={Arch:12,Pool:1,Back:2,Deep:3,Tile:4,Wall:5,Bottom:6,Tree:7,Root:7,Rib:7,Steel:8,Buoy:9,Amber:9,Snow:9,Water:10}
+const kinds={Marine:13,BlueMat:13,Porcelain:14,PorcelainSide:14,TileWhite:15,Concrete:16,Window:17,Glow:9,Red:9,Arch:12,Pool:1,Back:2,Deep:3,Tile:4,Wall:5,Bottom:6,Tree:7,Root:7,Rib:7,Steel:8,Buoy:9,Amber:9,Snow:9,Water:10}
 const box=document.querySelector('main'),status=document.querySelector('#status')
+const picker=document.querySelector('#facility')
+let gpu,release,loading
+function disposeScene(scene){
+ const resources=new Set()
+ scene.traverse(o=>{if(o.isMesh){resources.add(o.geometry);resources.add(o.material)}})
+ resources.forEach(resource=>resource.dispose())
+ scene.clear()
+}
 async function build(){
- const gpu=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
- const {scene}=await new GLTFLoader().loadAsync(new URL('./DeepStation.glb',import.meta.url).href)
+ loading?.abort()
+ release?.()
+ const controller=new AbortController()
+ loading=controller
+ const id=Object.hasOwn(facilities,location.hash.slice(1))?location.hash.slice(1):'deepstation'
+ const pool=facilities[id]
+ picker.value=id
+ document.title=pool.name+' · OCEAN 3D VIEW'
+ document.querySelector('h1').textContent=pool.name
+ document.querySelector('header p').textContent='경기도 '+pool.city+'시 · '+(id==='osan'?'TSN':'실내 다이빙풀')
+ document.querySelector('aside').textContent=id==='osan'?'모형 수심':'최대 수심'
+ const value=document.createElement('b')
+ value.textContent=pool.depth+' m'
+ document.querySelector('aside').append(value)
+ document.querySelector('footer small').textContent=pool.note
+ box.classList.remove('static')
+ status.hidden=false
+ status.textContent='수중 공간을 불러오는 중…'
+ try {
+ gpu??=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
+ const response=await fetch(pool.url,{signal:controller.signal})
+ if(!response.ok)throw new Error('GLB '+response.status)
+ const {scene}=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'')
+ if(controller.signal.aborted){disposeScene(scene);return}
  const shaders=new Map()
  function material(kind,color,side){
    const key=[kind,color.getHex(),side].join('/')
@@ -119,11 +164,12 @@ async function build(){
  scene.traverse(o=>{if(o.isMesh)meshes.push(o)})
  for(const o of meshes){
    const {color,name}=o.material
-   const hull=['Back','Deep','Wall'].includes(name)
+   o.material.dispose()
+   const hull=['Back','Deep','Wall','Marine','PorcelainSide','Pane','Window'].includes(name)
    o.material=material(kinds[name]||0,color,hull?T.FrontSide:T.DoubleSide)
    if(name==='Water')o.renderOrder=2
    if(name==='Text')o.material.side=T.FrontSide
-   if(hull && name!=='Wall'){
+   if(['Back','Deep','Marine','PorcelainSide'].includes(name)){
     const glass=o.clone()
     glass.material=material(11,color,T.BackSide)
     glass.renderOrder=1
@@ -137,7 +183,7 @@ async function build(){
  orbit.enablePan=false;orbit.enableDamping=true;orbit.dampingFactor=.13
  orbit.autoRotateSpeed=.52;orbit.maxPolarAngle=Math.PI*.51;orbit.minPolarAngle=.001
  orbit.zoomToCursor=true
- const start=new T.Vector3(.38,.51,1).normalize()
+ const start=new T.Vector3(...pool.direction).normalize()
  let W,H,dist,until,held=false,last=0,raf,dirty=true,visible=true,tween
  const motion=matchMedia('(prefers-reduced-motion: reduce)')
  function resize(){
@@ -145,13 +191,13 @@ async function build(){
    gpu.setPixelRatio(Math.min(devicePixelRatio,W<700?1.6:1.5))
    gpu.setSize(W,H,false)
    cam.aspect=W/H;cam.updateProjectionMatrix()
-   dist=Math.max(106,81/cam.aspect)
+   dist=Math.max(pool.distance[0],pool.distance[1]/cam.aspect)
    orbit.minDistance=dist*.21;orbit.maxDistance=dist*1.65
    reset(true)
  }
  function reset(now=false){
    orbit.autoRotate=false;orbit.enableDamping=false;orbit.update();orbit.enableDamping=true
-   const end=new T.Vector3(10.7,-12.8,9.3)
+   const end=new T.Vector3(...pool.target)
    const pos=start.clone().multiplyScalar(dist).add(end)
    tween=null
    if(now||motion.matches){cam.position.copy(pos);orbit.target.copy(end);orbit.update()}
@@ -167,7 +213,7 @@ async function build(){
  orbit.addEventListener('start',()=>{held=true;tween=null;orbit.autoRotate=false})
  orbit.addEventListener('end',()=>{held=false;until=performance.now()+4800})
  document.querySelector('button').onclick=()=>reset()
- const labels=[[1.3,-1.4,12,'입수 구간'],[2,17.1,1.6,'얕은 수역'],[5,8.6,6.8,'플랫폼'],[10,16,7.4,'나무 구조물'],[16,6,14,'다이빙풀'],[36,13.72,13.12,'딥탱크']]
+ const labels=pool.labels
  const svg=document.querySelector('svg')
  const items=labels.map(([depth,x,z,title],i)=>{
    let label=document.createElement('div')
@@ -218,18 +264,40 @@ async function build(){
    dirty=false;gpu.render(scene,cam);annotate()
  }
  function sync(){cancelAnimationFrame(raf);if(!document.hidden&&visible)raf=requestAnimationFrame(frame)}
- new IntersectionObserver(([e])=>{visible=e.isIntersecting;sync()}).observe(box)
+ const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;sync()})
+ observer.observe(box)
  document.addEventListener('visibilitychange',sync)
  addEventListener('resize',resize)
- resize();status.remove();sync()
-
+ release=()=>{
+   observer.disconnect()
+   document.removeEventListener('visibilitychange',sync)
+   removeEventListener('resize',resize)
+   cancelAnimationFrame(raf)
+   orbit.dispose()
+   document.querySelector('button').onclick=null
+   disposeScene(scene)
+   gpu.renderLists.dispose()
+   gpu.clear()
+   canvas.remove()
+   svg.replaceChildren()
+   document.querySelector('article').replaceChildren()
+   release=null
+ }
+ resize();status.hidden=true;sync()
+ }catch{
+   if(controller.signal.aborted)return
+   release?.()
+   box.classList.add('static')
+   const image=new Image()
+   image.src=pool.poster
+   image.alt=pool.name+' 수심별 단면도'
+   status.textContent='3D를 불러올 수 없어 단면도를 표시합니다.'
+   status.append(image)
+ }
 }
-build().catch(error=>{
- console.error(error)
- box.classList.add('static')
- const image=new Image()
- image.src='/deepstation-preview.png'
- image.alt='딥스테이션 수심별 단면도'
- status.textContent='3D를 불러올 수 없어 단면도를 표시합니다.'
- status.append(image)
+picker.addEventListener('change',()=>{location.hash=picker.value})
+addEventListener('hashchange',build)
+addEventListener('pagehide',e=>{
+ if(!e.persisted){loading?.abort();release?.();gpu?.dispose()}
 })
+build()
