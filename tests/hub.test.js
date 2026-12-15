@@ -98,6 +98,30 @@ test('Hub menu, course shortcuts and reduced-motion gallery', () => {
   }
 })
 
+test('Pool controls follow swipes and jump directly to a selected facility', () => {
+  const dom = new JSDOM(html,{runScripts:'outside-only'})
+  const {window} = dom
+  try {
+    const track = window.document.querySelector('#pool-track')
+    Object.defineProperties(track, {clientWidth:{value:390},scrollWidth:{value:1070}})
+    Array.from(track.children).forEach((card,i) => Object.defineProperty(card,'offsetLeft',{value:31+i*340}))
+    window.matchMedia = () => ({matches:true,addEventListener(){}})
+    window.eval(readFileSync('public/hub.js','utf8'))
+    const dots = [...window.document.querySelectorAll('.pool-dots button')]
+    const active = () => dots.filter(dot => dot.getAttribute('aria-current') === 'true')
+    assert.equal(dots.length,3)
+    assert.deepEqual(active(),[dots[0]])
+    track.scrollLeft = 340
+    track.dispatchEvent(new window.Event('scroll'))
+    assert.deepEqual(active(),[dots[1]])
+    let destination
+    track.scrollTo = options => { destination = options }
+    dots[2].click()
+    assert.equal(destination.left,680)
+    assert.equal(destination.behavior,'instant')
+  } finally { window.close() }
+})
+
 test('Desktop cycles existing photos at five seconds', () => {
   const dom = new JSDOM(html,{url:'https://ocean-51.com/',runScripts:'outside-only',pretendToBeVisual:true})
   const {window}=dom

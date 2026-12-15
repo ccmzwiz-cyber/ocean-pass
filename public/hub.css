@@ -244,17 +244,26 @@ blockquote::before { content:"“" / ""; position:absolute; top:-21px; left:22px
  .pool-copy > span {font-size:12px; padding:10px}
  .pool-map {font-size:12px}
 }
+.pool-dots {display:none}
 @media(max-width:780px){
+ #locations .section {width:100%; padding-block:40px 26px}
+ #locations :is(.eyebrow,h2,.pool-intro) {margin-inline:6%}
  .pool-intro {font-size:14px}
- #locations .section {padding-block:40px}
- .pools {grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(6px,2vw,14px); margin-top:20px}
- .pool-card {display:flex; flex-direction:column; border-radius:12px; text-align:center}
- .pool-preview {height:auto; flex:1}
- .pool-preview img {aspect-ratio:1.22; object-fit:cover}
- .pool-copy {padding:0 clamp(4px,1.6vw,12px)}
- .pool-copy small,.pool-copy p,.pool-copy > span span {display:none}
- .pool-copy h3 {font-size:clamp(13px,4vw,19px); line-height:1.4; margin:10px -4px; overflow-wrap:anywhere}
- .pool-copy h3 span {display:block; font-size:clamp(12px,3.2vw,14px); color:var(--ice); margin-bottom:3px}
- .pool-copy > span {display:block; font-size:clamp(12px,3.2vw,14px); line-height:1.4; padding:9px 0}
- .pool-map {position:static; display:grid; place-items:center; min-height:44px; font-size:13px; padding:0}
+ .pools {
+   display:flex; gap:12px; margin-top:20px; padding-inline:max(8%, 50% - 230px);
+   overflow-x:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none;
+ }
+ .pools::-webkit-scrollbar {display:none}
+ .pool-card {flex:0 0 100%; scroll-snap-align:center; scroll-snap-stop:always}
+ .pool-copy {padding:16px clamp(14px,5vw,20px) 22px}
+ .pool-copy p {margin-bottom:15px}
+ .pool-map {bottom:22px; right:14px}
+ .pool-dots {display:flex; justify-content:center; margin-top:6px}
+ .pool-dots button {display:grid; place-items:center; width:44px; height:44px}
+ .pool-dots button::before {content:""; width:8px; height:8px; border-radius:8px; background:#ffffff70}
+ .pool-dots [aria-current="true"]::before {width:26px; background:var(--ice)}
+}
+@media(max-width:355px){
+ #locations :is(.eyebrow,h2,.pool-intro) {margin-inline:4.5%}
+ .pool-copy > span {padding-inline:12px}
 }

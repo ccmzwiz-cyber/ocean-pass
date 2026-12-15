@@ -81,6 +81,33 @@ reduced.addEventListener('change', () => {
 gallery.hidden = false
 syncPlayer()
 
+// Equal-width cards snap to the center, including the first and last card.
+const poolTrack = document.querySelector('#pool-track')
+const poolPager = document.querySelector('.pool-dots')
+const poolCards = [...poolTrack.children]
+const poolDots = poolCards.map(card => {
+  const dot = document.createElement('button')
+  dot.type = 'button'
+  dot.setAttribute('aria-label', card.querySelector('h3').textContent + ' 보기')
+  dot.setAttribute('aria-controls', poolTrack.id)
+  dot.addEventListener('click', () => {
+    poolTrack.scrollTo({
+      left:card.offsetLeft - poolCards[0].offsetLeft,
+      behavior:reduced.matches ? 'instant' : 'smooth'
+    })
+  })
+  poolPager.append(dot)
+  return dot
+})
+function syncPoolDots() {
+  const range = poolTrack.scrollWidth - poolTrack.clientWidth
+  const active = Math.round(poolTrack.scrollLeft * (poolDots.length - 1) / (range || 1))
+  poolDots.forEach((dot, index) => dot.setAttribute('aria-current', String(index === active)))
+}
+poolTrack.addEventListener('scroll', syncPoolDots, {passive:true})
+window.addEventListener('resize', syncPoolDots)
+syncPoolDots()
+
 const track = document.querySelector('#review-track')
 const pager = document.querySelector('.review-controls')
 const pages = track.querySelectorAll('.review-page')
