@@ -21,6 +21,16 @@
   ],
   "rewrites": [
     {
+      "source": "/robots.txt",
+      "has": [{ "type": "host", "value": "ocean-51.com" }],
+      "destination": "/seo/robots.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "has": [{ "type": "host", "value": "ocean-51.com" }],
+      "destination": "/seo/sitemap.xml"
+    },
+    {
       "source": "/(.*)",
       "has": [{ "type": "host", "value": "ocean-51.com" }],
       "destination": "/hub.html"

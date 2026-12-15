@@ -129,6 +129,7 @@ function disposeScene(scene){
  resources.forEach(resource=>resource.dispose())
  scene.clear()
 }
+const defaultTitle=document.title
 async function build(){
  loading?.abort()
  release?.()
@@ -137,7 +138,7 @@ async function build(){
  const id=Object.hasOwn(facilities,location.hash.slice(1))?location.hash.slice(1):'deepstation'
  const pool=facilities[id]
  picker.value=id
- document.title=pool.name+' · OCEAN 3D VIEW'
+ document.title=id==='deepstation'?defaultTitle:pool.city+' '+pool.name+' 3D 보기 | 디오션51'
  document.querySelector('h1').textContent=pool.name
  document.querySelector('header p').textContent='경기도 '+pool.city+'시 · '+(id==='osan'?'TSN':'실내 다이빙풀')
  document.querySelector('aside').textContent=id==='osan'?'모형 수심':'최대 수심'
