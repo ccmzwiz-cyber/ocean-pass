@@ -33,10 +33,13 @@ window.addEventListener('hashchange', openRate)
 openRate()
 
 const consultation = document.querySelector('#consult-dialog')
-document.querySelector('.consult').addEventListener('click', event => {
+function openConsultation(event) {
   if (!consultation.showModal) return
   event.preventDefault()
   consultation.showModal()
+}
+document.querySelectorAll('[aria-controls="consult-dialog"]').forEach(trigger => {
+  trigger.addEventListener('click', openConsultation)
 })
 consultation.addEventListener('click', event => {
   if (event.target === consultation) consultation.close()

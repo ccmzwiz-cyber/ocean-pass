@@ -4,18 +4,19 @@ import {readFileSync} from 'node:fs'
 import {JSDOM} from 'jsdom'
 
 const html = readFileSync('public/hub.html', 'utf8')
-test('Hub uses the supplied review photos in two groups, the company contacts and a 120px tab icon', () => {
+test('Hub uses the supplied review photos one per slide, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
   assert.equal(doc.querySelector('#courses').nextElementSibling.id, 'locations')
   assert.equal(doc.querySelector('#locations').nextElementSibling.id, 'reviews')
-  const groups = [...doc.querySelectorAll('#review-track .review-page')]
-  assert.deepEqual(groups.map(group => [...group.querySelectorAll('figure')].map(card => {
+  const pages = [...doc.querySelectorAll('#review-track > figure.review-page')]
+  assert.deepEqual(pages.map(card => {
     const image = card.querySelector('img')
     assert.ok(card.querySelector('img + blockquote').textContent.trim())
     const bytes = readFileSync('public' + image.src)
     assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [400,250])
     return image.src
-  })), [['/reviews/6.png','/reviews/3.png','/reviews/2.png'],['/reviews/5.png','/reviews/7.png','/reviews/8.png']])
+  }), ['/reviews/6.png','/reviews/3.png','/reviews/2.png','/reviews/5.png','/reviews/7.png','/reviews/8.png'])
+  assert.equal(doc.querySelector('.review-controls span').textContent, '1 / ' + pages.length)
   const icon = doc.querySelector('link[rel="icon"][sizes="120x120"]')
   const png = readFileSync('public' + icon.href)
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)], [120,120])
@@ -39,10 +40,16 @@ test('Hub prices, registration surcharges and destinations agree with Ocean Pass
   for (const link of doc.querySelectorAll('a[href^="#"]')) assert.ok(doc.getElementById(link.hash.slice(1)))
   for (const link of doc.querySelectorAll('#contact nav a')) assert.ok(app.includes(link.href))
   assert.equal(doc.querySelector('.book').href,'https://pass.ocean-51.com/')
-  for (const link of doc.querySelectorAll('.button:not(.ghost)')) {
-    assert.equal(link.href,'https://pass.ocean-51.com/courses')
-    assert.match(link.textContent,/강습 신청하기/)
-  }
+  assert.equal(doc.querySelector('.hero .button').href,'https://pass.ocean-51.com/courses')
+  assert.equal(doc.querySelector('#fees .schedule').href,'https://pass.ocean-51.com/courses')
+  assert.equal(doc.querySelector('#fees h2').textContent,'코스 요금')
+  assert.equal(doc.querySelectorAll('.rates details[open]').length,3)
+  assert.match(doc.querySelector('#freediving .license-note').textContent,/AIDA.*PADI.*[+]35,000원/)
+  assert.equal(doc.querySelector('#hy-fw th').innerHTML,'프리 Level 1+2 + 오픈 워터')
+  assert.equal(doc.querySelector('#hy-foad th').innerHTML,'프리 Level 1+2 + 오픈 워터<br>+어드밴스드')
+  assert.match(doc.querySelector('.fee-notes').textContent,/오산·용인[\s\S]*수원·성남/)
+  assert.equal(doc.querySelector('#contact .phone').href,'tel:050713978328')
+  assert.doesNotMatch(doc.body.textContent,/[↘↗↑↓←→]/)
 })
 
 test('Consultation, updated review, brand and linked policies are available', () => {
@@ -72,10 +79,14 @@ test('Hub menu, course shortcuts and reduced-motion gallery', () => {
     const dialog = doc.querySelector('dialog')
     dialog.showModal = () => { dialog.open = true }
     dialog.close = () => { dialog.open = false }
-    doc.querySelector('.consult').click()
-    assert.ok(dialog.open)
-    dialog.click()
-    assert.ok(!dialog.open)
+    for (const selector of ['.consult', '#about .line', '#fees .button']) {
+      const trigger = doc.querySelector(selector)
+      assert.equal(trigger.getAttribute('aria-controls'),dialog.id)
+      trigger.click()
+      assert.ok(dialog.open)
+      dialog.click()
+      assert.ok(!dialog.open)
+    }
     doc.querySelector('.menu').click()
     assert.equal(doc.querySelector('.menu').getAttribute('aria-expanded'),'true')
     doc.querySelector('#sections a').click()
