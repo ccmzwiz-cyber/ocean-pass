@@ -113,16 +113,33 @@ syncPoolDots()
 
 const track = document.querySelector('#review-track')
 const pager = document.querySelector('.review-controls')
-const pages = track.querySelectorAll('.review-page')
+const reviews = track.querySelectorAll('.review-page')
+const singleReview = window.matchMedia('(max-width:780px)')
 const pageNumber = pager.querySelector('b')
+const totalPages = pager.querySelector('.review-total')
 const [previous, next] = pager.querySelectorAll('button')
 
+function reviewCount() {
+  return Math.ceil(reviews.length / (singleReview.matches ? 1 : 3))
+}
 function reviewIndex() {
-  return Math.round(track.scrollLeft / (track.clientWidth || 1))
+  const max = track.scrollWidth - track.clientWidth
+  const fraction = Math.max(0, Math.min(1, track.scrollLeft / (max || 1)))
+  return Math.round(fraction * (reviewCount() - 1))
+}
+function syncReviews() {
+  const number = String(reviewIndex() + 1)
+  if (pageNumber.textContent !== number) pageNumber.textContent = number
+}
+function updateReviewLayout() {
+  totalPages.textContent = String(reviewCount())
+  syncReviews()
 }
 function moveReviews(step) {
-  const index = (reviewIndex() + step + pages.length) % pages.length
-  track.scrollTo({left:index * track.clientWidth, behavior:reduced.matches ? 'instant' : 'smooth'})
+  const count = reviewCount()
+  const index = (reviewIndex() + step + count) % count
+  const first = reviews[index * (singleReview.matches ? 1 : 3)]
+  track.scrollTo({left:first.offsetLeft - reviews[0].offsetLeft, behavior:reduced.matches ? 'instant' : 'smooth'})
 }
 function pageReviews(step) {
   moveReviews(step)
@@ -133,10 +150,9 @@ function pageReviews(step) {
 }
 previous.addEventListener('click', () => pageReviews(-1))
 next.addEventListener('click', () => pageReviews(1))
-track.addEventListener('scroll', () => {
-  const number = String(reviewIndex() + 1)
-  if (pageNumber.textContent !== number) pageNumber.textContent = number
-}, {passive:true})
+track.addEventListener('scroll', syncReviews, {passive:true})
+singleReview.addEventListener('change', updateReviewLayout)
+updateReviewLayout()
 track.addEventListener('keydown', event => {
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
   event.preventDefault()

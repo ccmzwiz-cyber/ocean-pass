@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {JSDOM} from 'jsdom'
 
 const html = readFileSync('public/hub.html', 'utf8')
-test('Hub uses the supplied review photos one per slide, the company contacts and a 120px tab icon', () => {
+test('Hub uses the supplied six review photos, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
   assert.equal(doc.querySelector('#courses').nextElementSibling.id, 'locations')
   assert.equal(doc.querySelector('#locations').nextElementSibling.id, 'reviews')
@@ -149,6 +149,40 @@ test('Desktop cycles existing photos at five seconds', () => {
       advance()
     }
     assert.ok(images[0].classList.contains('active'))
+  } finally {window.close()}
+})
+
+test('Review controls page by three on desktop and by one on mobile', () => {
+  const dom = new JSDOM(html,{runScripts:'outside-only'})
+  const {window} = dom
+  const doc = window.document
+  try {
+    let resize
+    const breakpoint = {matches:false,addEventListener(type,fn){resize=fn}}
+    window.matchMedia = query => query === '(max-width:780px)' ? breakpoint : {matches:true,addEventListener(){}}
+    const track = doc.getElementById('review-track')
+    Object.defineProperties(track, {clientWidth:{value:300},scrollWidth:{get:()=>breakpoint.matches?1800:624}})
+    Array.from(track.children).forEach((card,i) => Object.defineProperty(card,'offsetLeft',{get:()=>i*(breakpoint.matches?300:108)}))
+    track.scrollTo = ({left}) => {
+      track.scrollLeft = left
+      track.dispatchEvent(new window.Event('scroll'))
+    }
+    window.eval(readFileSync('public/hub.js','utf8'))
+    const next = doc.querySelector('.review-controls button:last-child')
+    const counter = doc.querySelector('.review-controls span')
+    assert.equal(counter.textContent,'1 / 2')
+    next.click()
+    assert.equal(track.scrollLeft,324)
+    assert.equal(counter.textContent,'2 / 2')
+    next.click()
+    assert.equal(track.scrollLeft,0)
+    breakpoint.matches = true
+    resize()
+    assert.equal(counter.textContent,'1 / 6')
+    next.click()
+    assert.equal(track.scrollLeft,300)
+    assert.equal(counter.textContent,'2 / 6')
+    assert.match(doc.querySelector('.contact-row a[href^="mailto:"]').parentElement.previousElementSibling.textContent,/운영시간/)
   } finally {window.close()}
 })
 
