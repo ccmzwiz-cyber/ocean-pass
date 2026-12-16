@@ -21,6 +21,12 @@
   ],
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "ocean-pass.vercel.app" }],
+      "destination": "https://pass.ocean-51.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "ocean-pass.vercel.app" }],
       "destination": "https://pass.ocean-51.com/:path*",
