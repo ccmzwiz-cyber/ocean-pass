@@ -61,3 +61,58 @@ test('crawler files precede the hub fallback only on the brand domain and cover 
   assert.equal(xml.documentElement.namespaceURI,'http://www.sitemaps.org/schemas/sitemap/0.9')
   assert.deepEqual(Array.from(xml.querySelectorAll('urlset > url > loc'),n=>n.textContent).sort(),pages.map(p=>p.url).sort())
 })
+
+test('short Naver snippets and unique headings on all public pages', () => {
+  for (const {doc,url} of pages) {
+    assert.ok([...doc.title].length <= 15,url)
+    assert.ok([...doc.querySelector('meta[name=description]').content].length <= 45,url)
+    assert.equal(doc.querySelectorAll('h1').length,1,url)
+  }
+})
+
+test('course pages link from home and RSS and show the same rates as the verified hub', () => {
+  const home = pages.find(p=>p.url === origin+'/').doc
+  const graph = doc=>JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph']
+  const org = graph(home).find(x=>x['@type']==='EducationalOrganization')
+  assert.ok(home.body.textContent.includes(org.telephone))
+  assert.ok(home.body.textContent.includes(org.address.streetAddress))
+  for (const link of org.sameAs) assert.ok(home.querySelector('a[href="'+link+'"]'))
+  assert.equal(home.querySelector('link[type="application/rss+xml"]').href,origin+'/rss.xml')
+  const feed = new JSDOM(read('public/seo/rss.xml'),{contentType:'application/xml'}).window.document
+  const links = [...home.querySelectorAll('.course-guides a')].map(a=>a.href)
+  assert.equal(new Set(links).size,3)
+  assert.deepEqual([...feed.querySelectorAll('item > link')].map(n=>n.textContent),links)
+  for (const url of links) {
+    const {doc} = pages.find(p=>p.url===url)
+    const course = graph(doc).find(x=>x['@type']==='Course')
+    assert.equal(course.url,url)
+    assert.equal(course.name,doc.querySelector('h1').textContent)
+    assert.equal(course.provider['@id'],org['@id'])
+    const table = doc.querySelector('table')
+    assert.equal(table.outerHTML,home.querySelector('table[aria-label="'+table.getAttribute('aria-label')+'"]').outerHTML)
+    assert.ok(doc.querySelector('a[href="https://pass.ocean-51.com/courses"]'))
+  }
+})
+
+test('canonical domain excludes catch-all while reservation SPA keeps its routes', () => {
+  const {rewrites,redirects}=JSON.parse(read('vercel.json'))
+  const host=[{type:'host',value:'ocean-51.com'}]
+  const root=rewrites.find(r=>r.source==='/')
+  assert.deepEqual(root.has,host)
+  assert.equal(root.destination,'/hub.html')
+  const fallback=rewrites.filter(r=>r.source==='/(.*)')
+  assert.equal(fallback.length,1)
+  assert.deepEqual(fallback[0].missing,host)
+  assert.equal(fallback[0].destination,'/pass.html')
+  for (const source of ['/hub.html','/index.html']) {
+    const redirect=redirects.find(r=>r.source===source)
+    assert.deepEqual(redirect.has,host)
+    assert.equal(redirect.destination,'/')
+    assert.ok(redirect.permanent)
+  }
+  for (const name of ['rss.xml','sitemap.xml','robots.txt']) {
+    const route=rewrites.find(r=>r.source==='/'+name)
+    assert.deepEqual(route.has,host)
+    assert.equal(route.destination,'/seo/'+name)
+  }
+})

@@ -1,0 +1,32 @@
+.guide {padding-top:var(--bar)}
+.guide-intro {background:var(--ink); color:white; position:relative; isolation:isolate}
+.guide-intro img,.guide-intro:after {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 45%; z-index:-2}
+.guide-intro:after {content:""; background:linear-gradient(90deg,#03112bf7,#03112bba 48%,#03112b18); z-index:-1}
+.guide-intro .wrap {padding-block:clamp(54px,7vw,104px)}
+.guide-intro .eyebrow {color:var(--ice)}
+.guide-intro h1 {font-size:clamp(32px,4.35vw,68px); text-wrap:balance}
+.guide-intro p:last-child {max-width:37em; margin-top:22px; color:#f1f7ff; font-size:clamp(16px,1.4vw,20px)}
+.guide-content {display:grid; grid-template-columns:minmax(0,1.85fr) minmax(255px,1fr); gap:7%; padding-block:clamp(40px,5vw,80px); align-items:start}
+.guide-content h2 {font-size:clamp(23px,2vw,32px); margin-bottom:14px}
+.guide-content p {color:#374966}
+.guide-content section+section {margin-top:34px; border-top:1px solid var(--line); padding-top:30px}
+.guide-content tr th:first-child {text-align:left}
+.guide-content thead {background:#f3f6fc}
+.guide-content tbody td:first-of-type {color:var(--blue); font-weight:700}
+.guide-content aside {position:sticky; top:calc(var(--bar) + 20px); padding:clamp(20px,2.2vw,32px); background:#f3f6fc; border-radius:18px}
+.guide-content aside .button {width:100%; justify-content:center; margin:20px 0 12px}
+.guide-content aside .line {display:block; width:fit-content; margin:auto}
+.guide-content aside p,.guide table+p {font-size:15px}
+.guide-content nav {margin-top:22px; padding-top:16px; border-top:1px solid var(--line)}
+.guide-content nav a {display:block; padding:6px 0; font-size:15px; font-weight:bold}
+.guide-content nav a:hover {color:var(--blue)}
+.guide-foot {padding-block:26px; font-size:14px}
+.guide-foot .wrap {display:flex; gap:8px 22px; flex-wrap:wrap}
+@media(max-width:850px) {
+  .guide-content {grid-template-columns:100%; gap:32px}
+  .guide-intro:after {background:linear-gradient(0deg,#02112def,#02112d75)}
+  .guide-content aside {position:static}
+  .guide-content th,.guide-content td {padding:12px 3px}
+  .guide-content th {word-break:normal}
+  .guide-intro img {object-position:70% center}
+}

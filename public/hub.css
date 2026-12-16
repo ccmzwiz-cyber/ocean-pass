@@ -292,3 +292,8 @@ blockquote::before { content:"“" / ""; position:absolute; top:-21px; left:22px
  #locations :is(.eyebrow,h2,.pool-intro) {margin-inline:4.5%}
  .pool-copy > span {padding-inline:12px}
 }
+
+.cards img {height:auto}
+.course-guides {display:flex; flex-wrap:wrap; gap:10px 26px; margin-top:16px}
+.course-guides a {color:var(--blue); font-size:15px; font-weight:700; padding:6px 0; text-decoration:underline; text-underline-offset:5px}
+.course-guides a:hover {color:var(--ink)}

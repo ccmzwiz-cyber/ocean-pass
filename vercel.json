@@ -19,6 +19,20 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/hub.html",
+      "has": [{ "type": "host", "value": "ocean-51.com" }],
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "ocean-51.com" }],
+      "destination": "/",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/robots.txt",
@@ -31,12 +45,18 @@
       "destination": "/seo/sitemap.xml"
     },
     {
-      "source": "/(.*)",
+      "source": "/rss.xml",
+      "has": [{ "type": "host", "value": "ocean-51.com" }],
+      "destination": "/seo/rss.xml"
+    },
+    {
+      "source": "/",
       "has": [{ "type": "host", "value": "ocean-51.com" }],
       "destination": "/hub.html"
     },
     {
       "source": "/(.*)",
+      "missing": [{ "type": "host", "value": "ocean-51.com" }],
       "destination": "/pass.html"
     }
   ]
