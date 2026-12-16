@@ -36,7 +36,7 @@ test('DB migrations, roles, debits, charge approvals and reservation invariants'
   grant usage on schema auth to authenticated;
   grant select,insert,update,delete on all tables in schema public to authenticated;
   `)
-  for(const file of ['supabase/20261213_v1_applied.sql','supabase/migrations/202612130002_ocean51.sql','supabase/migrations/202612130003_ocean51.sql']) await exec(readFileSync(file,'utf8'))
+  for(const file of ['supabase/20261213_v1_applied.sql','supabase/migrations/202612130002_ocean51.sql','supabase/migrations/202612130003_ocean51.sql','supabase/migrations/202612160001_managers.sql']) await exec(readFileSync(file,'utf8'))
   await exec(`insert into trainings values ('${a}',0,'[]','Dive','2099-02-12',2,true,false,'site');
   set role authenticated;
   insert into members(auth_user_id,nickname,ocean_pass,service_pass,granted_courses) values('${a}','',0,4,'[]')
@@ -144,6 +144,14 @@ test('DB migrations, roles, debits, charge approvals and reservation invariants'
   await exec(`select o51_finish_lesson('${missed}','no_show')`)
   assert.deepEqual(await bal(),{sp:0,op:prior.op+1})
   await assert.rejects(exec(`select o51_finish_lesson('${missed}','no_show')`),/no rows/)
+  await exec(`set test.uid='${a}'; select o51_set_manager('${b}',true); set test.admin='no'; set test.uid='${b}'`)
+  assert.equal((await one('select is_ocean51_admin() as allowed')).allowed,true)
+  await exec(`select adjust_member_passes_atomic('${a}',5,0,null)`)
+  assert.equal((await one('select o51_manager_ids() as ids')).ids,null)
+  await assert.rejects(exec(`select o51_set_manager('${a}',true)`),/관리자/)
+  await assert.rejects(exec('delete from o51_managers'),/permission denied/)
+  await exec(`set test.admin='yes'; set test.uid='${a}'; select o51_set_manager('${b}',false); set test.admin='no'; set test.uid='${b}'`)
+  await assert.rejects(exec(`select adjust_member_passes_atomic('${a}',5,0,null)`),/관리자/)
   await exec('set role anon')
   await assert.rejects(exec("select ocean51_history_20261213.expire_sp()"),/permission denied/)
   await exec("select * from o51_lesson_slots()")

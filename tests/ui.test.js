@@ -103,7 +103,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   await tick()
   assert.match(text(),/Google로 로그인/)
   const header=()=>d.querySelector('header').textContent
-  assert.equal(header(),'THE OCEAN 51디오션51')
+  assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.')
   await click('코스등록')
   assert.match(text(),/가능한 일정과 코스 둘러 보기🌊/)
   assert.match(text(),/상담 시간: 06시~24시/)
@@ -136,7 +136,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.match(text(),/모두 사라집니다/)
   await click('취소')
   await click('닫기')
-  assert.equal(header(),'THE OCEAN 51디오션51')
+  assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.')
   assert.doesNotMatch(text(),/@example.test|1 OP 사용/)
   assert.match(text(),/17:00 · 1 OP/)
   await click('로그북')

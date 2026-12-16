@@ -6,8 +6,8 @@ import {JSDOM} from 'jsdom'
 const html = readFileSync('public/hub.html', 'utf8')
 test('Hub uses the supplied six review photos, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
-  assert.equal(doc.querySelector('#courses').nextElementSibling.id, 'locations')
-  assert.equal(doc.querySelector('#locations').nextElementSibling.id, 'reviews')
+  assert.equal(doc.querySelector('.hero').nextElementSibling.id, 'locations')
+  assert.equal(doc.querySelector('#locations').nextElementSibling.id, 'about')
   const pages = [...doc.querySelectorAll('#review-track > figure.review-page')]
   assert.deepEqual(pages.map(card => {
     const image = card.querySelector('img')

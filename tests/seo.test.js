@@ -56,7 +56,7 @@ test('crawler files precede the hub fallback only on the brand domain and cover 
     assert.equal(rule.destination,'/seo/'+name)
     return read('public'+rule.destination)
   }
-  assert.equal(resource('robots.txt').trim(),'User-agent: *\nAllow: /\n\nSitemap: '+origin+'/sitemap.xml')
+  assert.equal(resource('robots.txt').replaceAll('\r\n','\n').trim(),'User-agent: *\nAllow: /\n\nSitemap: '+origin+'/sitemap.xml')
   const xml = new JSDOM(resource('sitemap.xml'),{contentType:'application/xml'}).window.document
   assert.equal(xml.documentElement.namespaceURI,'http://www.sitemaps.org/schemas/sitemap/0.9')
   assert.deepEqual(Array.from(xml.querySelectorAll('urlset > url > loc'),n=>n.textContent).sort(),pages.map(p=>p.url).sort())

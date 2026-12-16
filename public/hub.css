@@ -83,8 +83,12 @@ h3 { font-size:clamp(22px,2vw,29px); letter-spacing:-.05em; margin:7px 0 }
 .cards p { flex:1; margin-bottom:24px }
 .cards strong,#contact nav a { display:flex; align-items:center; justify-content:space-between }
 .cards strong { padding-top:17px; border-top:1px solid var(--line); color:var(--blue) }
-.cards a[href="#hybrid"] {border-color:#0856d9; background:linear-gradient(140deg,#064fc5,#082665); color:white; box-shadow:0 10px 26px #083e9b26}
-.cards a[href="#hybrid"] small {color:#9ee6ff}
+.cards a[href="#hybrid"] {border-color:#304263; background:#101d3a; color:white; box-shadow:0 10px 26px #083e9b26}
+.cards a[href="#hybrid"] small {color:#9ee6ff; align-self:flex-start; font-size:18px; font-weight:900}
+.cards a[href="#hybrid"] p b {display:block; color:white}
+@supports (background-clip:text) {
+  .cards a[href="#hybrid"] small {background-image:linear-gradient(105deg,#d1ffdb,#8fe8ff 48%,#d7baff); background-clip:text; color:transparent}
+}
 .cards a[href="#hybrid"] p {color:#e4efff}
 .cards a[href="#hybrid"] strong {border-color:#ffffff52; color:white}
 .note { margin-top:20px; font-size:14px }
@@ -246,7 +250,9 @@ blockquote::before { content:"“" / ""; position:absolute; top:-21px; left:22px
 @media(max-width:800px) {
   .company p { text-align:center; gap:0 9px; margin:5px 0; font-size:clamp(11px,3vw,13px); word-break:keep-all }
   .company .owner,.company span+span::before { display:none }
-  .contact-row > :first-child,.contact-row .mobile-owner { display:block; flex-basis:100% }
+  .company .mobile-owner { display:block }
+  .company .contact-row { display:grid; grid-template-columns:auto auto; justify-items:center }
+  .company .contact-row > :nth-child(n+3) { grid-column:1/-1 }
 }
 @media(min-width:801px) { .gallery {display:none} }
 @media(min-width:801px){.photos img,.photos img:last-child{object-position:center 46%}.hero::after{background:linear-gradient(0deg,#020924db,transparent 75%),linear-gradient(90deg,#010724a8,transparent 75%)}}

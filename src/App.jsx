@@ -78,6 +78,25 @@ function SlotBadge({state}) {
   );
 }
 
+function PassInput({label, value, onChange}) {
+  return (
+    <div className="min-w-0 text-xs">
+      <label>{label}
+        <input type="number" min="0" value={value} onChange={event => onChange(event.target.value)}
+          className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-center font-black" />
+      </label>
+      <div className="grid grid-cols-4 gap-1 mt-1">
+        {[5,10,-5,-10].map(delta => (
+          <button key={delta} type="button" className="rounded bg-slate-700 py-2 font-bold"
+            onClick={() => onChange(amount => String(Math.max(0, Number(amount) + delta)))}>
+            {delta > 0 ? '+' : ''}{delta}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const gradeLabel = grade => grade === 'regular' ? '정회원' : grade === 'associate' ? '준회원' : '등급 미지정';
 const accountKey = (id, field) => 'ocean51_v3_' + id + '_' + field;
 const CAFE_COMMUNITY_URL = 'https://cafe.naver.com/theocean51';
@@ -106,6 +125,7 @@ const VENUES = [
 ];
 
 const COURSE_COIN_PRESETS = [
+  { id: 'manual', label: '직접 입력', op: 0, sp: 0 },
   { id: 'preset-fd-lv1', label: '프리다이빙 Level 1', op: 1, sp: 1 },
   { id: 'preset-fd-lv2', label: '프리다이빙 Level 2', op: 2, sp: 1 },
   { id: 'preset-fd-lv12', label: '★ 프리다이빙 Level 1+2', op: 3, sp: 2 },
@@ -281,11 +301,14 @@ export default function App() {
 }
 
 function OceanApp({authUser}) {
+  const [lessonClock, setLessonClock] = useState(Date.now);
   const [today, setToday] = useState(todayInSeoul);
   const [TODAY_YEAR, TODAY_MONTH, TODAY_DAY] = today.split('-').map(Number);
   const TODAY_DATE_KEY = today;
   const userId = authUser?.id;
   const [ready, setReady] = useState(false);
+  const [managerIds, setManagerIds] = useState(null);
+  const [showPastLessons, setShowPastLessons] = useState(false);
   const [isDesignatedAdminAccount, setAdmin] = useState(false);
   const authLoading = authUser === undefined || Boolean(userId && !ready);
   const isLoggedInSession = Boolean(userId && ready);
@@ -330,11 +353,11 @@ function OceanApp({authUser}) {
   const [members, setMembers] = useState([]);
   const [memberGrade, setMemberGrade] = useState(null);
   const [selectedMemberId, setSelectedMemberId] = useState('');
-  const [selectedPresetId, setSelectedPresetId] = useState(COURSE_COIN_PRESETS[2].id);
-  const [grantOpInput, setGrantOpInput] = useState(String(COURSE_COIN_PRESETS[2].op));
-  const [grantSpInput, setGrantSpInput] = useState(String(COURSE_COIN_PRESETS[2].sp));
-  const [deductOpInput, setDeductOpInput] = useState('1');
-  const [deductSpInput, setDeductSpInput] = useState('1');
+  const [selectedPresetId, setSelectedPresetId] = useState(COURSE_COIN_PRESETS[0].id);
+  const [grantOpInput, setGrantOpInput] = useState(String(COURSE_COIN_PRESETS[0].op));
+  const [grantSpInput, setGrantSpInput] = useState(String(COURSE_COIN_PRESETS[0].sp));
+  const [deductOpInput, setDeductOpInput] = useState('0');
+  const [deductSpInput, setDeductSpInput] = useState('0');
   const [openAdminCoinBox, setOpenAdminCoinBox] = useState(false);
 
   const [chargeRequests, setChargeRequests] = useState([]);
@@ -533,19 +556,27 @@ function OceanApp({authUser}) {
     let initial = true;
     let version = 0;
     let timer;
-    let admin = false;
+
     const refresh = async () => {
       const request = ++version;
       try {
         const closures = await supabase.rpc('o51_lesson_slots');
         if (!active || request !== version) return;
         if (closures.error) throw closures.error;
-        if (initial && userId) {
+        let admin = false;
+        let delegated = null;
+        if (userId) {
           const { data, error } = await supabase.rpc('is_ocean51_admin');
           if (error) throw error;
           admin = data === true;
           if (!active || request !== version) return;
-          await ensureMemberCloud(authUser);
+          if (admin) {
+            const result = await supabase.rpc('o51_manager_ids');
+            // Older installations support admin access before delegation is enabled.
+            if (result.error && result.error.code !== 'PGRST202') throw result.error;
+            if (Array.isArray(result.data)) delegated = result.data;
+          }
+          if (initial) await ensureMemberCloud(authUser);
         }
         const [sessions, trips, list, reservations, inquiries, charges, logs, history] = await Promise.all([
           fetchTrainingsCloud(), fetchToursCloud(),
@@ -571,6 +602,7 @@ function OceanApp({authUser}) {
             detail: '잔여 ' + row.op_balance + ' OP / ' + row.sp_balance + ' SP',
             time: new Date(row.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
           })));
+          setManagerIds(delegated);
           setAdmin(admin);
           if (!admin) setRoleView('student');
           setMembers(list.filter(visible));
@@ -605,7 +637,7 @@ function OceanApp({authUser}) {
     reload.current = schedule;
     refresh();
     const unsubscribe = userId ? subscribeOcean51Realtime(authUser, schedule) : null;
-    const onFocus = () => { setToday(todayInSeoul()); schedule(); };
+    const onFocus = () => { setToday(todayInSeoul()); setLessonClock(Date.now()); schedule(); };
     window.addEventListener('focus', onFocus);
     const interval = setInterval(() => {
       if (!document.hidden && !saving.current) onFocus();
@@ -761,6 +793,16 @@ function OceanApp({authUser}) {
 
   const spentOpSlots = Math.max(0, Math.min(3, 3 - oceanPass));
   const consecutiveDiscountPct = Math.min(10, servicePass * 5);
+
+  const lessonEnded = booking => {
+    if (booking.date !== today) return booking.date < today;
+    const endHour = {'slot-1':13, 'slot-2':17}[booking.slotId];
+    return endHour && lessonClock >= Date.parse(today + 'T' + endHour + ':00:00+09:00');
+  };
+  const lessonApplications = bookings.filter(b => ['freediving','scuba','hybrid'].includes(b.category));
+  const pastLessons = lessonApplications.filter(lessonEnded);
+  const newLessons = lessonApplications.filter(b => !lessonEnded(b) && ['approved','pending'].includes(b.status));
+  const visibleLessons = showPastLessons ? pastLessons : newLessons;
 
   const getSlotObj = (slotId) => TIME_SLOTS.find((s) => s.id === slotId) || TIME_SLOTS[0];
   const getVenueObj = (venueId) => VENUES.find((v) => v.id === venueId) || VENUES[0];
@@ -965,7 +1007,7 @@ function OceanApp({authUser}) {
     if (![addOp,addSp].every(Number.isSafeInteger) || !(addOp || addSp)) return setGuestNotice('지급 개수를 정수로 입력해 주세요.');
     const preset = COURSE_COIN_PRESETS.find((p) => p.id === selectedPresetId) || COURSE_COIN_PRESETS[0];
     const note = preset.label + ' (+' + addOp + 'OP/+' + addSp + 'SP)';
-    applyMember(await adjustMemberPassesAtomicCloud(selectedMemberId, addOp, addSp, note));
+    applyMember(await adjustMemberPassesAtomicCloud(selectedMemberId, addOp, addSp, preset.id === 'manual' ? null : note));
     notifyPassChange('코스 지급', note);
     popBbyong('approve', e, 'grant-course-coins-btn');
   });
@@ -1508,6 +1550,15 @@ function OceanApp({authUser}) {
   const activeAdminMember = members.find((m) => m.id === selectedMemberId) || members[0];
   const activeAdminMemberGrade = activeAdminMember?.grade;
 
+  const isManager = managerIds?.includes(activeAdminMember?.id);
+  const toggleManager = action(async () => {
+    if (!activeAdminMember || !managerIds || activeAdminMember.authUserId === userId) return;
+    const name = activeAdminMember.nickname || activeAdminMember.email;
+    if (!window.confirm(name + ' 계정의 메니져 권한을 ' + (isManager ? '해제' : '위임') + '하시겠습니까?')) return;
+    const {error} = await supabase.rpc('o51_set_manager', {p_id:activeAdminMember.id, p_enabled:!isManager});
+    if (error) throw error;
+  });
+
   const renderAdminCoinBox = () => (
     <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3 space-y-2">
       <button
@@ -1528,7 +1579,7 @@ function OceanApp({authUser}) {
           >
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                [{gradeLabel(m.grade)}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} OP / {m.servicePass ?? 0} SP
+                [{managerIds?.includes(m.id) ? '메니져' : gradeLabel(m.grade)}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} OP / {m.servicePass ?? 0} SP
               </option>
             ))}
           </select>
@@ -1570,6 +1621,12 @@ function OceanApp({authUser}) {
                 >
                   정회원 전환
                 </button>
+                {managerIds && activeAdminMember.authUserId !== userId && (
+                  <button type="button" onClick={toggleManager}
+                    className="col-span-2 rounded-lg bg-cyan-900 text-cyan-100 py-2 text-xs font-bold">
+                    {isManager ? '메니져 해제' : '메니져 위임'}
+                  </button>
+                )}
               </div>
               <div className="border-t border-slate-700 pt-2 text-[11px] text-slate-300">
                 <label htmlFor="course-end" className="font-bold text-white">강습 종료일 등록</label>
@@ -1602,15 +1659,15 @@ function OceanApp({authUser}) {
             ))}
           </select>
           <div className="grid grid-cols-2 gap-2">
-            <input type="number" min="0" value={grantOpInput} onChange={(e) => setGrantOpInput(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-xs text-center text-amber-300 font-black" />
-            <input type="number" min="0" value={grantSpInput} onChange={(e) => setGrantSpInput(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-xs text-center text-sky-300 font-black" />
+            <PassInput label="지급 OP" value={grantOpInput} onChange={setGrantOpInput} />
+            <PassInput label="지급 SP" value={grantSpInput} onChange={setGrantSpInput} />
           </div>
           <button type="button" onClick={handleGrantCourseCoins} className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
             코인 지급
           </button>
           <div className="grid grid-cols-2 gap-2 pt-1">
-            <input type="number" min="0" value={deductOpInput} onChange={(e) => setDeductOpInput(e.target.value)} className="bg-slate-950 border border-amber-400/30 rounded-xl px-2 py-1 text-xs text-center text-amber-200 font-black" />
-            <input type="number" min="0" value={deductSpInput} onChange={(e) => setDeductSpInput(e.target.value)} className="bg-slate-950 border border-sky-400/30 rounded-xl px-2 py-1 text-xs text-center text-sky-200 font-black" />
+            <PassInput label="차감 OP" value={deductOpInput} onChange={setDeductOpInput} />
+            <PassInput label="차감 SP" value={deductSpInput} onChange={setDeductSpInput} />
           </div>
           <button type="button" onClick={handleDeductMemberCoins} className="w-full py-1.5 rounded-xl bg-rose-500/20 text-rose-200 border border-rose-500/40 font-black text-xs">
             패스 차감
@@ -1744,20 +1801,18 @@ function OceanApp({authUser}) {
       ))}
 
       <div className="w-full max-w-md min-h-screen bg-[#0B192C] flex flex-col relative shadow-2xl border-x border-slate-800">
-        <header className={`px-4 py-3 flex items-center border-b border-slate-800/80 bg-[#0B192C]/95 sticky top-0 z-20 ${isDesignatedAdminAccount ? 'justify-between' : 'justify-center'}`}>
-          <div>
-            <h1 className="text-base sm:text-lg font-black tracking-wider leading-tight text-cyan-300">
-              <a href="https://ocean-51.com/" className="flex items-center gap-2" aria-label="디오션51 홈페이지로 이동">
-                <img src="/dolphin-white.png" width="40" height="22" alt="" />THE OCEAN 51
-              </a>
-            </h1>
-            <p className="ml-12 mt-1 text-[11px] leading-none font-bold tracking-widest text-slate-300">디오션51</p>
-          </div>
+        <header className="px-4 py-3 text-center border-b border-slate-800/80 bg-[#0B192C]/95 sticky top-0 z-20">
+          <h1 className="text-base sm:text-lg font-black tracking-wider leading-tight text-cyan-300">
+            <a href="https://ocean-51.com/" aria-label="디오션51 홈페이지로 이동">THE OCEAN 51</a>
+          </h1>
+          {roleView === 'student' && (
+            <p className="mt-2 text-[11px] font-bold text-slate-300">디오션51 전용 예약 화면으로 이동 되었습니다.</p>
+          )}
           {isDesignatedAdminAccount && (
             <button
               type="button"
               onClick={handleRoleSwitchClick}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold border transition ${roleView === 'admin' ? 'bg-amber-300 text-slate-950 border-amber-200' : 'bg-slate-800 text-cyan-300 border-slate-700'}`}
+              className={`block ml-auto mt-1 min-[400px]:absolute min-[400px]:top-1 min-[400px]:right-2 px-2 py-1.5 rounded-full text-[11px] font-extrabold border transition ${roleView === 'admin' ? 'bg-amber-300 text-slate-950 border-amber-200' : 'bg-slate-800 text-cyan-300 border-slate-700'}`}
             >
               {roleView === 'student' ? '🛡️ 관리자 화면' : '🤿 수강생 화면'}
             </button>
@@ -1817,13 +1872,22 @@ function OceanApp({authUser}) {
               {roleView === 'admin' && (
                 <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3.5 space-y-2.5">
                   <div className="text-xs font-black text-amber-300">🛡️ 강습 신청자 승인</div>
-                  {activeBookings.length === 0 ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {[false,true].map(past => (
+                      <button key={String(past)} type="button" aria-pressed={showPastLessons === past}
+                        onClick={() => setShowPastLessons(past)}
+                        className="rounded-lg py-2 text-xs font-bold bg-slate-800 aria-pressed:bg-amber-300 aria-pressed:text-slate-950">
+                        {past ? "지난 강습" : "신규 강습 신청"} ({past ? pastLessons.length : newLessons.length})
+                      </button>
+                    ))}
+                  </div>
+                  {visibleLessons.length === 0 ? (
                     <div className="text-[11px] text-slate-400">접수된 신청이 없습니다.</div>
                   ) : (
-                    activeBookings.map((item) => (
+                    visibleLessons.map((item) => (
                       <div key={item.id} className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 text-[11px]">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-black text-white">{item.applicantName || '회원'} · {item.customTitle}</span>
+                          <span className="font-black text-white">{item.date} · {item.applicantName || '회원'} · {item.customTitle}</span>
                           {renderStatusBadge(item.status)}
                         </div>
                         {item.status === 'pending' && (
@@ -2765,7 +2829,7 @@ function OceanApp({authUser}) {
                         ))}
                       </div>
                       <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] space-y-0.5">
-                        <div className="font-black text-white">{federation} · {activeLevelObj.level}</div>
+                        <div className="font-black text-white">{federation !== 'AIDA' && federation + ' · '}{activeLevelObj.level}</div>
                         <div className="text-slate-300">CWT: <strong className="text-sky-300">{activeLevelObj.cwtPass}</strong> · STA: <strong className="text-sky-300">{activeLevelObj.staLabel}</strong> · DYN: <strong className="text-sky-300">{activeLevelObj.dynLabel}</strong></div>
                       </div>
                     </div>
