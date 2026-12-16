@@ -85,8 +85,8 @@ function PassInput({label, value, onChange}) {
         <input type="number" min="0" value={value} onChange={event => onChange(event.target.value)}
           className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-center font-black" />
       </label>
-      <div className="grid grid-cols-4 gap-1 mt-1">
-        {[5,10,-5,-10].map(delta => (
+      <div className="grid grid-cols-3 gap-1 mt-1">
+        {[1,5,10,-1,-5,-10].map(delta => (
           <button key={delta} type="button" className="rounded bg-slate-700 py-2 font-bold"
             onClick={() => onChange(amount => String(Math.max(0, Number(amount) + delta)))}>
             {delta > 0 ? '+' : ''}{delta}
@@ -779,6 +779,8 @@ function OceanApp({authUser}) {
       return acc;
     }, {});
 
+  const upcomingTrainings = trainings.filter(tr => tr.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date));
   const trainingDateMap = trainings
     .filter((tr) => tr.isOpen)
     .reduce((acc, tr) => {
@@ -1722,10 +1724,10 @@ function OceanApp({authUser}) {
               className={`h-8 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition ${
                 isDisabledForStudent
                   ? 'bg-slate-900/40 text-slate-600 border border-slate-800/50 cursor-not-allowed opacity-50'
+                  : hasTraining
+                  ? `bg-emerald-300 text-slate-950 font-black ${isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-slate-950' : ''}`
                   : isSelected
                   ? 'bg-cyan-400 text-slate-950 font-black'
-                  : hasTraining
-                  ? 'bg-teal-700 text-white border border-teal-200'
                   : isToday
                   ? 'bg-violet-500/30 text-violet-100 border border-violet-300/70'
                   : 'bg-slate-800/45 text-slate-200 hover:bg-slate-800'
@@ -1736,7 +1738,7 @@ function OceanApp({authUser}) {
                 {dayStates.includes('pending') && <span aria-label="강습 신청 중" className="w-1.5 h-1.5 rounded-full bg-amber-300" />}
                 {dayStates.includes('approved') && <span aria-label="예약 마감 시간대 있음" className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
                 {!isDisabledForStudent && ((hasBooking && !dayStates.length) || hasTraining || hasTour) && (
-                  <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-slate-950' : 'bg-emerald-400'}`} />
+                  <span className={`w-1 h-1 rounded-full ${isSelected || hasTraining ? 'bg-slate-950' : 'bg-emerald-400'}`} />
                 )}
               </div>
             </button>
@@ -1746,6 +1748,7 @@ function OceanApp({authUser}) {
       <div className="flex justify-center gap-3 text-[10px] font-bold text-slate-200">
         <span><span className="text-amber-300">●</span> 강습 신청 중</span>
         <span><span className="text-rose-400">●</span> 예약 마감 시간대 있음</span>
+        <span><span className="text-emerald-300">■</span> 정기 트레이닝</span>
       </div>
     </div>
   );
@@ -1904,6 +1907,26 @@ function OceanApp({authUser}) {
                     ))
                   )}
                 </div>
+              )}
+
+              {roleView === 'admin' && (
+                <section className="rounded-2xl border border-emerald-400/40 bg-slate-900/95 p-3.5">
+                  <h3 className="text-xs font-black text-emerald-300">정기 트레이닝 참여 인원</h3>
+                  {upcomingTrainings.length === 0 && (
+                    <p className="mt-2 text-[11px] text-slate-400">예정된 정기 트레이닝이 없습니다.</p>
+                  )}
+                  <ul className="max-h-52 overflow-y-auto divide-y divide-slate-800">
+                    {upcomingTrainings.map(tr => (
+                      <li key={tr.id} className="flex items-center justify-between gap-2 py-2 text-xs">
+                        <div>
+                          <div className="font-bold text-white">{formatTrainingDateTime12h(tr.date, tr.timeLabel)}</div>
+                          <div className="text-[11px] text-slate-300">{getVenueObj(tr.venueId).shortName} · {tr.title}{!tr.isOpen && ' · 모집 마감'}</div>
+                        </div>
+                        <strong className="shrink-0 text-emerald-300">{tr.enrolled}명 / {tr.unlimited ? '무제한' : tr.capacity + '명'}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
 
               {roleView === 'admin' && chargeRequests.length > 0 && (

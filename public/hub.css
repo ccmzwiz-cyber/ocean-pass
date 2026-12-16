@@ -250,9 +250,8 @@ blockquote::before { content:"“" / ""; position:absolute; top:-21px; left:22px
 @media(max-width:800px) {
   .company p { text-align:center; gap:0 9px; margin:5px 0; font-size:clamp(11px,3vw,13px); word-break:keep-all }
   .company .owner,.company span+span::before { display:none }
-  .company .mobile-owner { display:block }
-  .company .contact-row { display:grid; grid-template-columns:auto auto; justify-items:center }
-  .company .contact-row > :nth-child(n+3) { grid-column:1/-1 }
+  .company .mobile-owner { display:block; order:1 }
+  .company .contact-row { display:grid; grid-template-columns:auto auto; justify-items:center; overflow-wrap:anywhere }
 }
 @media(min-width:801px) { .gallery {display:none} }
 @media(min-width:801px){.photos img,.photos img:last-child{object-position:center 46%}.hero::after{background:linear-gradient(0deg,#020924db,transparent 75%),linear-gradient(90deg,#010724a8,transparent 75%)}}
