@@ -80,7 +80,7 @@ test('course pages link from home and RSS and show the same rates as the verifie
   assert.equal(home.querySelector('link[type="application/rss+xml"]').href,origin+'/rss.xml')
   const feed = new JSDOM(read('public/seo/rss.xml'),{contentType:'application/xml'}).window.document
   const links = [...home.querySelectorAll('.course-guides a')].map(a=>a.href)
-  assert.equal(new Set(links).size,3)
+  assert.equal(new Set(links).size,4)
   assert.deepEqual([...feed.querySelectorAll('item > link')].map(n=>n.textContent),links)
   for (const url of links) {
     const {doc} = pages.find(p=>p.url===url)
@@ -88,6 +88,11 @@ test('course pages link from home and RSS and show the same rates as the verifie
     assert.equal(course.url,url)
     assert.equal(course.name,doc.querySelector('h1').textContent)
     assert.equal(course.provider['@id'],org['@id'])
+    if (url.endsWith('/kids-diving.html')) {
+      assert.ok(doc.querySelector('a[href="https://pf.kakao.com/_jPddn"]'))
+      assert.equal(doc.querySelector('table'),null)
+      continue
+    }
     const table = doc.querySelector('table')
     assert.equal(table.outerHTML,home.querySelector('table[aria-label="'+table.getAttribute('aria-label')+'"]').outerHTML)
     assert.ok(doc.querySelector('a[href="https://pass.ocean-51.com/courses"]'))

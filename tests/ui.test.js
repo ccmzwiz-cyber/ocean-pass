@@ -205,6 +205,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.doesNotMatch(text(),/staff|DiverA|DiverB|충전 수락/)
   w.history.replaceState(null,'','/lessons')
   await login('DiverB')
+  assert.ok([...d.querySelectorAll('main a')].some(a=>a.textContent==='홈페이지로 돌아가기' && a.href==='https://ocean-51.com/'))
   assert.match(text(),/강습 신청하기/)
   await login(null)
   await click('Google로 로그인 및 회원 가입')

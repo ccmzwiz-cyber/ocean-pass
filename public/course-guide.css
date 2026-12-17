@@ -3,9 +3,6 @@
 .guide-intro img,.guide-intro:after {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 45%; z-index:-2}
 .guide-intro:after {content:""; background:linear-gradient(90deg,#03112bf7,#03112bba 48%,#03112b18); z-index:-1}
 .guide-intro .wrap {padding-block:clamp(54px,7vw,104px)}
-.guide-intro .eyebrow {color:var(--ice)}
-.guide-intro h1 {font-size:clamp(32px,4.35vw,68px); text-wrap:balance}
-.guide-intro p:last-child {max-width:37em; margin-top:22px; color:#f1f7ff; font-size:clamp(16px,1.4vw,20px)}
 .guide-content {display:grid; grid-template-columns:minmax(0,1.85fr) minmax(255px,1fr); gap:7%; padding-block:clamp(40px,5vw,80px); align-items:start}
 .guide-content h2 {font-size:clamp(23px,2vw,32px); margin-bottom:14px}
 .guide-content p {color:#374966}
@@ -29,4 +26,63 @@
   .guide-content th,.guide-content td {padding:12px 3px}
   .guide-content th {word-break:normal}
   .guide-intro img {object-position:70% center}
+}
+.guide-intro .wrap{padding-block:clamp(64px,10vw,180px)}
+.guide-intro h1{font:700 clamp(17px,1.6vw,24px) Arial,"Malgun Gothic",sans-serif;color:#bfeaff;letter-spacing:-.05em}
+.guide-intro .display{font-size:clamp(42px,8.5vw,134px);max-width:90vw;margin-block:20px}
+.guide-intro .display+p{font-size:clamp(16px,1.35vw,20px);max-width:30em;color:#e1ebff}
+.guide-intro img{object-position:75% center}
+.guide-intro img[src$="kids.webp"]{object-position:50% center}
+.journey{background:var(--sea);color:white}
+.journey .intro{padding-block:clamp(48px,6vw,100px)}
+.intro p{max-width:61em;color:#c8d8ed;margin:14px 0}
+.intro b,.intro a,.stage a{color:var(--sky)}
+.intro b{margin-right:10px}
+.intro a,.stage a{border-bottom:1px solid;padding:6px 0;font-weight:bold}
+.intro nav{display:flex;gap:28px;margin-top:26px}
+.route{scroll-margin-top:-12px}
+.band{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:16px}
+.band>b{font:400 30px var(--display)}
+.band a{font-size:14px}
+.band .turn span{letter-spacing:.02em;font-size:13px}
+.panel-stack{display:grid}
+.panel-stack article{overflow:clip;display:grid;grid-template-columns:45% 55%;background:hsl(217 83% calc(27% - var(--level) * 4.5%));min-height:500px}
+.panel-stack img{width:100%;height:100%;min-height:0;object-fit:cover;object-position:72% center;filter:brightness(calc(1 - var(--level) * .085))}
+.panel-stack article>div{padding:clamp(24px,4vw,68px);align-self:center;max-width:820px}
+.panel-stack h3{font:700 clamp(28px,3.2vw,65px)/1.08 Arial,"Malgun Gothic",sans-serif;letter-spacing:-.05em;margin:12px 0;text-wrap:balance}
+.journey .step{color:var(--sky);font-size:14px;letter-spacing:.08em}
+.panel-stack h3+p{font-size:clamp(16px,1.4vw,22px)}
+.panel-stack dl{display:grid;grid-template-columns:6em 1fr;gap:16px 12px;color:#deebff;margin:24px 0;line-height:1.65}
+.panel-stack dd{margin:0}
+.panel-stack dt{font-weight:bold;color:white}
+.staged{height:calc(100svh + (var(--steps) - 1) * 38svh)}
+.staged .stage{position:sticky;top:var(--bar)}
+.staged .panel-stack{overflow:clip;height:calc(100svh - var(--bar) - 84px);grid-template-rows:100%;isolation:isolate}
+.staged article{grid-area:1/1;min-height:0;}
+.guide-content aside{border-radius:4px}
+@media(max-width:1060px),(max-height:790px){
+ .panel-stack article>div{padding:24px}
+ .panel-stack dl{font-size:14px;gap:12px 8px;margin:16px 0}
+ .panel-stack h3{font-size:30px}
+}
+@media(max-width:760px){
+ .guide-intro .display{font-size:10vw}
+ .guide-intro .wrap{padding-top:30vh;padding-bottom:46px}
+ .guide-intro:after{background:linear-gradient(transparent,#04112f 78%)}
+ .guide-intro img{height:76%}
+ .band{width:91%}
+ .band>b{font-size:clamp(15px,4.6vw,21px)}
+ .band .turn{gap:10px;align-self:center}
+ .band .turn span{position:absolute;clip-path:inset(50%);width:1px}
+ .band a{font-size:13px}
+ .panel-stack article{grid-template-columns:100%;grid-template-rows:minmax(14svh,1fr) auto}
+ .panel-stack article>div{padding:20px 6% 30px}
+ .panel-stack img{height:32svh}
+ .route:not(.staged) .panel-stack article{grid-template-rows:auto auto;min-height:0}
+ .staged .panel-stack img{height:100%}
+ .staged article>div{max-height:100%;overflow:auto}
+ .panel-stack dl{grid-template-columns:5.6em 1fr;gap:10px;line-height:1.55}
+ .panel-stack h3{font-size:clamp(24px,6vw,35px)}
+ .panel-stack h3+p{font-size:15px}
+ .panel-stack article a{font-size:14px}
 }

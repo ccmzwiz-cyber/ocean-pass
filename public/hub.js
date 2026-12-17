@@ -16,8 +16,6 @@ function showMenu(open) {
 menu.addEventListener('click', () => showMenu(!sections.classList.contains('open')))
 document.addEventListener('click', event => {
   if (!menu.contains(event.target)) showMenu(false)
-  const course = event.target.closest('.cards a')
-  if (course) document.getElementById(course.hash.slice(1)).open = true
 })
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && sections.classList.contains('open')) {
@@ -45,44 +43,53 @@ consultation.addEventListener('click', event => {
   if (event.target === consultation) consultation.close()
 })
 
-const gallery = document.querySelector('.gallery')
-const photos = document.querySelectorAll('.photos img')
-const controls = gallery.querySelectorAll('[aria-pressed]')
-const toggle = gallery.querySelector('.play')
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-let current = 0
-let timer
-let playing = !reduced.matches
-function select(index) {
-  current = index
-  photos.forEach((photo, i) => photo.classList.toggle('active', i === index))
-  controls.forEach((control, i) => control.setAttribute('aria-pressed', String(i === index)))
-  gallery.querySelector('.counter').textContent = String(index + 1).padStart(2, '0')
-}
-function syncPlayer() {
-  clearInterval(timer)
-  toggle.textContent = playing ? 'Ⅱ' : '▶'
-  toggle.setAttribute('aria-label', playing ? '자동 재생 정지' : '자동 재생')
-  if (playing && !document.hidden) {
-    timer = setInterval(() => select((current + 1) % photos.length), 5000)
+
+// The public fee table is also the source for the estimator.
+const finder = document.querySelector('#finder')
+const estimate = document.querySelector('#estimate')
+if (estimate.showModal) {
+  const {discipline, course, people} = finder.elements
+  const won = amount => amount.toLocaleString('ko-KR') + '원'
+  function listCourses() {
+    const rows = document.getElementById(discipline.value).querySelectorAll('tbody tr')
+    course.replaceChildren(...Array.from(rows, row => {
+      const heading = row.cells[0].cloneNode(true)
+      heading.querySelector('br')?.replaceWith(' ')
+      heading.querySelector('small')?.before(' · ')
+      const label = heading.textContent.replace('프리 Level 1+2 + ', '프리 1+2 · ').replace('+어드밴스드', '+ 어드밴스드')
+      return new Option(label, row.id)
+    }))
   }
+  discipline.addEventListener('change', listCourses)
+  listCourses()
+  finder.addEventListener('submit', event => {
+    event.preventDefault()
+    const row = document.getElementById(course.value)
+    const price = column => Number(row.cells[column].textContent.replace(/\D/g, ''))
+    const count = Number(people.value)
+    const extra = count === 1 ? price(2) : 0
+    estimate.querySelector('.selection').textContent =
+      [discipline, course, people].map(field => field.selectedOptions[0].text).join(' / ')
+    estimate.querySelector('.base').textContent = won(price(1))
+    estimate.querySelector('.extra').textContent = won(extra)
+    estimate.querySelector('.total').textContent = won(price(1) * count + extra)
+    const notes = ['풀 입장료와 수원·성남 장비 대여료는 별도입니다.']
+    if (!row.id.endsWith('-trial')) {
+      notes.push(discipline.value === 'freediving'
+        ? document.querySelector('#freediving .license-note').textContent
+        : '스쿠버 해양 실습 실비는 별도입니다.')
+    }
+    estimate.querySelector('.estimate-note').textContent = notes.join(' ')
+    estimate.querySelector('.line').href = discipline.selectedOptions[0].dataset.guide
+    estimate.showModal()
+  })
+  estimate.addEventListener('click', event => {
+    if (event.target === estimate) estimate.close()
+  })
+  finder.hidden = false
+  document.querySelectorAll('[href="#finder"]').forEach(link => { link.hidden = false })
 }
-controls.forEach((control, index) => control.addEventListener('click', () => {
-  playing = false
-  syncPlayer()
-  select(index)
-}))
-toggle.addEventListener('click', () => {
-  playing = !playing
-  syncPlayer()
-})
-document.addEventListener('visibilitychange', syncPlayer)
-reduced.addEventListener('change', () => {
-  playing = !reduced.matches
-  syncPlayer()
-})
-gallery.hidden = false
-syncPlayer()
 
 // Equal-width cards snap to the center, including the first and last card.
 const poolTrack = document.querySelector('#pool-track')

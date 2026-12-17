@@ -1830,6 +1830,9 @@ function OceanApp({authUser}) {
         )}
 
         <main className="flex-1 px-4 py-3 pb-20 space-y-3 overflow-y-auto">
+          {roleView === 'student' && (tab === 'pass' || tab === 'courses') && (
+            <a href="https://ocean-51.com/" className="block rounded-xl bg-sky-950 border border-sky-700 py-3 text-center text-sm font-bold text-white">홈페이지로 돌아가기</a>
+          )}
           {tab === 'home' ? (
             <div className="space-y-3">
               {!isLoggedInSession ? (
@@ -3015,7 +3018,7 @@ function OceanApp({authUser}) {
               </div>
             </div>
           )}
-          {tab === 'home' && <a href="https://ocean-51.com/" className="block rounded-xl bg-sky-950 border border-sky-700 py-3 text-center text-sm font-bold text-white">홈페이지로 돌아가기 ↗</a>}
+          {tab === 'home' && <a href="https://ocean-51.com/" className="block rounded-xl bg-sky-950 border border-sky-700 py-3 text-center text-sm font-bold text-white">홈페이지로 돌아가기</a>}
           <div className="flex justify-center gap-4 py-4 text-xs text-slate-300">
             <a href="https://ocean-51.com/privacy-policy.html" className="font-bold underline">개인정보처리방침</a>
             <a href="https://ocean-51.com/terms.html" className="underline">이용약관</a>

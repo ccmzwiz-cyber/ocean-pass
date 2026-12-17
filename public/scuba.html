@@ -19,6 +19,11 @@
   <link rel="icon" href="/dolphin-120.png" type="image/png" sizes="120x120">
   <link rel="stylesheet" href="/hub.css">
   <link rel="stylesheet" href="/course-guide.css">
+  <link rel="preload" href="/flagship/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script defer src="/flagship/gsap.min.js"></script>
+  <script defer src="/flagship/ScrollTrigger.min.js"></script>
+  <script defer src="/flagship/Draggable.min.js"></script>
+  <script defer src="/ocean-motion.js"></script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@graph": [
@@ -26,7 +31,7 @@
       "@type": "Course",
       "name": "수원 스쿠버다이빙 강습",
       "url": "https://ocean-51.com/scuba.html",
-      "description": "장비로 물속에서 호흡하는 경험이 궁금하다면 3시간 체험을, 첫 스쿠버 자격증을 준비한다면 오픈 워터 다이버 과정을 살펴보세요.",
+      "description": "처음엔 내 호흡 소리만 들립니다. 어느새 버디와 눈을 맞추고 다음 다이빙을 계획하게 됩니다. 3시간 체험, 오픈 워터와 어드밴스드 과정을 운영합니다. SDI는 자격 경로 비교용이며 센터 개설을 의미하지 않습니다.",
       "provider": {
         "@type": "EducationalOrganization",
         "@id": "https://ocean-51.com/#center",
@@ -57,20 +62,180 @@
 <body>
   <header class="solid">
     <div class="wrap bar">
-      <a href="/" class="logo" aria-label="디오션51 홈"><img src="/dolphin-white.png" width="56" height="30" alt="">THE OCEAN 51</a>
-      <a class="book" href="/#courses">전체 코스</a>
+      <a href="/hub.html" class="logo" aria-label="디오션51 홈"><img src="/dolphin-white.png" width="56" height="30" alt="">THE OCEAN 51</a>
+      <a class="book" href="/hub.html#courses">전체 코스</a>
     </div>
   </header>
   <main class="guide">
     <div class="guide-intro">
-      <img src="/ocean-51-scuba.jpg" width="1672" height="941" fetchpriority="high" alt="수중 동굴 입구를 헤엄치는 스쿠버다이버 두 명">
+      <img src="/flagship/scuba.webp" alt="" fetchpriority="high">
       <div class="wrap">
-        <p class="eyebrow">SCUBA DIVING</p>
         <h1>수원 스쿠버다이빙 강습</h1>
-        <p>장비로 물속에서 호흡하는 경험이 궁금하다면 3시간 체험을, 첫 스쿠버 자격증을 준비한다면 오픈 워터 다이버 과정을 살펴보세요.</p>
+        <p class="display" lang="en">SCUBA DIVING<i>.</i></p>
+        <p>처음엔 내 호흡 소리만 들립니다. 어느새 버디와 눈을 맞추고 다음 다이빙을 계획하게 됩니다.</p>
+        <div class="actions"><a class="button" href="#journey">성장 과정 보기</a>
+          <a class="consult" href="#offer">요금과 예약</a></div>
       </div>
     </div>
-    <div class="wrap guide-content">
+    <section id="journey" class="journey">
+      <div class="wrap intro">
+        <h2 lang="en">YOUR JOURNEY<i>.</i></h2>
+        <p><b>디오션51 안내</b> 3시간 체험, 오픈 워터와 어드밴스드 과정을 운영합니다. SDI는 자격 경로 비교용이며 센터 개설을 의미하지 않습니다.</p>
+        <p>아래는 협회의 대표 경로와 주요 요건입니다. 풀 전용 인증과 개방수역 인증은 다릅니다. 상위·강사 단계는 장기 진로 예시입니다. 연령과 동등 자격에 따른 예외 및 전체 기준은 각 단계의 협회 안내에서 확인하세요.</p>
+        <nav aria-label="협회별 경로"><a href="#route-PADI">PADI 경로</a><a href="#route-SDI">SDI 경로</a></nav>
+      </div>
+      <section class="route" id="route-PADI" aria-label="PADI 성장 경로" style="--steps:5">
+        <div class="stage">
+          <div class="wrap band"><b>PADI</b>
+            <div class="turn" hidden><button aria-label="이전 단계">이전</button><span aria-live="polite"></span><button aria-label="다음 단계">다음</button></div>
+            <a href="#offer">요금과 예약</a>
+          </div>
+          <div class="panel-stack">
+            <article style="--level:0">
+              <img loading="lazy" src="/flagship/scuba.webp" alt="">
+              <div>
+                <p class="step">01 / 05 &nbsp; 입문</p>
+                <h3>Open Water Diver</h3><p>처음으로 물속에서 숨을 쉽니다.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>10세부터 연령에 맞는 과정으로 참여합니다. 수영과 건강 상태를 확인하고 장비 조립과 부력 조절을 배웁니다.</dd>
+                  <dt>이수와 평가</dt><dd>이론과 제한수역 기술 평가, 4회의 개방수역 교육 다이빙을 마칩니다.</dd>
+                  <dt>그다음</dt><dd>교육받은 조건 안에서 버디와 잠수합니다. 15세 미만은 주니어 제한이 적용되며 심화는 12세부터입니다.</dd>
+                </dl>
+                <a href="https://www.padi.com/courses/open-water-diver">PADI 공식 안내</a>
+              </div>
+            </article>
+            <article style="--level:1">
+              <img loading="lazy" src="/flagship/reef.webp" alt="">
+              <div>
+                <p class="step">02 / 05 &nbsp; 심화</p>
+                <h3>Advanced Open Water Diver</h3><p>나침반을 따라 새로운 지형으로.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>12세 이상, Open Water Diver 또는 인정 자격이 필요합니다. 수중 길 찾기와 심도별 계획을 익힙니다.</dd>
+                  <dt>이수와 평가</dt><dd>심해 및 수중 항법을 포함한 어드벤처 다이빙 5회와 각 지식·기술 과제를 마칩니다.</dd>
+                  <dt>그다음</dt><dd>다양한 환경에서 경험을 쌓고 구조 교육에 필요한 항법 요건을 갖춥니다.</dd>
+                </dl>
+                <a href="https://www.padi.com/courses/advanced-open-water">PADI 공식 안내</a>
+              </div>
+            </article>
+            <article style="--level:2">
+              <img loading="lazy" src="/flagship/dive.webp" alt="">
+              <div>
+                <p class="step">03 / 05 &nbsp; 구조</p>
+                <h3>Rescue Diver</h3><p>버디의 작은 변화를 알아차리는 눈.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>12세 이상, 수중 항법을 마친 Adventure Diver 이상 또는 동등 자격과 최근 24개월 이내 응급처치 교육이 필요합니다.</dd>
+                  <dt>이수와 평가</dt><dd>위험 신호를 읽고 구조 연습과 비상 시나리오, 지식 평가를 통과합니다.</dd>
+                  <dt>그다음</dt><dd>사고 예방과 비상 대응을 도울 수 있습니다. 프로 과정에는 성인·심화 자격과 로그 요건도 있습니다.</dd>
+                </dl>
+                <a href="https://www.padi.com/courses/rescue-diver">PADI 공식 안내</a>
+              </div>
+            </article>
+            <article style="--level:3">
+              <img loading="lazy" src="/flagship/scuba.webp" alt="">
+              <div>
+                <p class="step">04 / 05 &nbsp; 프로</p>
+                <h3>Divemaster</h3><p>이제 한 팀의 다이빙을 이끕니다.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>18세 이상, 심화·구조 자격, 40회 로그, 24개월 이내 응급처치 교육과 12개월 이내 의사 확인이 필요합니다.</dd>
+                  <dt>이수와 평가</dt><dd>수중 시범·체력·지식·현장 지도 평가와 심해·야간·항법 경험을 포함한 60회 로그 등을 갖춥니다.</dd>
+                  <dt>그다음</dt><dd>활동 자격을 갖추면 인증 다이버를 인솔하고 교육을 보조합니다. 첫 인증 후 6개월 이상이면 IDC 지원을 검토하세요.</dd>
+                </dl>
+                <a href="https://www.padi.com/courses/divemaster">PADI 공식 안내</a>
+              </div>
+            </article>
+            <article style="--level:4">
+              <img loading="lazy" src="/flagship/blue.webp" alt="">
+              <div>
+                <p class="step">05 / 05 &nbsp; 교육자</p>
+                <h3>Open Water Scuba Instructor</h3><p>첫 다이빙의 기억을 만들어 주는 사람.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>18세 이상, Divemaster 또는 인정 자격, 첫 인증 후 6개월, 60회 로그와 유효한 응급처치·의료 확인 등이 필요합니다.</dd>
+                  <dt>이수와 평가</dt><dd>강사 개발 과정과 강사 시험을 통과합니다. 일반 경로는 시험 전 100회 로그와 강사 인증 전 EFR 강사 자격 등이 필요합니다.</dd>
+                  <dt>그다음</dt><dd>교습 활동 상태와 자격에 따라 입문부터 프로까지 다이버를 지도할 수 있습니다.</dd>
+                </dl>
+                <a href="https://www.padi.com/us/en/blog/beginner-to-pro">PADI 공식 안내</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="route" id="route-SDI" aria-label="SDI 성장 경로" style="--steps:5">
+        <div class="stage">
+          <div class="wrap band"><b>SDI</b>
+            <div class="turn" hidden><button aria-label="이전 단계">이전</button><span aria-live="polite"></span><button aria-label="다음 단계">다음</button></div>
+            <a href="#offer">요금과 예약</a>
+          </div>
+          <div class="panel-stack">
+            <article style="--level:0">
+              <img loading="lazy" src="/flagship/scuba.webp" alt="">
+              <div>
+                <p class="step">01 / 05 &nbsp; 입문</p>
+                <h3>Open Water Scuba Diver</h3><p>장비에 익숙해지는 첫 바다.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>건강과 수영 능력, 미성년자의 연령별 참여 조건을 확인합니다. 장비 사용과 부력, 공기 관리를 배웁니다.</dd>
+                  <dt>이수와 평가</dt><dd>지식 평가, 제한수역 실습, 개방수역에서 요구되는 기술 시범을 완료합니다.</dd>
+                  <dt>그다음</dt><dd>버디와 교육받은 환경에서 다이빙하고 Open Water 인증으로 심화 체험에 지원합니다.</dd>
+                </dl>
+                <a href="https://www.tdisdi.com/sdi/get-certified/open-water-scuba-diver-course/">SDI 공식 안내</a>
+              </div>
+            </article>
+            <article style="--level:1">
+              <img loading="lazy" src="/flagship/reef.webp" alt="">
+              <div>
+                <p class="step">02 / 05 &nbsp; 심화</p>
+                <h3>Advanced Adventure Diver</h3><p>어떤 바다를 좋아하는지 찾는 시간.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>Open Water 또는 동등 자격이 필요합니다. 18세 미만은 보호자 동의와 주니어 제한이 적용됩니다.</dd>
+                  <dt>이수와 평가</dt><dd>심해와 항법을 포함해 다섯 가지 분야의 체험 다이빙과 수행 과제를 마칩니다.</dd>
+                  <dt>그다음</dt><dd>관심 분야의 전문 과정을 계속하거나 응급처치 요건을 갖춰 구조 과정으로 이어갑니다.</dd>
+                </dl>
+                <a href="https://www.tdisdi.com/sdi/get-certified/advanced-adventure-diver/">SDI 공식 안내</a>
+              </div>
+            </article>
+            <article style="--level:2">
+              <img loading="lazy" src="/flagship/dive.webp" alt="">
+              <div>
+                <p class="step">03 / 05 &nbsp; 구조</p>
+                <h3>Rescue Diver</h3><p>작은 신호가 큰 차이를 만듭니다.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>Advanced Adventure 또는 동등 자격, 혹은 Open Water와 개방수역 로그 15회가 필요합니다. 응급처치·산소 공급 요건도 확인합니다.</dd>
+                  <dt>이수와 평가</dt><dd>자기 구조와 조난 다이버 대응 기술을 실습하고 이론·구조 시나리오 평가를 마칩니다.</dd>
+                  <dt>그다음</dt><dd>버디 안전을 지원합니다. 프로 과정에는 별도로 심화 자격, 특정 환경의 경험과 로그가 필요합니다.</dd>
+                </dl>
+                <a href="https://www.tdisdi.com/sdi/get-certified/rescue-diver-course/">SDI 공식 안내</a>
+              </div>
+            </article>
+            <article style="--level:3">
+              <img loading="lazy" src="/flagship/scuba.webp" alt="">
+              <div>
+                <p class="step">04 / 05 &nbsp; 프로</p>
+                <h3>Divemaster</h3><p>다이버들이 믿고 따를 수 있는 리더.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>18세 이상, 심화·구조 자격, 심해·항법·야간·제한 시야 경험, 유효한 응급처치·산소 공급 자격과 40회 로그 등이 필요합니다.</dd>
+                  <dt>이수와 평가</dt><dd>수영·구조·이론과 브리핑, 현장 감독 실습 및 과정별 인증 로그 요건을 충족합니다.</dd>
+                  <dt>그다음</dt><dd>다이빙 인솔과 교육 보조가 가능합니다. 100회 로그 등 강사 지원 조건을 준비합니다.</dd>
+                </dl>
+                <a href="https://www.tdisdi.com/sdi/get-certified/divemaster-course/">SDI 공식 안내</a>
+              </div>
+            </article>
+            <article style="--level:4">
+              <img loading="lazy" src="/flagship/blue.webp" alt="">
+              <div>
+                <p class="step">05 / 05 &nbsp; 교육자</p>
+                <h3>Open Water Scuba Diver Instructor</h3><p>팀을 이끄는 경험을 교육으로.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>18세 이상, 인증 후 6개월 이상, 다양한 환경에서 100회 로그, Divemaster·Assistant Instructor 또는 동등 자격이 필요합니다.</dd>
+                  <dt>이수와 평가</dt><dd>응급처치·심폐소생술·산소 공급 자격을 갖추고 강사 개발과 평가 과정에서 이론 및 수중 지도 능력을 입증합니다.</dd>
+                  <dt>그다음</dt><dd>활동 자격을 유지하며 허용된 SDI 과정을 가르칩니다. 전문 분야 지도에는 별도 자격이 필요합니다.</dd>
+                </dl>
+                <a href="https://www.tdisdi.com/sdi/get-certified/Instructor-Course/">SDI 공식 안내</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </section>
+    <div class="wrap guide-content" id="offer">
       <div>
         <section>
           <h2>오픈 워터와 어드밴스드의 차이</h2>
@@ -93,7 +258,7 @@
         <section>
           <h2>강습 장소와 장비 대여</h2>
           <p>풀 입장료는 강습비와 별도입니다. 오산·용인에서는 장비를 무료로 대여할 수 있고 수원·성남에서는 대여료가 발생합니다. 원하는 장소와 날짜를 알려주시면 가능한 일정을 안내해 드립니다.</p>
-          <a class="line" href="/#locations">수원·오산·용인 잠수풀 둘러보기</a>
+          <a class="line" href="/hub.html#locations">수원·오산·용인 잠수풀 둘러보기</a>
         </section>
       </div>
       <aside aria-label="강습 상담 및 예약">
@@ -102,15 +267,16 @@
         <a class="button" href="https://pass.ocean-51.com/courses">강습 일정 확인하기</a>
         <a class="line" href="https://pf.kakao.com/_jPddn">카카오톡 상담하기</a>
         <nav aria-label="관련 코스">
+          <a href="/kids-diving.html">키즈 다이빙 안내</a>
           <a href="/freediving.html">수원 프리다이빙 강습</a>
           <a href="/blue-hybrid.html">블루 하이브리드</a>
-          <a href="/#fees">전체 코스 요금 비교</a>
+          <a href="/hub.html#fees">전체 코스 요금 비교</a>
         </nav>
       </aside>
     </div>
   </main>
   <footer class="guide-foot">
-    <div class="wrap"><a href="/">디오션51</a><span>경기도 수원시 장안구 장안로53번길 26</span><a href="tel:050713978328">0507-1397-8328</a><a href="/privacy-policy.html">개인정보처리방침</a><a href="/terms.html">이용약관</a></div>
+    <div class="wrap"><a href="/hub.html">디오션51</a><span>경기도 수원시 장안구 장안로53번길 26</span><a href="tel:050713978328">0507-1397-8328</a><a href="/privacy-policy.html">개인정보처리방침</a><a href="/terms.html">이용약관</a></div>
   </footer>
 </body>
 </html>

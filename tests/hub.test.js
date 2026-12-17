@@ -6,8 +6,8 @@ import {JSDOM} from 'jsdom'
 const html = readFileSync('public/hub.html', 'utf8')
 test('Hub uses the supplied six review photos, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
-  assert.equal(doc.querySelector('.hero').nextElementSibling.id, 'locations')
-  assert.equal(doc.querySelector('#locations').nextElementSibling.id, 'about')
+  assert.equal(doc.querySelector('main section:nth-of-type(2)').id, 'courses')
+  assert.equal(doc.querySelector('#courses').nextElementSibling.id, 'about')
   const pages = [...doc.querySelectorAll('#review-track > figure.review-page')]
   assert.deepEqual(pages.map(card => {
     const image = card.querySelector('img')
@@ -40,7 +40,7 @@ test('Hub prices, registration surcharges and destinations agree with Ocean Pass
   for (const link of doc.querySelectorAll('a[href^="#"]')) assert.ok(doc.getElementById(link.hash.slice(1)))
   for (const link of doc.querySelectorAll('#contact nav a')) assert.ok(app.includes(link.href))
   assert.equal(doc.querySelector('.book').href,'https://pass.ocean-51.com/')
-  assert.equal(doc.querySelector('.hero .button').href,'https://pass.ocean-51.com/courses')
+  assert.equal(doc.querySelector('.hero .horizon a:last-child').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees .schedule').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees h2').textContent,'코스 요금')
   assert.equal(doc.querySelectorAll('.rates details[open]').length,3)
@@ -69,7 +69,43 @@ test('Consultation, updated review, brand and linked policies are available', ()
   }
 })
 
-test('Hub menu, course shortcuts and reduced-motion gallery', () => {
+test('The fee finder covers each course and applies the surcharge only for solo registration', () => {
+  const {window} = new JSDOM(html,{runScripts:'outside-only'})
+  const doc = window.document
+  try {
+    window.matchMedia = () => ({matches:true,addEventListener(){}})
+    const estimate = doc.getElementById('estimate')
+    estimate.showModal = () => { estimate.open = true }
+    window.eval(readFileSync('public/hub.js','utf8'))
+    const finder = doc.getElementById('finder')
+    const {discipline,course,people} = finder.elements
+    assert.ok(!finder.hidden)
+    const seen = []
+    const guides = Array.from(doc.querySelectorAll('.course-guides a'),link => link.href)
+    for (const option of discipline.options) {
+      discipline.value = option.value
+      discipline.dispatchEvent(new window.Event('change'))
+      for (const item of course.options) {
+        course.value = item.value
+        seen.push(item.value)
+        const row = doc.getElementById(item.value)
+        const [base,solo] = Array.from(row.querySelectorAll('td'), cell => Number(cell.textContent.replace(/[^0-9]/g,'')))
+        for (const [count,total] of [['1',base+solo],['2',base*2]]) {
+          people.value = count
+          finder.querySelector('button').click()
+          assert.ok(estimate.open)
+          assert.equal(estimate.querySelector('.total').textContent,total.toLocaleString('ko-KR')+'원',item.value)
+          assert.equal(estimate.querySelector('.line').href,guides[option.index])
+          assert.match(estimate.querySelector('.estimate-note').textContent,/풀 입장료/)
+          estimate.open = false
+        }
+      }
+    }
+    assert.deepEqual(seen,Array.from(doc.querySelectorAll('.rates tbody tr'),row => row.id))
+  } finally { window.close() }
+})
+
+test('Hub menu, course shortcuts and no-motion fallback', () => {
   const dom = new JSDOM(html,{url:'https://ocean-51.com/',runScripts:'outside-only'})
   const {window} = dom
   const doc = window.document
@@ -79,7 +115,7 @@ test('Hub menu, course shortcuts and reduced-motion gallery', () => {
     const dialog = doc.querySelector('dialog')
     dialog.showModal = () => { dialog.open = true }
     dialog.close = () => { dialog.open = false }
-    for (const selector of ['.consult', '#about .line', '#fees .button']) {
+    for (const selector of ['.consult', '#about .line', '#fees .fee-actions .button']) {
       const trigger = doc.querySelector(selector)
       assert.equal(trigger.getAttribute('aria-controls'),dialog.id)
       trigger.click()
@@ -91,19 +127,9 @@ test('Hub menu, course shortcuts and reduced-motion gallery', () => {
     assert.equal(doc.querySelector('.menu').getAttribute('aria-expanded'),'true')
     doc.querySelector('#sections a').click()
     assert.equal(doc.querySelector('.menu').getAttribute('aria-expanded'),'false')
-    for (const card of doc.querySelectorAll('.cards a')) {
-      const fees = doc.querySelector(card.hash)
-      fees.open = false
-      card.click()
-      assert.ok(fees.open)
-    }
-    const play = doc.querySelector('.play')
-    assert.equal(play.getAttribute('aria-label'),'자동 재생')
-    play.click()
-    assert.equal(play.getAttribute('aria-label'),'자동 재생 정지')
-    doc.querySelectorAll('.gallery [aria-pressed]')[1].click()
-    assert.equal(doc.querySelector('.photos .active').getAttribute('src'),'/ocean-51-scuba.jpg')
-    assert.equal(play.getAttribute('aria-label'),'자동 재생')
+    assert.equal(doc.querySelector('.hero .button').hash,'#courses')
+    assert.equal(doc.querySelectorAll('.mosaic img').length,5)
+    assert.equal(doc.querySelectorAll('.course-guides a').length,4)
   } finally {
     window.close()
   }
@@ -133,23 +159,24 @@ test('Pool controls follow swipes and jump directly to a selected facility', () 
   } finally { window.close() }
 })
 
-test('Desktop cycles existing photos at five seconds', () => {
-  const dom = new JSDOM(html,{url:'https://ocean-51.com/',runScripts:'outside-only',pretendToBeVisual:true})
-  const {window}=dom
-  try {
-    let advance
-    window.matchMedia = query => ({matches:query.includes('801px'),addEventListener(){}})
-    window.setInterval=(fn,ms)=>{assert.equal(ms,5000);advance=fn}
-    window.eval(readFileSync('public/hub.js','utf8'))
-    const images=window.document.querySelectorAll('.photos img')
-    assert.deepEqual([...images].map(image=>image.getAttribute('src')),['/ocean-51-dive.jpg','/ocean-51-scuba.jpg','/ocean-51-reef.jpg'])
-    for(const image of images){
-      assert.ok(image.classList.contains('active'))
-      assert.ok(readFileSync('public'+image.getAttribute('src')).length)
-      advance()
+test('The four journeys are available without JS and show enrollment separately', () => {
+  const doc=new JSDOM(html).window.document
+  const destinations = Array.from(doc.querySelectorAll('.course-guides a'),a=>a.href)
+  assert.deepEqual(destinations,['/freediving.html','/scuba.html','/blue-hybrid.html','/kids-diving.html'])
+  for (const dest of destinations) {
+    const guide=new JSDOM(readFileSync('public'+dest,'utf8')).window.document
+    const panels=guide.querySelectorAll('.panel-stack article')
+    assert.equal(panels.length, /kids|hybrid/.test(dest) ? 3 : 10)
+    for (const panel of panels) {
+      assert.equal(panel.querySelectorAll('dd').length,3)
+      assert.ok(readFileSync('public'+panel.querySelector('img').src).length)
     }
-    assert.ok(images[0].classList.contains('active'))
-  } finally {window.close()}
+    assert.ok(guide.querySelector('#offer .button'))
+    if (dest.includes('kids')) {
+      assert.doesNotMatch(guide.querySelector('.journey').textContent,/Instructor/)
+      assert.equal(guide.querySelector('#offer .button').href,'https://pf.kakao.com/_jPddn')
+    }
+  }
 })
 
 test('Review controls page by three on desktop and by one on mobile', () => {

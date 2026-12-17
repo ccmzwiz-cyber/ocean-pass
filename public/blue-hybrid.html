@@ -19,6 +19,11 @@
   <link rel="icon" href="/dolphin-120.png" type="image/png" sizes="120x120">
   <link rel="stylesheet" href="/hub.css">
   <link rel="stylesheet" href="/course-guide.css">
+  <link rel="preload" href="/flagship/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script defer src="/flagship/gsap.min.js"></script>
+  <script defer src="/flagship/ScrollTrigger.min.js"></script>
+  <script defer src="/flagship/Draggable.min.js"></script>
+  <script defer src="/ocean-motion.js"></script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@graph": [
@@ -26,7 +31,7 @@
       "@type": "Course",
       "name": "블루 하이브리드",
       "url": "https://ocean-51.com/blue-hybrid.html",
-      "description": "프리다이빙과 스쿠버다이빙을 모두 배우는 패키지입니다. 두 코스 모두 프리다이빙 Level 1+2와 스쿠버 오픈 워터를 포함합니다.",
+      "description": "두 가지 다이빙, 더 넓은 바다. 같은 바다를 두 가지 방식으로 만납니다. 프리다이빙 Level 1+2와 스쿠버 오픈 워터를 묶은 기본 패키지 또는 어드밴스드까지 포함한 패키지를 선택하세요.",
       "provider": {
         "@type": "EducationalOrganization",
         "@id": "https://ocean-51.com/#center",
@@ -57,20 +62,77 @@
 <body>
   <header class="solid">
     <div class="wrap bar">
-      <a href="/" class="logo" aria-label="디오션51 홈"><img src="/dolphin-white.png" width="56" height="30" alt="">THE OCEAN 51</a>
-      <a class="book" href="/#courses">전체 코스</a>
+      <a href="/hub.html" class="logo" aria-label="디오션51 홈"><img src="/dolphin-white.png" width="56" height="30" alt="">THE OCEAN 51</a>
+      <a class="book" href="/hub.html#courses">전체 코스</a>
     </div>
   </header>
   <main class="guide">
     <div class="guide-intro">
-      <img src="/ocean-51-reef.jpg" width="1672" height="941" fetchpriority="high" alt="산호초 위를 헤엄치는 바다거북">
+      <img src="/flagship/reef.webp" alt="" fetchpriority="high">
       <div class="wrap">
-        <p class="eyebrow">BLUE HYBRID</p>
         <h1>블루 하이브리드</h1>
-        <p>프리다이빙과 스쿠버다이빙을 모두 배우는 패키지입니다. 두 코스 모두 프리다이빙 Level 1+2와 스쿠버 오픈 워터를 포함합니다.</p>
+        <p class="display" lang="en">ONE OCEAN.<br>MORE POSSIBILITIES.</p>
+        <p>두 가지 다이빙, 더 넓은 바다. 같은 바다를 두 가지 방식으로 만납니다.</p>
+        <div class="actions"><a class="button" href="#journey">성장 과정 보기</a>
+          <a class="consult" href="#offer">요금과 예약</a></div>
       </div>
     </div>
-    <div class="wrap guide-content">
+    <section id="journey" class="journey">
+      <div class="wrap intro">
+        <h2 lang="en">YOUR JOURNEY<i>.</i></h2>
+        <p><b>디오션51 안내</b> 프리다이빙 Level 1+2와 스쿠버 오픈 워터를 묶은 기본 패키지 또는 어드밴스드까지 포함한 패키지를 선택하세요.</p>
+      </div>
+      <section class="route" id="route-BLUE-HYBRID" aria-label="BLUE HYBRID 성장 경로" style="--steps:3">
+        <div class="stage">
+          <div class="wrap band"><b>BLUE HYBRID</b>
+            <div class="turn" hidden><button aria-label="이전 단계">이전</button><span aria-live="polite"></span><button aria-label="다음 단계">다음</button></div>
+            <a href="#offer">요금과 예약</a>
+          </div>
+          <div class="panel-stack">
+            <article style="--level:0">
+              <img loading="lazy" src="/flagship/reef.webp" alt="">
+              <div>
+                <p class="step">01 / 03 &nbsp; 기초</p>
+                <h3>두 가지 다이빙, 더 넓은 바다.</h3><p>오늘은 한 호흡으로, 내일은 장비와 함께.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>프리다이빙 Level 1+2와 스쿠버 Open Water를 함께 준비합니다. 종목별 수영 능력과 건강 요건을 확인하세요.</dd>
+                  <dt>이수와 평가</dt><dd>이완과 버디 안전, 장비 운용과 중성 부력을 익히고 두 과정의 평가를 각각 통과해야 합니다.</dd>
+                  <dt>그다음</dt><dd>종목별 인증 범위에서 버디와 활동합니다. 심화 패키지는 스쿠버 어드밴스드까지 이어집니다.</dd>
+                </dl>
+                <a href="/freediving.html">관련 교육 경로</a>
+              </div>
+            </article>
+            <article style="--level:1">
+              <img loading="lazy" src="/flagship/reef.webp" alt="">
+              <div>
+                <p class="step">02 / 03 &nbsp; 심화</p>
+                <h3>한 바다, 서로 다른 시선</h3><p>물 위의 빛부터 수중 지형까지.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>스쿠버 오픈 워터 취득 후 항법과 심해 다이빙을 포함하는 어드밴스드로 이어갑니다.</dd>
+                  <dt>이수와 평가</dt><dd>각 어드벤처 다이빙의 지식과 기술을 평가받습니다. 프리다이빙 과정은 두 패키지가 같습니다.</dd>
+                  <dt>그다음</dt><dd>두 종목의 훈련과 투어를 선택할 폭이 넓어집니다. 전문 과정은 각각 별도의 경로를 따릅니다.</dd>
+                </dl>
+                <a href="/scuba.html">관련 교육 경로</a>
+              </div>
+            </article>
+            <article style="--level:2">
+              <img loading="lazy" src="/flagship/blue.webp" alt="">
+              <div>
+                <p class="step">03 / 03 &nbsp; 장기 진로</p>
+                <h3>두 종목을 가르치는 미래</h3><p>해양 활동을 나만의 일로.</p>
+                <dl>
+                  <dt>시작과 훈련</dt><dd>두 종목의 강사 자격은 별개입니다. 각각 상위 자격, 로그, 안전 교육 등 해당 협회의 조건을 준비합니다.</dd>
+                  <dt>이수와 평가</dt><dd>각 종목의 강사 교육과 평가를 별도로 마치고 활동 자격을 유지해야 합니다. 패키지에 포함되지 않습니다.</dd>
+                  <dt>그다음</dt><dd>국내외 센터·리조트에서 교육, 트레이닝, 투어를 연계하거나 개인 브랜드와 사업을 구상할 수 있습니다. 취업·수익을 보장하지 않습니다.</dd>
+                </dl>
+                <a href="/scuba.html#journey">관련 교육 경로</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </section>
+    <div class="wrap guide-content" id="offer">
       <div>
         <section>
           <h2>어드밴스드도 함께 배울까요?</h2>
@@ -82,7 +144,7 @@
             <tr id="hy-fw"><th>프리 Level 1+2 + 오픈 워터</th><td>750,000원</td><td>100,000원</td></tr>
             <tr id="hy-foad"><th>프리 Level 1+2 + 오픈 워터<br>+어드밴스드</th><td>1,150,000원</td><td>150,000원</td></tr>
           </tbody></table>
-          <p>두 패키지 모두 1인 등록 시 100,000원이 추가됩니다. 스쿠버 해양 실습 실비는 별도입니다. 보유 자격이 있다면 중복되는 과정이 있는지 먼저 상담하세요.</p>
+          <p>1인 등록 시 기본 패키지는 100,000원, 어드밴스드 포함 패키지는 150,000원이 추가됩니다. 스쿠버 해양 실습 실비는 별도입니다. 보유 자격이 있다면 중복되는 과정이 있는지 먼저 상담하세요.</p>
         </section>
         <section>
           <h2>두 종목을 따로 신청할 때와의 요금 차이</h2>
@@ -91,7 +153,7 @@
         <section>
           <h2>강습 장소와 장비 대여</h2>
           <p>풀 입장료는 강습비와 별도입니다. 오산·용인에서는 장비를 무료로 대여할 수 있고 수원·성남에서는 대여료가 발생합니다. 원하는 장소와 날짜를 알려주시면 가능한 일정을 안내해 드립니다.</p>
-          <a class="line" href="/#locations">수원·오산·용인 잠수풀 둘러보기</a>
+          <a class="line" href="/hub.html#locations">수원·오산·용인 잠수풀 둘러보기</a>
         </section>
       </div>
       <aside aria-label="강습 상담 및 예약">
@@ -100,15 +162,16 @@
         <a class="button" href="https://pass.ocean-51.com/courses">강습 일정 확인하기</a>
         <a class="line" href="https://pf.kakao.com/_jPddn">카카오톡 상담하기</a>
         <nav aria-label="관련 코스">
+          <a href="/kids-diving.html">키즈 다이빙 안내</a>
           <a href="/freediving.html">수원 프리다이빙 강습</a>
           <a href="/scuba.html">수원 스쿠버다이빙 강습</a>
-          <a href="/#fees">전체 코스 요금 비교</a>
+          <a href="/hub.html#fees">전체 코스 요금 비교</a>
         </nav>
       </aside>
     </div>
   </main>
   <footer class="guide-foot">
-    <div class="wrap"><a href="/">디오션51</a><span>경기도 수원시 장안구 장안로53번길 26</span><a href="tel:050713978328">0507-1397-8328</a><a href="/privacy-policy.html">개인정보처리방침</a><a href="/terms.html">이용약관</a></div>
+    <div class="wrap"><a href="/hub.html">디오션51</a><span>경기도 수원시 장안구 장안로53번길 26</span><a href="tel:050713978328">0507-1397-8328</a><a href="/privacy-policy.html">개인정보처리방침</a><a href="/terms.html">이용약관</a></div>
   </footer>
 </body>
 </html>
