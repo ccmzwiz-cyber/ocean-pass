@@ -302,14 +302,10 @@ i{font-style:normal;color:var(--sky)}
 .mosaic{position:absolute;inset:var(--bar) 0 var(--foot);display:grid;gap:var(--g);grid-template-columns:var(--edge) minmax(0,1fr) var(--edge);grid-template-rows:repeat(12,minmax(0,1fr))}
 .tile{position:relative;overflow:hidden;background:#06152b}
 .tile img,.course-guides img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
-.turtle{grid-area:1/1/6/2}
-.fins{grid-area:6/1/13/2}
-.cave{grid-area:1/3/8/4}
-.child{grid-area:8/3/13/4}
-.turtle img{object-position:71% center}
-.fins img{object-position:77% 37%}
-.cave img{object-position:75% center}
-.child img{object-position:35% center}
+.coral{grid-area:1/1/6/2}
+.jelly{grid-area:6/1/13/2}
+.manta{grid-area:1/3/8/4}
+.school{grid-area:8/3/13/4}
 .encounter{grid-area:1/2/13/3}
 .encounter img{object-position:58% 50%}
 .encounter::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#02091f88,transparent 56%),linear-gradient(0deg,#020d2799,transparent 26%)}
@@ -347,9 +343,9 @@ i{font-style:normal;color:var(--sky)}
 .course-guides a::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(15deg,#02091beb,transparent 73%)}
 .course-guides h3{font-size:clamp(42px,6vw,100px);margin:10px 0}
 .course-guides span{font-size:14px;letter-spacing:.04em}
-.course-guides.loop{display:grid;grid-template-columns:100%;justify-items:center;overflow:clip;padding:0;touch-action:pan-y;user-select:none}
-.loop a{grid-area:1/1;width:min(54vw,1030px);cursor:grab}
-.loop a:active{cursor:grabbing}
+.course-guides.loop{display:grid;grid-template-columns:100%;justify-items:center;overflow:clip;padding:18px 0;touch-action:pan-y;user-select:none}
+.course-guides.loop a{grid-area:1/1;width:min(54vw,1030px);cursor:grab}
+.course-guides.loop a:active{cursor:grabbing}
 .loop img{pointer-events:none}
 .shortcuts{justify-content:center;gap:36px}
 .shortcuts a{display:flex;align-items:center;gap:12px;font-weight:bold;padding:10px 0;border-bottom:1px solid #9cb0cf}
@@ -367,16 +363,18 @@ i{font-style:normal;color:var(--sky)}
 #reviews figure img{aspect-ratio:1.6;height:auto}
 #fees{border-top:1px solid var(--line)}
 #finder{position:static;background:#ebf3ff;margin-bottom:54px;border-radius:5px}
-#contact{background:linear-gradient(100deg,#030e26 8%,#031229a6),url(/flagship/scuba.webp) center/cover}
+#contact{background:var(--sea)}
 #contact nav{border-color:white}
 #contact nav a:hover{color:var(--sky)}
-#contact .phone,#contact .button{display:inline-flex;min-height:48px;margin:0 10px 10px 0;padding:10px 16px;font-size:15px}
+.contact-actions{display:flex;gap:10px;align-items:stretch;margin-top:20px}
+#contact .phone,#contact .button{display:flex;align-items:center;justify-content:center;min-height:50px;margin:0;padding:10px clamp(6px,1vw,16px);font-size:clamp(13px,3.5vw,15px)}
+.kakao{color:var(--sky);border-bottom:1px solid}
 #contact .phone{background:none;border:1px solid #ffffffad}
 @media(max-width:980px){
  .frame{--edge:10vw}
  .manifest{width:59vw}
  .manifest h1{font-size:min(10vw,14svh)}
- .loop a{width:68vw}
+ .course-guides.loop a{width:68vw}
  .depth{display:none}
  .horizon>span{font-size:9px}
 }
@@ -405,7 +403,7 @@ i{font-style:normal;color:var(--sky)}
  .turn button{width:41px;height:41px}
  .course-guides{margin:20px 0}
  .course-guides a{flex-basis:86%;height:clamp(350px,55svh,580px)}
- .loop a{width:80vw}
+ .course-guides.loop a{width:80vw}
  .course-guides .dive-kids img{object-position:38% center}
  .course-guides h3{font-size:10.2vw}
  .course-guides p,.shortcuts{font-size:14px}
@@ -423,3 +421,83 @@ i{font-style:normal;color:var(--sky)}
 @media(prefers-reduced-motion:reduce){
  .hero.scrub{height:auto}
 }
+
+/* Brand navigation */
+header .portal{gap:9px;line-height:1.2;font-size:15px;font-weight:800;padding:9px 15px}
+.portal small{display:block;font:700 9px/1.3 Arial;letter-spacing:.13em;margin-top:3px}
+#sections{font-size:clamp(13px,1vw,16px);gap:1.1vw;white-space:nowrap}
+.why-menu{position:relative;border:none}
+#sections .why-menu summary{display:block;position:relative;color:white;padding:10px 24px 10px 0;font:900 15px/1.35 Arial;letter-spacing:-.02em}
+.why-menu summary::after{position:absolute;right:0;top:11px;font-size:19px;color:#6da5ff}
+.why-menu small{display:block;font-size:11px;color:#6da5ff;margin-top:3px;letter-spacing:0}
+.why-menu>div{position:absolute;top:100%;left:-20px;width:300px;padding:5px 22px 15px;background:var(--sea)}
+.why-menu a{color:white;text-decoration:none;display:block;padding:13px 0;border-top:1px solid #ffffff26}
+.why-menu a:focus-visible,.why-menu a:hover{color:var(--sky)}
+.why-menu a small{color:#b5c7e6;font-size:13px}
+@supports selector(details::details-content){
+ .why-menu::details-content{transition:opacity .18s,transform .18s,content-visibility .18s allow-discrete;opacity:0;transform:translateY(-8px)}
+ .why-menu[open]::details-content{opacity:1;transform:none}
+}
+@media(max-width:1199px){
+ #sections{gap:0;background:var(--sea)}
+ .why-menu>div{position:static;width:auto;padding:0 18px}
+ .why-menu a{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:normal}
+ .why-menu a small{font-size:11px}
+}
+@media(max-width:600px){
+ header .portal{font-size:13px;padding:8px 10px;gap:6px}
+ .portal small{font-size:8px}
+ .portal svg{width:17px}
+}
+@media(max-width:370px){
+ header .logo img{display:none}
+ .contact-actions svg{display:none}
+}
+@media(max-width:800px){
+ .company{display:flex;flex-direction:column}
+ .company p:nth-of-type(n+2):not(.address){order:1}
+}
+#review-track.loop,.panel-stack.loop{display:grid;grid-template-columns:100%;justify-items:center;overflow:clip;touch-action:pan-y;user-select:none;padding:20px 0;scroll-snap-type:none;cursor:grab;isolation:isolate}
+#review-track.loop figure,.panel-stack.loop article{grid-area:1/1;min-width:0}
+#review-track.loop figure{width:min(51%,580px);border:none;border-radius:0}
+#review-track.loop img{aspect-ratio:1.85}
+#reviews .loop blockquote{font-size:clamp(15px,1.3vw,19px);padding:18px 4px 0}
+#reviews .review-controls{margin-top:4px}
+@media(max-width:780px){#review-track.loop figure{width:78%}}
+.companions{margin:26px 0 12px;background:#063fc0;color:white;padding:clamp(20px,2.5vw,36px)}
+.companions h3{font-size:clamp(21px,2vw,32px);letter-spacing:-.05em}
+.companions .button{margin-top:18px;background:white;color:var(--blue);width:fit-content;font-size:15px;padding:11px 17px}
+.companions .button:hover{background:var(--ice)}
+.guide-content .companions p,.companions p{color:#ebf4ff;font-size:15px}
+.story-cover{background:var(--sea);color:white;overflow:clip}
+.story-cover .wrap{position:relative;display:flex;align-items:center;min-height:clamp(640px,60vw,900px);padding-block:6vw}
+.story-cover img{position:absolute;right:-4%;height:104%;width:64%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 38%)}
+.story-cover .wrap>div{position:relative;z-index:1}
+.story-cover :is(h1,h2),#tours h2{font:400 clamp(85px,10.8vw,180px)/1 var(--display);letter-spacing:-.025em;margin:24px 0}
+.story-cover i{color:#5593ff}
+.story-cover .eyebrow,#tours .eyebrow{color:var(--sky);letter-spacing:.07em}
+.story-cover p:not(.eyebrow),#tours p:not(.eyebrow){font-size:clamp(18px,1.7vw,26px);line-height:1.48;letter-spacing:-.04em}
+.story-cover .line{display:inline-flex;align-items:center;gap:14px;color:white;margin-top:28px;border-color:#528aff;padding-bottom:6px}
+#tours{position:relative;isolation:isolate;background:var(--sea);color:white;padding:clamp(90px,12vw,200px) 0}
+#tours img{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,#0003,#000 85%)}
+#tours h2{font-size:clamp(55px,7vw,116px)}
+#tours .button{width:fit-content;margin-top:28px}
+@media(max-width:740px){
+ .story-cover .wrap{align-items:end;min-height:0;padding-block:59vw 46px}
+ .story-cover img{top:0;right:-7%;width:114%;height:100vw;object-position:center 42%;mask-image:linear-gradient(#000 48%,transparent 100%)}
+ .story-cover :is(h1,h2){font-size:16vw;margin:14px 0}
+ .story-cover .eyebrow{font-size:13px}
+ #tours{padding:48vw 0 48px}
+ #tours img{object-position:78%;mask-image:linear-gradient(#000 30%,#0003 80%)}
+}
+
+header .logo{white-space:nowrap}
+@media(max-width:480px){#contact .contact-actions a{flex:1}}
+@media(min-width:1200px) and (max-width:1350px){
+ header .bar{gap:10px;width:96%}
+ header .logo{font-size:16px;gap:6px}
+ header .logo img{width:44px;height:auto}
+ #sections{gap:1vw}
+ #sections .why-menu summary{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.why-menu::details-content{transition:none}}

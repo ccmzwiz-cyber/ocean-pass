@@ -59,7 +59,8 @@
   function rail(root, controls, still, signal) {
     const links = Array.from(root.children)
     const count = links.length
-    const clock = {pos:0}
+    const initial = Number(root.dataset.slide || 0)
+    const clock = {pos:Math.max(initial,0)}
     const index = wrap(0,count)
     const offset = wrap(-count/2,count/2)
     let goal=0, start=0, tween
@@ -69,23 +70,31 @@
       links.forEach((el,i)=>{
         const d = offset(i-clock.pos)
         const far = Math.min(1,Math.abs(d))
-        gsap.set(el,{xPercent:98*d,scale:1-.11*far,opacity:1-.48*far,zIndex:10-Math.round(5*far)})
+        const side = d >= -.5 && d < .5 ? 'center' : d < 0 ? 'prev' : 'next'
+        if (el.dataset.side !== side) el.dataset.side = side
+        gsap.set(el,{xPercent:96*d,scale:1.035-.19*far,opacity:1-.32*far,zIndex:10-Math.round(5*far)})
       })
     }
     function go(next, immediate=false) {
       goal=Math.round(next)
+      root.dataset.slide=index(goal)
       tween?.kill()
       controls.querySelector('span').textContent = number(index(goal)+1)+' / '+number(count)
       if (still || immediate) {clock.pos=goal;paint()}
       else tween=gsap.to(clock,{pos:goal,duration:.52,ease:'power3.out',onUpdate:paint})
     }
-    go(0,true)
+    go(clock.pos,true)
     const [previous,next] = controls.querySelectorAll('button')
     previous.addEventListener('click',()=>go(goal-1),{signal})
     next.addEventListener('click',()=>go(goal+1),{signal})
     links.forEach((link,i)=>{
-      link.addEventListener('focus',()=> {
-        if(link.matches(':focus-visible') && i!==index(goal)) go(goal+offset(i-goal),true)
+      link.addEventListener('click',e=>{
+        if (i===index(goal)) return
+        e.preventDefault()
+        go(goal+offset(i-goal))
+      },{signal})
+      link.addEventListener('focusin',()=> {
+        if((link.querySelector(':focus-visible') || link.matches(':focus-visible')) && i!==index(goal)) go(goal+offset(i-goal),true)
       },{signal})
       link.addEventListener('keydown',e=>{
         if(!['ArrowLeft','ArrowRight'].includes(e.key)) return
@@ -112,92 +121,42 @@
       tween?.kill()
       drag.kill()
       gsap.set(links,{clearProps:'all'})
+      links.forEach(link=>delete link.dataset.side)
       root.classList.remove('loop')
       controls.hidden=true
-    }
-  }
-
-  function journey(root, signal) {
-    const box=root.querySelector('.panel-stack')
-    const panels=[...box.children]
-    const nav=root.querySelector('.turn')
-    const cycle=wrap(0,panels.length)
-    let current=0, lastStep=0, transition
-    function display(n,direction) {
-      const target=cycle(n)
-      if(target===current && direction) return
-      transition?.progress(1)
-      const old=panels[current]
-      current=target
-      const active=panels[current]
-      panels.forEach(p=>{p.inert=p!==active})
-      nav.querySelector('span').textContent=number(current+1)+' / '+number(panels.length)+' · '+active.querySelector('h3').textContent
-      if (!direction) return
-      gsap.set(active,{zIndex:2,visibility:'visible'})
-      transition=gsap.timeline({onComplete:()=>{
-        gsap.set(old,{visibility:'hidden'})
-        gsap.set(active,{zIndex:1})
-      }})
-        .fromTo(active,{yPercent:direction*100},{yPercent:0,duration:.56,ease:'power3.inOut'})
-        .fromTo(active.querySelector('img'),{scale:1.13},{scale:1,duration:.72,ease:'power2.out'},0)
-    }
-    nav.hidden=false
-    root.classList.add('staged')
-    // Under zoom, or on short screens, keep the full text in the document flow.
-    if (panels.some(panel=>panel.scrollHeight > box.clientHeight + 1)) {
-      nav.hidden=true
-      root.classList.remove('staged')
-      return
-    }
-    const [prev,next]=nav.querySelectorAll('button')
-    prev.addEventListener('click',()=>display(current-1,-1),{signal})
-    next.addEventListener('click',()=>display(current+1,1),{signal})
-    nav.addEventListener('keydown',e=>{
-      if(e.key==='ArrowRight') next.click()
-      if(e.key==='ArrowLeft') prev.click()
-    },{signal})
-    gsap.set(panels,{visibility:'hidden'})
-    gsap.set(panels[0],{visibility:'visible',zIndex:1})
-    display(0,0)
-    // A bounded scroll track lets visitors continue to booking without a page-level loop.
-    const trigger=ScrollTrigger.create({
-      trigger:root,start:'top top',end:'bottom bottom',
-      onUpdate(self){
-        const step=Math.round(self.progress*(panels.length-1))
-        if (lastStep===step) return
-        display(current+step-lastStep,Math.sign(step-lastStep))
-        lastStep=step
-      }
-    })
-    return ()=>{
-      trigger.kill()
-      transition?.kill()
-      gsap.set(box.querySelectorAll('article, article img'), {clearProps:'all'})
-      panels.forEach(p=>{p.inert=false})
-      nav.hidden=true
-      root.classList.remove('staged')
     }
   }
 
   let media
   function mount() {
     media=gsap.matchMedia()
-    media.add({all:'all',still:'(prefers-reduced-motion: reduce)',short:'(max-height: 630px)',compact:'(max-width: 760px)',low:'(max-height: 765px)',tiny:'(max-width: 359px)'},({conditions})=>{
+    media.add({all:'all',still:'(prefers-reduced-motion: reduce)',short:'(max-height: 630px)'},({conditions})=>{
       const controller=new AbortController()
       const cleanups=[]
       const {signal}=controller
       const {still,short}=conditions
       const hero=document.querySelector('.hero')
       const courses=document.querySelector('.course-guides')
+      if (!still && document.querySelector('#why')) {
+        gsap.fromTo('#why img',{yPercent:-4},{yPercent:4,ease:'none',scrollTrigger:{trigger:'#why',scrub:true,start:'top bottom',end:'bottom top'}})
+      }
       if (hero && !still && !short) cleanups.push(gallery(hero))
       if (courses) cleanups.push(rail(courses,document.querySelector('#courses .turn'),still,signal))
-      const {compact,low,tiny}=conditions
-      if (!still && !short && !tiny && !(compact && low)) document.querySelectorAll('.route').forEach(root=>cleanups.push(journey(root,signal)))
+      document.querySelectorAll('.panel-stack, #review-track').forEach(track => {
+        cleanups.push(rail(track, track.parentElement.querySelector('.turn, .review-controls'),still,signal))
+      })
       ScrollTrigger.refresh()
       return ()=>{controller.abort();cleanups.forEach(fn=>fn?.())}
     })
   }
   mount()
+  // Direct links must resolve after the hero and all rails have their final height.
+  const entry = document.getElementById(location.hash.slice(1))
+  if (entry && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
+    window.addEventListener('load', () => requestAnimationFrame(() => {
+      if (entry.matches(':target')) entry.scrollIntoView({behavior:'instant'})
+    }), {once:true})
+  }
   window.addEventListener('pagehide',()=>media.revert())
   window.addEventListener('pageshow',e=>{if(e.persisted) mount()})
 })()

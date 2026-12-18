@@ -1,6 +1,7 @@
 const header = document.querySelector('header')
 const menu = document.querySelector('.menu')
 const sections = document.querySelector('#sections')
+const brand = sections.querySelector('.why-menu')
 
 function updateHeader() {
   header.classList.toggle('solid', window.scrollY > 24)
@@ -15,9 +16,15 @@ function showMenu(open) {
 }
 menu.addEventListener('click', () => showMenu(!sections.classList.contains('open')))
 document.addEventListener('click', event => {
-  if (!menu.contains(event.target)) showMenu(false)
+  if (!brand.contains(event.target) || event.target.closest('a')) brand.open = false
+  if (!menu.contains(event.target) && !brand.querySelector('summary').contains(event.target)) showMenu(false)
 })
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && brand.open) {
+    brand.open = false
+    brand.querySelector('summary').focus()
+    return
+  }
   if (event.key === 'Escape' && sections.classList.contains('open')) {
     showMenu(false)
     menu.focus()
@@ -68,14 +75,17 @@ if (estimate.showModal) {
     const row = document.getElementById(course.value)
     const price = column => Number(row.cells[column].textContent.replace(/\D/g, ''))
     const count = Number(people.value)
+    const consult = row.hasAttribute('data-consult')
+    const soloConsult = consult && count === 1
     const extra = count === 1 ? price(2) : 0
     estimate.querySelector('.selection').textContent =
       [discipline, course, people].map(field => field.selectedOptions[0].text).join(' / ')
     estimate.querySelector('.base').textContent = won(price(1))
-    estimate.querySelector('.extra').textContent = won(extra)
-    estimate.querySelector('.total').textContent = won(price(1) * count + extra)
+    estimate.querySelector('.extra').textContent = soloConsult ? '상담 문의' : won(extra)
+    estimate.querySelector('.total').textContent = soloConsult ? '상담 후 확정' : won(price(1) * count + extra)
     const notes = ['풀 입장료와 수원·성남 장비 대여료는 별도입니다.']
-    if (!row.id.endsWith('-trial')) {
+    if (consult) notes.push('두 협회 모두 59만 원입니다. 1인 추가금과 단체 혜택은 상담으로 확인하세요.')
+    else if (!row.id.endsWith('-trial')) {
       notes.push(discipline.value === 'freediving'
         ? document.querySelector('#freediving .license-note').textContent
         : '스쿠버 해양 실습 실비는 별도입니다.')
@@ -117,67 +127,3 @@ function syncPoolDots() {
 poolTrack.addEventListener('scroll', syncPoolDots, {passive:true})
 window.addEventListener('resize', syncPoolDots)
 syncPoolDots()
-
-const track = document.querySelector('#review-track')
-const pager = document.querySelector('.review-controls')
-const reviews = track.querySelectorAll('.review-page')
-const singleReview = window.matchMedia('(max-width:780px)')
-const pageNumber = pager.querySelector('b')
-const totalPages = pager.querySelector('.review-total')
-const [previous, next] = pager.querySelectorAll('button')
-
-function reviewCount() {
-  return Math.ceil(reviews.length / (singleReview.matches ? 1 : 3))
-}
-function reviewIndex() {
-  const max = track.scrollWidth - track.clientWidth
-  const fraction = Math.max(0, Math.min(1, track.scrollLeft / (max || 1)))
-  return Math.round(fraction * (reviewCount() - 1))
-}
-function syncReviews() {
-  const number = String(reviewIndex() + 1)
-  if (pageNumber.textContent !== number) pageNumber.textContent = number
-}
-function updateReviewLayout() {
-  totalPages.textContent = String(reviewCount())
-  syncReviews()
-}
-function moveReviews(step) {
-  const count = reviewCount()
-  const index = (reviewIndex() + step + count) % count
-  const first = reviews[index * (singleReview.matches ? 1 : 3)]
-  track.scrollTo({left:first.offsetLeft - reviews[0].offsetLeft, behavior:reduced.matches ? 'instant' : 'smooth'})
-}
-function pageReviews(step) {
-  moveReviews(step)
-  if (track.getBoundingClientRect().top < 0) {
-    track.focus({preventScroll:true})
-    track.scrollIntoView({block:'start'})
-  }
-}
-previous.addEventListener('click', () => pageReviews(-1))
-next.addEventListener('click', () => pageReviews(1))
-track.addEventListener('scroll', syncReviews, {passive:true})
-singleReview.addEventListener('change', updateReviewLayout)
-updateReviewLayout()
-track.addEventListener('keydown', event => {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-  event.preventDefault()
-  moveReviews(event.key === 'ArrowRight' ? 1 : -1)
-})
-// Touchscreens and trackpads use native scroll snapping. Mouse users can drag a photo.
-let dragStart = null
-track.addEventListener('pointerdown', event => {
-  if (event.pointerType !== 'mouse' || event.button !== 0 || !event.target.matches('img')) return
-  event.preventDefault()
-  track.setPointerCapture(event.pointerId)
-  dragStart = event.clientX
-})
-track.addEventListener('pointerup', event => {
-  if (dragStart === null) return
-  const delta = dragStart - event.clientX
-  dragStart = null
-  if (Math.abs(delta) > 40) moveReviews(Math.sign(delta))
-})
-track.addEventListener('lostpointercapture', () => { dragStart = null })
-pager.hidden = false

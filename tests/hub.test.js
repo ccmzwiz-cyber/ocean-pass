@@ -7,7 +7,7 @@ const html = readFileSync('public/hub.html', 'utf8')
 test('Hub uses the supplied six review photos, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
   assert.equal(doc.querySelector('main section:nth-of-type(2)').id, 'courses')
-  assert.equal(doc.querySelector('#courses').nextElementSibling.id, 'about')
+  assert.ok(doc.querySelector('#courses + #why + #tours + #about'))
   const pages = [...doc.querySelectorAll('#review-track > figure.review-page')]
   assert.deepEqual(pages.map(card => {
     const image = card.querySelector('img')
@@ -32,7 +32,7 @@ test('Hub prices, registration surcharges and destinations agree with Ocean Pass
   const app = readFileSync('src/App.jsx','utf8')
   const courses = [...app.matchAll(/id: '([^']+)', category: '[^']+', name: '[^']+', scheduleText: '[^']*', base2Price: '([^']+)', soloAddText: '[^']*1인 개인 등록 (?:\+([^']+)|추가금 없음)'/g)]
   assert.ok(courses.length >= 11)
-  assert.equal(doc.querySelectorAll('tbody tr').length, courses.length)
+  assert.equal(doc.querySelectorAll('tbody tr:not([data-consult])').length, courses.length)
   for (const [,id,price,surcharge] of courses) {
     const cells = doc.getElementById(id).querySelectorAll('td')
     assert.deepEqual([...cells].map(cell => cell.textContent), [price,surcharge || '없음'],id)
@@ -94,7 +94,7 @@ test('The fee finder covers each course and applies the surcharge only for solo 
           people.value = count
           finder.querySelector('button').click()
           assert.ok(estimate.open)
-          assert.equal(estimate.querySelector('.total').textContent,total.toLocaleString('ko-KR')+'원',item.value)
+          assert.equal(estimate.querySelector('.total').textContent,row.hasAttribute('data-consult') && count==='1' ? '상담 후 확정' : total.toLocaleString('ko-KR')+'원',item.value)
           assert.equal(estimate.querySelector('.line').href,guides[option.index])
           assert.match(estimate.querySelector('.estimate-note').textContent,/풀 입장료/)
           estimate.open = false
@@ -166,10 +166,11 @@ test('The four journeys are available without JS and show enrollment separately'
   for (const dest of destinations) {
     const guide=new JSDOM(readFileSync('public'+dest,'utf8')).window.document
     const panels=guide.querySelectorAll('.panel-stack article')
-    assert.equal(panels.length, /kids|hybrid/.test(dest) ? 3 : 10)
+    assert.equal(panels.length, dest.includes('hybrid') ? 3 : dest.includes('freediving') ? 10 : 5)
     for (const panel of panels) {
       assert.equal(panel.querySelectorAll('dd').length,3)
-      assert.ok(readFileSync('public'+panel.querySelector('img').src).length)
+      assert.match(panel.querySelector('.min-age').textContent,/만 [0-9]+/)
+      assert.ok(panel.querySelector('.preview-title').textContent)
     }
     assert.ok(guide.querySelector('#offer .button'))
     if (dest.includes('kids')) {
@@ -179,38 +180,46 @@ test('The four journeys are available without JS and show enrollment separately'
   }
 })
 
-test('Review controls page by three on desktop and by one on mobile', () => {
-  const dom = new JSDOM(html,{runScripts:'outside-only'})
-  const {window} = dom
+test('Reviews and journey panels share a horizontal rail, including wrap and keyboard controls', () => {
+  const {window} = new JSDOM(html,{runScripts:'outside-only'})
   const doc = window.document
   try {
-    let resize
-    const breakpoint = {matches:false,addEventListener(type,fn){resize=fn}}
-    window.matchMedia = query => query === '(max-width:780px)' ? breakpoint : {matches:true,addEventListener(){}}
-    const track = doc.getElementById('review-track')
-    Object.defineProperties(track, {clientWidth:{value:300},scrollWidth:{get:()=>breakpoint.matches?1800:624}})
-    Array.from(track.children).forEach((card,i) => Object.defineProperty(card,'offsetLeft',{get:()=>i*(breakpoint.matches?300:108)}))
-    track.scrollTo = ({left}) => {
-      track.scrollLeft = left
-      track.dispatchEvent(new window.Event('scroll'))
+    const cleanups=[]
+    window.ScrollTrigger={refresh(){}}
+    window.Draggable={create:()=>[{kill(){}}]}
+    window.gsap={
+      registerPlugin(){},set(){},
+      utils:{wrap:(lo,hi)=>n=>lo+((n-lo)%(hi-lo)+(hi-lo))%(hi-lo)},
+      matchMedia:()=>({add:(_,cb)=>cleanups.push(cb({conditions:{still:true}}))})
     }
-    window.eval(readFileSync('public/hub.js','utf8'))
-    const next = doc.querySelector('.review-controls button:last-child')
-    const counter = doc.querySelector('.review-controls span')
-    assert.equal(counter.textContent,'1 / 2')
-    next.click()
-    assert.equal(track.scrollLeft,324)
-    assert.equal(counter.textContent,'2 / 2')
-    next.click()
-    assert.equal(track.scrollLeft,0)
-    breakpoint.matches = true
-    resize()
-    assert.equal(counter.textContent,'1 / 6')
-    next.click()
-    assert.equal(track.scrollLeft,300)
-    assert.equal(counter.textContent,'2 / 6')
+    const guide = new JSDOM(readFileSync('public/freediving.html','utf8')).window.document
+    doc.body.append(doc.importNode(guide.querySelector('.route'),true))
+    window.eval(readFileSync('public/ocean-motion.js','utf8'))
+    for (const selector of ['#review-track','.panel-stack']) {
+      const track=doc.querySelector(selector)
+      const active=()=>track.querySelector('[data-side=center]')
+      assert.equal(active(),track.firstElementChild)
+      track.parentNode.querySelector('button').click()
+      assert.equal(active(),track.lastElementChild)
+      active().dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowRight'}))
+      assert.equal(active(),track.firstElementChild)
+    }
+    cleanups.forEach(fn=>fn())
     assert.match(doc.querySelector('.contact-row a[href^="mailto:"]').parentElement.previousElementSibling.textContent,/운영시간/)
   } finally {window.close()}
+})
+
+test('Brand anchors, master fees and tour destinations',()=>{
+  const doc=new JSDOM(html).window.document
+  const about=new JSDOM(readFileSync('public/about.html','utf8')).window.document
+  for(const a of doc.querySelectorAll('.why-menu a')) assert.ok(about.getElementById(a.href.split('#')[1]))
+  assert.equal(doc.querySelector('#tours a').href,'https://pass.ocean-51.com/tours')
+  for(const id of ['fd-aida4','fd-master']) {
+    const row=doc.getElementById(id)
+    assert.equal(row.cells[1].textContent,'590,000원')
+    assert.equal(row.cells[2].textContent,'상담')
+    assert.match(row.cells[0].textContent,/대면 이론 1회 . 풀장 강습 4회/)
+  }
 })
 
 test('Training pools link to the independent 3D view and back',()=>{

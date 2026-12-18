@@ -1,0 +1,36 @@
+body{background:var(--sea);color:white}
+main{padding-top:var(--bar)}
+.story-cover .wrap{min-height:clamp(590px,calc(100svh - var(--bar)),940px);padding-block:4vw}
+.story-cover h1{font-size:clamp(88px,min(10vw,15svh),196px)}
+.story-cover h2{font-size:clamp(23px,2vw,35px)}
+#story p:not(.eyebrow),.chapter p:not(.eyebrow),#vision p:not(.eyebrow){max-width:30em;margin-top:16px;font-size:clamp(16px,1.22vw,21px);line-height:1.8;color:#d1e0f5}
+#story p:not(.eyebrow){max-width:26em}
+.chapter{display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:center}
+.chapter,#vision,footer{padding-block:clamp(64px,10vw,180px)}
+.eyebrow{color:var(--sky)}
+#philosophy{background:#0847d8}
+.chapter h2,#vision h2{font-size:clamp(38px,5vw,86px);line-height:1.13}
+h3{margin-top:32px;font-size:clamp(20px,1.8vw,30px);line-height:1.4}
+.method h3:first-child{margin-top:0}
+.line{margin-top:30px;color:white}
+.field img{display:block;width:92%;height:auto}
+.field img+img{width:67%;margin:-7% 0 0 auto;border:8px solid var(--sea)}
+#people p.credentials{font-size:15px;border-left:2px solid #357cff;padding-left:14px}
+#vision{background:linear-gradient(90deg,#030b18fa,#03193966),url(/flagship/reef.webp) center/cover}
+footer strong{display:block;font:400 12vw/1.2 var(--display);margin:16px 0 30px}
+footer div{display:flex;justify-content:center;gap:12px}
+footer a:last-child{background:#183360}
+@media(max-width:1199px){
+ header nav{display:flex;background:var(--sea);padding:0 4%;justify-content:space-evenly;font-size:12px}
+ header nav a{padding:9px 0;border:none}
+ main{padding-top:calc(var(--bar) + 40px)}
+ :root{scroll-padding-top:calc(var(--bar) + 44px)}
+}
+@media(max-width:800px){
+ .chapter{grid-template-columns:1fr;gap:34px}
+ .story-cover .wrap{min-height:0;padding-block:62vw 52px}
+ .story-cover h1{font-size:16vw}
+ .story-cover img{mask-image:linear-gradient(black 40%,transparent 93%)}
+ .field{max-width:480px}
+ #vision{background-position:65%}
+}

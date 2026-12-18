@@ -142,7 +142,9 @@ const FREEDIVING_COURSES = [
   { id: 'fd-lv1', category: 'freediving', name: 'Level 1', scheduleText: '', base2Price: '120,000원', soloAddText: '1인 개인 등록 +30,000원', featured: false },
   { id: 'fd-lv2-pool2', category: 'freediving', name: 'Level 2', scheduleText: '2회 풀장 강습', base2Price: '250,000원', soloAddText: '2회 풀장 강습 · 1인 개인 등록 추가금 없음', featured: false },
   { id: 'fd-lv12', category: 'freediving', name: '★ Level 1+2', scheduleText: '3회 풀장 강습', base2Price: '290,000원', soloAddText: '3회 풀장 강습 · 1인 개인 등록 +50,000원', featured: true },
-  { id: 'fd-lv123', category: 'freediving', name: '★ Level 1+2+3 패키지', scheduleText: '6회 풀장 강습', base2Price: '590,000원', soloAddText: '6회 풀장 강습 · 1인 개인 등록 +70,000원', featured: true }
+  { id: 'fd-lv123', category: 'freediving', name: '★ Level 1+2+3 패키지', scheduleText: '6회 풀장 강습', base2Price: '590,000원', soloAddText: '6회 풀장 강습 · 1인 개인 등록 +70,000원', featured: true },
+  { id: 'fd-aida4', category: 'freediving', name: 'AIDA4', scheduleText: '대면 이론 1회 + 풀장 강습 4회', base2Price: '590,000원', soloAddText: '1인 추가금·단체 혜택 상담', featured: false },
+  { id: 'fd-master', category: 'freediving', name: 'PADI Master Freediver', scheduleText: '대면 이론 1회 + 풀장 강습 4회', base2Price: '590,000원', soloAddText: '1인 추가금·단체 혜택 상담', featured: false }
 ];
 
 const SCUBA_COURSES = [
@@ -280,6 +282,7 @@ const chargeAccount = '케이뱅크 100-300-142951 최창민(디오션51)';
 const lessonReturnKey = 'o51:lessonReturnUntil';
 
 function initialTab(userId) {
+  if (/^\/tours\/?$/.test(window.location.pathname)) return 'tours';
   if (/^\/courses\/?$/.test(window.location.pathname)) return 'courses';
   if (/^\/lessons\/?$/.test(window.location.pathname)) return 'pass';
   try {
@@ -330,7 +333,7 @@ function OceanApp({authUser}) {
     } catch (error) {
       setGuestNotice(error.code === '23505' ? '이미 신청했거나 마감된 시간입니다.' :
         error.code === '23503' ? '연결된 예약 내역이 있어 변경할 수 없습니다.' :
-        error.code === 'P0001' ? error.message : '저장 결과를 확인할 수 없습니다. 내역을 확인해 주세요.');
+        error.code === 'P0001' ? error.message.replace(/\bOP\b/g, 'DP').replace(/\bSP\b/g, 'BP') : '저장 결과를 확인할 수 없습니다. 내역을 확인해 주세요.');
     } finally {
       saving.current = false;
       reload.current();
@@ -598,8 +601,8 @@ function OceanApp({authUser}) {
           if (history.error) throw history.error;
           setCreditHistory(history.data.map(row => ({
             id:row.id,
-            label: (row.op_delta>0 ? '+' : '') + row.op_delta + ' OP · ' + (row.sp_delta>0 ? '+' : '') + row.sp_delta + ' SP',
-            detail: '잔여 ' + row.op_balance + ' OP / ' + row.sp_balance + ' SP',
+            label: (row.op_delta>0 ? '+' : '') + row.op_delta + ' DP · ' + (row.sp_delta>0 ? '+' : '') + row.sp_delta + ' BP',
+            detail: '잔여 ' + row.op_balance + ' DP / ' + row.sp_balance + ' BP',
             time: new Date(row.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
           })));
           setManagerIds(delegated);
@@ -825,7 +828,7 @@ function OceanApp({authUser}) {
     }
 
     const slotObj = getSlotObj(selectedSlotId);
-    const customTitle = `[강습 신청] ${slotObj.label} · 1 OP`;
+    const customTitle = `[강습 신청] ${slotObj.label} · 1 DP`;
     const nextOp = oceanPass - 1;
     const targetSlot = Math.min(3, Math.max(1, 3 - nextOp));
     const targetEl = document.getElementById('pass-slot-' + targetSlot);
@@ -872,7 +875,7 @@ function OceanApp({authUser}) {
       } else if (refundOp > 0) {
         setOceanPass((prevOp) => prevOp + refundOp);
       }
-      if (refundOp > 0) notifyPassChange(`승인 대기 강습 취소 (+${refundOp} OP 반환)`, `${formatMonthDayWeekday(target.date)} 신청 취소`);
+      if (refundOp > 0) notifyPassChange(`승인 대기 강습 취소 (+${refundOp} DP 반환)`, `${formatMonthDayWeekday(target.date)} 신청 취소`);
       setBookings((prev) => prev.filter((b) => b.id !== bookingId));
       popBbyong('change', e, `cancel-pending-${bookingId}`);
       return;
@@ -901,15 +904,15 @@ function OceanApp({authUser}) {
       }
       setCombo(0);
 
-      const reasonLabel = isSameDay ? '당일 취소(2 SP 또는 1 OP 차감)' : '사전 취소(1 SP 또는 1 OP 차감)';
+      const reasonLabel = isSameDay ? '당일 취소(2 BP 또는 1 DP 차감)' : '사전 취소(1 BP 또는 1 DP 차감)';
       const deductText = [
-        `1 OP 반환`,
-        usedSp > 0 ? `${usedSp} SP 차감` : '',
-        usedOp > 0 ? `SP 부족분 ${usedOp} OP 차감` : ''
+        `1 DP 반환`,
+        usedSp > 0 ? `${usedSp} BP 차감` : '',
+        usedOp > 0 ? `BP 부족분 ${usedOp} DP 차감` : ''
       ]
         .filter(Boolean)
         .join(' · ');
-      notifyPassChange(`${reasonLabel} (${deductText})`, `잔여 패스: ${nextOp} OP / ${nextSp} SP`);
+      notifyPassChange(`${reasonLabel} (${deductText})`, `잔여 패스: ${nextOp} DP / ${nextSp} BP`);
       if (nextOp === 0 && bookings.some((b) => b.status === 'done' && b.category !== 'training')) {
         activateFreshPostLessonCycle();
       }
@@ -930,7 +933,7 @@ function OceanApp({authUser}) {
 
   const handleFinish = action(async (bk, result) => {
     const warning = result === 'no_show'
-      ? '노쇼를 확정하면 2 SP를 차감하고 1 OP를 반환합니다. 2 SP 미만이면 SP를 보존하고 예약한 1 OP만 사용합니다.'
+      ? '노쇼를 확정하면 2 BP를 차감하고 1 DP를 반환합니다. 2 BP 미만이면 BP를 보존하고 예약한 1 DP만 사용합니다.'
       : '출석을 확정합니다. 과정 전체 종료일은 회원 관리에서 별도 등록합니다.';
     if (!window.confirm([bk.applicantName, bk.date, getSlotObj(bk.slotId).label, warning].join('\\n'))) return;
     const saved = await finishLessonCloud(bk.id,result);
@@ -941,7 +944,7 @@ function OceanApp({authUser}) {
   const handleEndCourse = action(async () => {
     if (!endDay || endDay > today || !activeAdminMember || activeAdminMember.id !== selectedMemberId) return;
     const name = activeAdminMember.nickname || activeAdminMember.name || activeAdminMember.email;
-    if (!window.confirm(name + ' · 강습 종료일 ' + endDay + '\\n이날까지 지급된 무료 SP에 3개월 유효기간을 설정합니다. 이미 기간이 지났다면 즉시 만료됩니다. 등록할까요?')) return;
+    if (!window.confirm(name + ' · 강습 종료일 ' + endDay + '\\n이날까지 지급된 무료 BP에 3개월 유효기간을 설정합니다. 이미 기간이 지났다면 즉시 만료됩니다. 등록할까요?')) return;
     applyMember(await endCourseCloud(selectedMemberId,endDay));
     setEndDay('');
     setGuestNotice('강습 종료일을 등록했습니다.');
@@ -959,10 +962,10 @@ function OceanApp({authUser}) {
 
   const handleSubmitChargeRequest = action(async (e) => {
     e.preventDefault();
-    if (blockRestrictedGuestAction('포인트 충전 요청', e)) return;
+    if (blockRestrictedGuestAction('패스 충전 요청', e)) return;
     const qty = Number(requestChargeCount);
     const unitPrice = chargeMode === 'sp' ? SP_CHARGE_UNIT_PRICE : 50000;
-    const unitLabel = chargeMode === 'sp' ? 'SP' : 'OP';
+    const unitLabel = chargeMode === 'sp' ? 'BP' : 'DP';
     if (!Number.isSafeInteger(qty) || qty < 1 || qty * unitPrice > 2147483647) return setGuestNotice('충전 수량을 확인해 주세요.');
     const draftReq = {
       memberId: members.find(m => m.authUserId === userId)?.id,
@@ -978,7 +981,7 @@ function OceanApp({authUser}) {
     const saved = await insertChargeRequestCloud(draftReq, authUser);
     setChargeRequests(prev => mergeById(prev, saved));
     setModal(null);
-    setGuestNotice(`${unitLabel} 포인트 충전 요청(${qty} ${unitLabel} · ${(qty * unitPrice).toLocaleString()}원)이 접수되었습니다.`);
+    setGuestNotice(`${unitLabel} 충전 요청(${qty} ${unitLabel} · ${(qty * unitPrice).toLocaleString()}원)이 접수되었습니다.`);
   });
 
   const handleDecideChargeRequest = action(async (reqId, decision, e) => {
@@ -1008,7 +1011,7 @@ function OceanApp({authUser}) {
     const addSp = Math.max(0, Number(grantSpInput) || 0);
     if (![addOp,addSp].every(Number.isSafeInteger) || !(addOp || addSp)) return setGuestNotice('지급 개수를 정수로 입력해 주세요.');
     const preset = COURSE_COIN_PRESETS.find((p) => p.id === selectedPresetId) || COURSE_COIN_PRESETS[0];
-    const note = preset.label + ' (+' + addOp + 'OP/+' + addSp + 'SP)';
+    const note = preset.label + ' (+' + addOp + 'DP/+' + addSp + 'BP)';
     applyMember(await adjustMemberPassesAtomicCloud(selectedMemberId, addOp, addSp, preset.id === 'manual' ? null : note));
     notifyPassChange('코스 지급', note);
     popBbyong('approve', e, 'grant-course-coins-btn');
@@ -1019,7 +1022,7 @@ function OceanApp({authUser}) {
     const subSp = Math.max(0, Number(deductSpInput) || 0);
     if (![subOp,subSp].every(Number.isSafeInteger) || !(subOp || subSp)) return setGuestNotice('차감 개수를 정수로 입력해 주세요.');
     applyMember(await adjustMemberPassesAtomicCloud(selectedMemberId, -subOp, -subSp, null));
-    notifyPassChange('패스 차감', subOp + ' OP / ' + subSp + ' SP');
+    notifyPassChange('패스 차감', subOp + ' DP / ' + subSp + ' BP');
     popBbyong('change', e, 'deduct');
   });
   const handleCreateTraining = action(async (e) => {
@@ -1083,7 +1086,7 @@ function OceanApp({authUser}) {
     applyMember(result.member);
     setTrainings(prev => mergeById(prev, result.training));
     setBookings(prev => mergeById(prev, result.booking));
-    notifyPassChange(result.member.grade === 'regular' ? '정회원 무료 참여' : '트레이닝 참여 (-1 SP)', title);
+    notifyPassChange(result.member.grade === 'regular' ? '정회원 무료 참여' : '트레이닝 참여 (-1 BP)', title);
     popBbyong('attend', e, trItem.id);
   });
 
@@ -1091,7 +1094,7 @@ function OceanApp({authUser}) {
     const {training,member,refundedSp} = await cancelTrainingAtomicCloud(tr.id, currentParticipantName);
     applyMember(member);
     setTrainings(prev => mergeById(prev, training));
-    notifyPassChange(refundedSp ? '참여 취소 · 1 SP 반환' : '참여 취소 · SP 차감 없음', tr.title);
+    notifyPassChange(refundedSp ? '참여 취소 · 1 BP 반환' : '참여 취소 · BP 차감 없음', tr.title);
     setBookings(prev => prev.filter(b => !(b.category === 'training' && b.trainingId === tr.id && b.authUserId === userId)));
     popBbyong('change', e, tr.id);
   });
@@ -1337,7 +1340,9 @@ function OceanApp({authUser}) {
           course.featured ? 'bg-slate-950/90 border-amber-300/60' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
         } ${isPicked ? `ring-1 ${accentRing}` : ''}`}
       >
-        <div className="text-xs font-black text-white leading-snug">{course.name}</div>
+        <div className="text-xs font-black text-white leading-snug">{course.name}
+            {['fd-aida4','fd-master'].includes(course.id) && <small className="block mt-1 text-cyan-200">만 18세부터 · {course.scheduleText}</small>}
+          </div>
         <div className="text-right shrink-0 space-y-0.5">
           <div className="text-sm font-black text-amber-300 leading-tight">{course.base2Price}</div>
           <div className="text-[10px] text-slate-400 leading-tight">{course.soloAddText}</div>
@@ -1413,7 +1418,7 @@ function OceanApp({authUser}) {
                   </button>}
                   <button type="button" className="flex-1 py-2 rounded-lg bg-rose-950 text-rose-200"
                     onClick={() => {setTargetBookingId(bk.id); setModal(bk.date===today ? 'sameDay' : 'simple');}}>
-                    {bk.date===today ? '당일 취소 · 2 SP 또는 1 OP' : '사전 취소 · 1 SP 또는 1 OP'}
+                    {bk.date===today ? '당일 취소 · 2 BP 또는 1 DP' : '사전 취소 · 1 BP 또는 1 DP'}
                   </button>
                 </div>
               )}
@@ -1581,7 +1586,7 @@ function OceanApp({authUser}) {
           >
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                [{managerIds?.includes(m.id) ? '메니져' : gradeLabel(m.grade)}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} OP / {m.servicePass ?? 0} SP
+                [{managerIds?.includes(m.id) ? '메니져' : gradeLabel(m.grade)}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} DP / {m.servicePass ?? 0} BP
               </option>
             ))}
           </select>
@@ -1597,7 +1602,7 @@ function OceanApp({authUser}) {
                       : 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
                   }`}
                 >
-                  {!activeAdminMemberGrade ? '등급 미지정' : activeAdminMemberGrade === 'regular' ? '정회원 (트레이닝 무료)' : '준회원 (최초 가입 2 SP · 1 SP/회)'}
+                  {!activeAdminMemberGrade ? '등급 미지정' : activeAdminMemberGrade === 'regular' ? '정회원 (트레이닝 무료)' : '준회원 (최초 가입 2 BP · 1 BP/회)'}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1633,7 +1638,7 @@ function OceanApp({authUser}) {
               <div className="border-t border-slate-700 pt-2 text-[11px] text-slate-300">
                 <label htmlFor="course-end" className="font-bold text-white">강습 종료일 등록</label>
                 {activeAdminMember.courseEndedOn && <p>최근 종료일 {activeAdminMember.courseEndedOn}</p>}
-                <p className="my-1">종료일까지 지급된 무료 SP만 3개월 후 만료됩니다.</p>
+                <p className="my-1">종료일까지 지급된 무료 BP만 3개월 후 만료됩니다.</p>
                 <div className="flex gap-1">
                   <input id="course-end" type="date" value={endDay} max={today} onChange={e => setEndDay(e.target.value)}
                     className="min-w-0 flex-1 rounded-lg p-2 bg-slate-800 text-white" />
@@ -1657,19 +1662,19 @@ function OceanApp({authUser}) {
             className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-200"
           >
             {COURSE_COIN_PRESETS.map((pr) => (
-              <option key={pr.id} value={pr.id}>{pr.label} ({pr.op} OP · {pr.sp} SP)</option>
+              <option key={pr.id} value={pr.id}>{pr.label} ({pr.op} DP · {pr.sp} BP)</option>
             ))}
           </select>
           <div className="grid grid-cols-2 gap-2">
-            <PassInput label="지급 OP" value={grantOpInput} onChange={setGrantOpInput} />
-            <PassInput label="지급 SP" value={grantSpInput} onChange={setGrantSpInput} />
+            <PassInput label="지급 DP" value={grantOpInput} onChange={setGrantOpInput} />
+            <PassInput label="지급 BP" value={grantSpInput} onChange={setGrantSpInput} />
           </div>
           <button type="button" onClick={handleGrantCourseCoins} className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
             코인 지급
           </button>
           <div className="grid grid-cols-2 gap-2 pt-1">
-            <PassInput label="차감 OP" value={deductOpInput} onChange={setDeductOpInput} />
-            <PassInput label="차감 SP" value={deductSpInput} onChange={setDeductSpInput} />
+            <PassInput label="차감 DP" value={deductOpInput} onChange={setDeductOpInput} />
+            <PassInput label="차감 BP" value={deductSpInput} onChange={setDeductSpInput} />
           </div>
           <button type="button" onClick={handleDeductMemberCoins} className="w-full py-1.5 rounded-xl bg-rose-500/20 text-rose-200 border border-rose-500/40 font-black text-xs">
             패스 차감
@@ -1861,7 +1866,7 @@ function OceanApp({authUser}) {
                 <div className="bg-slate-900/95 border border-emerald-500/35 rounded-2xl p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-black text-emerald-300 truncate">
-                      ✨ {nickname ? `${nickname}님` : '회원'} ({gradeLabel(memberGrade)}) · <span className="text-amber-300">{oceanPass} OP</span> / <span className="text-sky-300">{servicePass} SP</span>
+                      ✨ {nickname ? `${nickname}님` : '회원'} ({gradeLabel(memberGrade)}) · <span className="text-amber-300">{oceanPass} DP</span> / <span className="text-sky-300">{servicePass} BP</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -1934,12 +1939,12 @@ function OceanApp({authUser}) {
 
               {roleView === 'admin' && chargeRequests.length > 0 && (
                 <div className="bg-slate-900/95 border border-cyan-400/45 rounded-2xl p-3 space-y-1.5">
-                  <div className="text-xs font-black text-cyan-300">💳 포인트 충전 요청</div>
+                  <div className="text-xs font-black text-cyan-300">💳 패스 충전 요청</div>
                   {chargeRequests.map((req) => (
                     <div key={req.id} className="p-2 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1 text-[11px]">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-white">
-                          {req.memberName} · +{req.count} {req.chargeType === 'sp' ? 'SP' : 'OP'} · {req.amount.toLocaleString('ko-KR')}원
+                          {req.memberName} · +{req.count} {req.chargeType === 'sp' ? 'BP' : 'DP'} · {req.amount.toLocaleString('ko-KR')}원
                         </span>
                         {renderStatusBadge(req.status)}
                       </div>
@@ -2097,7 +2102,7 @@ function OceanApp({authUser}) {
                     {isLoggedInSession && (
                       <div className="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-[10px]">
                         <span className="font-bold text-sky-200">
-                          {!memberGrade ? '참여 전 회원 등급 확인이 필요합니다.' : isRegularMember ? '정회원: SP 차감 없이 무료 참여' : `준회원(비강습회원): 참여 시 1 SP 차감 (보유 ${servicePass} SP)`}
+                          {!memberGrade ? '참여 전 회원 등급 확인이 필요합니다.' : isRegularMember ? '정회원: BP 차감 없이 무료 참여' : `준회원(비강습회원): 참여 시 1 BP 차감 (보유 ${servicePass} BP)`}
                         </span>
                         {memberGrade === 'associate' && servicePass < 1 && (
                           <button
@@ -2109,7 +2114,7 @@ function OceanApp({authUser}) {
                             }}
                             className="px-2 py-0.5 rounded bg-sky-400 text-slate-950 font-black"
                           >
-                            SP 충전
+                            BP 충전
                           </button>
                         )}
                       </div>
@@ -2185,7 +2190,7 @@ function OceanApp({authUser}) {
 
                     <div className="text-center space-y-2 pt-2 border-t border-slate-800/90">
                       <p className="text-[11px] font-bold text-slate-300 leading-relaxed [word-break:keep-all]">
-                        준회원(비강습회원)은 최초 가입 시 2 SP 지급 · 참여 시 1 SP 차감.
+                        준회원(비강습회원)은 최초 가입 시 2 BP 지급 · 참여 시 1 BP 차감.
                       </p>
                       <p className="rounded-xl border border-amber-300/40 bg-gradient-to-r from-amber-400/10 to-amber-300/5 px-2 py-3 text-sm font-black text-amber-200 [word-break:keep-all]">
                         정회원(강습회원) <strong className="text-amber-300">평생 무료 참여 가능.</strong>
@@ -2200,7 +2205,7 @@ function OceanApp({authUser}) {
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-black text-emerald-300">🎟️ 강습 신청</span>
                   <span className="text-[11px] font-black">
-                    보유 <strong className="text-amber-300">{oceanPass} OP</strong> · <strong className="text-sky-300">{servicePass} SP</strong>
+                    보유 <strong className="text-amber-300">{oceanPass} DP</strong> · <strong className="text-sky-300">{servicePass} BP</strong>
                   </span>
                 </div>
 
@@ -2216,7 +2221,7 @@ function OceanApp({authUser}) {
                                 poppingSlot === slotIndex ? 'pass-pop-anim' : ''
                               } ${!isSpent ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-200' : 'bg-slate-950 text-slate-600 border-slate-800'}`}
                             >
-                              {!isSpent ? 'OP' : '×'}
+                              {!isSpent ? 'DP' : '×'}
                             </div>
                           );
                         })}
@@ -2228,12 +2233,12 @@ function OceanApp({authUser}) {
                               num <= servicePass ? 'bg-gradient-to-b from-sky-300 to-blue-500 text-slate-950 border-sky-200' : 'bg-slate-950 text-slate-700 border-slate-800'
                             }`}
                           >
-                            {num <= servicePass ? 'SP' : '×'}
+                            {num <= servicePass ? 'BP' : '×'}
                           </div>
                         ))}
                       </div>
                       <div className="text-center text-[10px] text-slate-400 font-bold">
-                        오션 패스(OP) <strong className="text-amber-300">{oceanPass}</strong> · 서비스 패스(SP) <strong className="text-sky-300">{servicePass}</strong> · 🔥 {combo} 콤보
+                        다이브 패스(DP) <strong className="text-amber-300">{oceanPass}</strong> · 베네핏 패스(BP) <strong className="text-sky-300">{servicePass}</strong> · 🔥 {combo} 콤보
                       </div>
                     </div>
 
@@ -2267,7 +2272,7 @@ function OceanApp({authUser}) {
                         cannotBook ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-300 hover:bg-amber-200 text-slate-950'
                       }`}
                     >
-                      ✨ 강습 신청 (1 OP)
+                      ✨ 강습 신청 (1 DP)
                     </button>
                   </div>
                   {isGuest && (
@@ -2294,14 +2299,14 @@ function OceanApp({authUser}) {
                     onClick={() => setOpenPassGuideBox((v) => !v)}
                     className="w-full flex items-center justify-between text-left text-xs font-black text-amber-300"
                   >
-                    <span className="[word-break:keep-all]">🌊 오션 패스(Ocean Pass) 제도 안내</span>
+                    <span className="[word-break:keep-all]">🌊 이용권 제도 안내</span>
                     <span className="text-[10px] shrink-0 text-slate-400">{openPassGuideBox ? '접기 ▲' : '펼치기 ▼'}</span>
                   </button>
                   {openPassGuideBox && (
                     <div className="space-y-1.5 pt-0.5 text-[11px] text-slate-200 leading-relaxed">
                       <p>디오션51은 모든 강습을 프라이빗 교육으로 진행하고 있습니다.</p>
                       <p className="text-slate-300">
-                        잦은 예약 변경으로 인한 일정 운영의 어려움을 개선하고, 모든 회원님께 공정한 강습 기회를 제공하기 위해 오션 패스 제도를 도입합니다.
+                        잦은 예약 변경으로 인한 일정 운영의 어려움을 개선하고, 모든 회원님께 공정한 강습 기회를 제공하기 위해 다이브 패스(Dive Pass, DP)와 베네핏 패스(Benefit Pass, BP)를 사용합니다.
                       </p>
                       <p className="text-amber-200 font-semibold">
                         서로의 소중한 시간을 존중하고 보다 체계적인 교육 환경을 만들어 가기 위한 변화이니, 너른 이해와 협조 부탁드립니다. 😊
@@ -2316,25 +2321,25 @@ function OceanApp({authUser}) {
                     onClick={() => setOpenPassRulesBox((v) => !v)}
                     className="w-full flex items-center justify-between text-left font-black text-amber-300"
                   >
-                    <span className="[word-break:keep-all]">📌 오션 패스 &amp; SP 포인트 규칙 <span className="text-rose-300">· 취소 정책</span></span>
+                    <span className="[word-break:keep-all]">📌 다이브 패스 &amp; 베네핏 패스 규칙 <span className="text-rose-300">· 취소 정책</span></span>
                     <span className="text-[10px] shrink-0 text-slate-400">{openPassRulesBox ? '접기 ▲' : '펼치기 ▼'}</span>
                   </button>
                   {openPassRulesBox && (
                     <div className="space-y-1.5 pt-0.5">
-                      <div>• 잔여 패스 : <strong className="text-amber-300">{oceanPass} OP</strong> <strong className="text-sky-300">{servicePass} SP</strong> ({gradeLabel(memberGrade)})</div>
-                      <div>• 정회원(강습회원) : <strong className="text-emerald-300">정기 트레이닝 SP 차감 없이 무료 참여</strong></div>
-                      <div>• 준회원(비강습회원) : <strong className="text-sky-300">최초 가입 시 2 SP 지급 · 정기 트레이닝 참여 시 1 SP 차감, 취소 시 반환</strong></div>
-                      <div>• SP 포인트 충전 : <strong className="text-sky-300">1 SP = 10,000원</strong> · 오션 패스 충전 : <strong className="text-amber-300">1 OP = 50,000원</strong></div>
+                      <div>• 잔여 패스 : <strong className="text-amber-300">{oceanPass} DP</strong> <strong className="text-sky-300">{servicePass} BP</strong> ({gradeLabel(memberGrade)})</div>
+                      <div>• 정회원(강습회원) : <strong className="text-emerald-300">정기 트레이닝 BP 차감 없이 무료 참여</strong></div>
+                      <div>• 준회원(비강습회원) : <strong className="text-sky-300">최초 가입 시 2 BP 지급 · 정기 트레이닝 참여 시 1 BP 차감, 취소 시 반환</strong></div>
+                      <div>• BP 충전 : <strong className="text-sky-300">1 BP = 10,000원</strong> · 다이브 패스 충전 : <strong className="text-amber-300">1 DP = 50,000원</strong></div>
                       <section aria-label="강습 취소 및 변경 규정" className="rounded-xl border-2 border-rose-400/70 bg-rose-950/40 p-3 text-xs leading-relaxed">
                         <h4 className="font-black text-rose-200">⚠ 강습 취소 및 변경 규정</h4>
-                        <p className="mt-2 font-extrabold text-white">※ 강습 예약 1일 전 취소 또는 변경 시 <strong className="text-amber-300">1SP 차감</strong></p>
-                        <p className="pl-3 text-rose-100">(SP전부 소진 시 OP 차감)</p>
-                        <p className="mt-2 border-t border-rose-300/30 pt-2 font-extrabold text-white">※ 당일 취소 시 <strong className="text-amber-300">2SP 차감</strong></p>
-                        <p className="pl-3 text-rose-100">(SP 전부 소진 시 1 OP 차감)</p>
-                        <p className="mt-2 text-[11px] text-slate-200">전날까지 같은 규정이 적용됩니다. 당일 1 SP만 남았다면 SP를 보존하고 1 OP만 차감합니다.</p>
+                        <p className="mt-2 font-extrabold text-white">※ 강습 예약 1일 전 취소 또는 변경 시 <strong className="text-amber-300">1BP 차감</strong></p>
+                        <p className="pl-3 text-rose-100">(BP 전부 소진 시 DP 차감)</p>
+                        <p className="mt-2 border-t border-rose-300/30 pt-2 font-extrabold text-white">※ 당일 취소 시 <strong className="text-amber-300">2BP 차감</strong></p>
+                        <p className="pl-3 text-rose-100">(BP 전부 소진 시 1 DP 차감)</p>
+                        <p className="mt-2 text-[11px] text-slate-200">전날까지 같은 규정이 적용됩니다. 당일 1 BP만 남았다면 BP를 보존하고 1 DP만 차감합니다.</p>
                       </section>
                       <div className="mt-2 p-2.5 rounded-xl bg-amber-400/10 border border-amber-300/40 font-bold text-amber-100">
-                        포인트 충전 계좌: {chargeAccount}
+                        패스 충전 계좌: {chargeAccount}
                       </div>
                       <div className="grid grid-cols-2 gap-1.5 mt-2">
                         <button
@@ -2350,7 +2355,7 @@ function OceanApp({authUser}) {
                           }}
                           className="py-2.5 px-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-[11px] transition"
                         >
-                          ⚡ SP 충전 (1SP=10,000원)
+                          ⚡ BP 충전 (1BP=10,000원)
                         </button>
                         <button
                           type="button"
@@ -2365,7 +2370,7 @@ function OceanApp({authUser}) {
                           }}
                           className="py-2.5 px-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-[11px] transition"
                         >
-                          💳 OP 충전 (1OP=50,000원)
+                          💳 DP 충전 (1DP=50,000원)
                         </button>
                       </div>
                     </div>
@@ -2402,7 +2407,7 @@ function OceanApp({authUser}) {
                     onClick={() => setOpenSpDiscountBox((v) => !v)}
                     className="w-full flex items-center justify-center gap-2"
                   >
-                    <span className="text-xs font-black text-sky-300">✨ 잔여 SP 연속 강습 특별 할인</span>
+                    <span className="text-xs font-black text-sky-300">✨ 잔여 BP 연속 강습 특별 할인</span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-300 text-slate-950 font-black">적용 {consecutiveDiscountPct}%</span>
                     <span className="text-[10px] text-sky-200">{openSpDiscountBox ? '▲' : '▼'}</span>
                   </button>
@@ -2410,10 +2415,10 @@ function OceanApp({authUser}) {
                     <div className="space-y-1 pt-1">
                       <p className="text-xs font-extrabold text-white">소중한 약속이 새로운 성장의 혜택으로 이어집니다.</p>
                       <p className="text-[11px] font-bold text-sky-300 whitespace-pre-line">
-                        {'남은 서비스 패스 1개당 5%, 최대 10%의 할인 혜택이\n다음 강습에 적용됩니다.'}
+                        {'남은 베네핏 패스 1개당 5%, 최대 10%의 할인 혜택이\n다음 강습에 적용됩니다.'}
                       </p>
                       <p className="text-[10px] text-amber-200 font-semibold pt-0.5">
-                        ※ 무료 지급 SP는 강습 종료일로부터 3개월까지 유효합니다. 유료 충전 SP는 만료되지 않습니다.
+                        ※ 무료 지급 BP는 강습 종료일로부터 3개월까지 유효합니다. 유료 충전 BP는 만료되지 않습니다.
                       </p>
                     </div>
                   )}
@@ -2507,6 +2512,13 @@ function OceanApp({authUser}) {
                 </div>
               </div>
 
+              <section className="bg-blue-800 rounded-xl p-4 text-sm text-white">
+                <h3 className="font-bold text-lg">함께할수록, 더 큰 혜택.</h3>
+                <p>표시된 강습비는 2인 동반 등록 시 1인 기준입니다.</p>
+                <p>3인 이상 동반 등록 시 특별 혜택을 제공해 드립니다.</p>
+                <p className="text-xs mt-1">AIDA4와 PADI Master는 1인 추가금과 단체 혜택을 별도 문의해 주세요.</p>
+                <a className="inline-block mt-3 bg-white text-blue-900 font-bold rounded px-3 py-3" href="https://pf.kakao.com/_jPddn">단체 등록 혜택 문의하기</a>
+              </section>
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-4 space-y-3 text-center">
                 <h3 className="text-base font-black text-amber-300">💰 가격에 포함된 사항</h3>
                 <div className="space-y-0.5 text-[11px]">
@@ -3058,7 +3070,7 @@ function OceanApp({authUser}) {
                 </div>
               ) : modal === 'withdraw' ? (
                 <div role="dialog" aria-label="탈퇴 확인" className="grid gap-4 text-sm text-white">
-                  <p>탈퇴하면 남은 OP(오션패스 강습권) {oceanPass}개와 SP(서비스패스) {servicePass}개가 모두 사라집니다. 탈퇴를 진행하시겠습니까?</p>
+                  <p>탈퇴하면 남은 DP(다이브 패스) {oceanPass}개와 BP(베네핏 패스) {servicePass}개가 모두 사라집니다. 탈퇴를 진행하시겠습니까?</p>
                   <p>관리자에게 탈퇴 요청을 보내 주세요. 본인 확인 후 처리됩니다.</p>
                   <a className="rounded-xl bg-rose-800 text-center p-3" href="mailto:ccmzwiz@naver.com?subject=Ocean%20Pass%20회원%20탈퇴%20요청">탈퇴 요청 메일 작성</a>
                   <button onClick={() => setModal('account')}>취소</button>
@@ -3066,7 +3078,7 @@ function OceanApp({authUser}) {
               ) : modal === 'move' ? (
                 <>
                   <h3 className="font-black text-sm text-amber-300">강습 일정 변경</h3>
-                  <p className="text-xs leading-relaxed text-slate-200">전날까지 변경할 수 있습니다. 1 SP를 차감하며 SP가 없으면 1 OP를 추가로 사용합니다. 변경한 강습은 관리자 수락이 필요합니다.</p>
+                  <p className="text-xs leading-relaxed text-slate-200">전날까지 변경할 수 있습니다. 1 BP를 차감하며 BP가 없으면 1 DP를 추가로 사용합니다. 변경한 강습은 관리자 수락이 필요합니다.</p>
                   <input type="date" aria-label="변경할 날짜" value={moveDay} min={today} onChange={e => setMoveDay(e.target.value)}
                     className="block min-w-0 w-full rounded-lg p-2 bg-slate-800 text-sm text-white" />
                   <select value={moveSlot} aria-label="변경할 시간대" onChange={e => setMoveSlot(e.target.value)} className="w-full rounded-lg p-2 bg-slate-800 text-xs text-white">
@@ -3100,11 +3112,11 @@ function OceanApp({authUser}) {
                 </div>
               ) : modal === 'spShortage' ? (
                 <div className="space-y-3 text-center">
-                  <h3 className="text-sm font-black text-sky-300">SP 포인트가 부족합니다</h3>
+                  <h3 className="text-sm font-black text-sky-300">BP가 부족합니다</h3>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    준회원 SP 포인트(최초 가입 시 2 SP 지급)를 모두 소진하셨습니다.
+                    준회원 BP(최초 가입 시 2 BP 지급)를 모두 소진하셨습니다.
                     <br />
-                    SP 포인트 충전(1 SP = 10,000원) 후 정기 트레이닝에 참여할 수 있습니다.
+                    BP 충전(1 BP = 10,000원) 후 정기 트레이닝에 참여할 수 있습니다.
                   </p>
                   <button
                     type="button"
@@ -3115,7 +3127,7 @@ function OceanApp({authUser}) {
                     }}
                     className="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs transition"
                   >
-                    ⚡ SP 포인트 충전하기 (1 SP = 10,000원)
+                    ⚡ BP 충전하기 (1 BP = 10,000원)
                   </button>
                   <button type="button" onClick={() => setModal(null)} className="w-full py-1.5 text-xs text-slate-400">
                     닫기
@@ -3174,8 +3186,8 @@ function OceanApp({authUser}) {
                 <form onSubmit={handleSubmitChargeRequest} className="space-y-2.5">
                   <h3 className="text-sm font-black text-amber-300">
                     {chargeMode === 'sp'
-                      ? `SP 포인트 충전 (1 SP = ${SP_CHARGE_UNIT_PRICE.toLocaleString()}원)`
-                      : '오션 패스 충전 (1 OP = 50,000원)'}
+                      ? `BP 충전 (1 BP = ${SP_CHARGE_UNIT_PRICE.toLocaleString()}원)`
+                      : '다이브 패스 충전 (1 DP = 50,000원)'}
                   </h3>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
@@ -3187,7 +3199,7 @@ function OceanApp({authUser}) {
                           : 'bg-slate-950 text-slate-300 border-slate-700'
                       }`}
                     >
-                      SP (10,000원)
+                      BP (10,000원)
                     </button>
                     <button
                       type="button"
@@ -3198,12 +3210,12 @@ function OceanApp({authUser}) {
                           : 'bg-slate-950 text-slate-300 border-slate-700'
                       }`}
                     >
-                      OP (50,000원)
+                      DP (50,000원)
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-200">충전 계좌: {chargeAccount}</p>
                   <div className="flex items-center justify-between text-xs bg-slate-950 border border-slate-800 rounded-xl p-2.5">
-                    <span>충전 개수 ({chargeMode === 'sp' ? 'SP' : 'OP'})</span>
+                    <span>충전 개수 ({chargeMode === 'sp' ? 'BP' : 'DP'})</span>
                     <input
                       type="number"
                       min="1"
@@ -3228,7 +3240,7 @@ function OceanApp({authUser}) {
                 </form>
               ) : modal === 'shortage' ? (
                 <>
-                  <h3 className="text-sm font-black text-amber-300">오션 패스가 부족합니다</h3>
+                  <h3 className="text-sm font-black text-amber-300">다이브 패스가 부족합니다</h3>
                   <p className="text-xs text-slate-300">관리자 코인 지급 또는 충전 승인 후 이용해 주세요.</p>
                   <button type="button" onClick={() => setModal(null)} className="w-full py-2 rounded-xl bg-slate-800 text-xs text-white font-bold">
                     닫기
@@ -3237,12 +3249,12 @@ function OceanApp({authUser}) {
               ) : (
                 <>
                   <h3 className="text-sm font-black text-white">
-                    {modal === 'simple' ? '사전 취소(1 SP 또는 1 OP 차감)' : '당일 취소(2 SP 또는 1 OP 차감)'}
+                    {modal === 'simple' ? '사전 취소(1 BP 또는 1 DP 차감)' : '당일 취소(2 BP 또는 1 DP 차감)'}
                   </h3>
                   <p className="text-xs text-slate-300">
                     {modal === 'simple'
-                      ? '1 SP를 차감하고 예약에 사용한 1 OP를 반환합니다. SP가 없으면 예약한 1 OP만 사용합니다.'
-                      : '2 SP가 있으면 2 SP를 차감하고 예약에 사용한 1 OP를 반환합니다. 2 SP 미만이면 남은 SP는 보존하고 예약한 1 OP만 사용합니다.'}
+                      ? '1 BP를 차감하고 예약에 사용한 1 DP를 반환합니다. BP가 없으면 예약한 1 DP만 사용합니다.'
+                      : '2 BP가 있으면 2 BP를 차감하고 예약에 사용한 1 DP를 반환합니다. 2 BP 미만이면 남은 BP는 보존하고 예약한 1 DP만 사용합니다.'}
                   </p>
                   <div className="space-y-1.5">
                     <button type="button" onClick={() => setModal(null)} className="w-full py-2.5 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
