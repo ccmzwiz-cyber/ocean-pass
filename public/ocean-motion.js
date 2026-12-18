@@ -64,7 +64,8 @@
     const clock = {pos:Math.max(initial,0)}
     const index = wrap(0,count)
     const offset = wrap(-count/2,count/2)
-    let goal=0, start=0, tween
+    const momentum = root.classList.contains('catalog') && !still
+    let goal=0, start=0, tween, lastTime, lastX, velocity
     controls.hidden = false
     root.classList.add('loop')
     function paint() {
@@ -77,12 +78,13 @@
       })
     }
     function go(next, immediate=false) {
+      const distance=Math.abs(next-clock.pos)
       goal=Math.round(next)
       root.dataset.slide=index(goal)
       tween?.kill()
       controls.querySelector('span').textContent = number(index(goal)+1)+' / '+number(count)
       if (still || immediate) {clock.pos=goal;paint()}
-      else tween=gsap.to(clock,{pos:goal,duration:.52,ease:'power3.out',onUpdate:paint})
+      else tween=gsap.to(clock,{pos:goal,duration:momentum ? .42+Math.min(distance,4)*.09 : .52,ease:'power3.out',onUpdate:paint})
     }
     go(clock.pos,true)
     const [previous,next] = controls.querySelectorAll('button')
@@ -108,13 +110,23 @@
     const proxy = document.createElement('div')
     const [drag] = Draggable.create(proxy,{
       type:'x',trigger:root,dragClickables:true,allowNativeTouchScrolling:true,minimumMovement:6,
-      onPress(){ start=clock.pos },
+      onPress(){ start=clock.pos;lastTime=performance.now();lastX=this.x;velocity=0 },
       onDragStart(){tween?.kill()},
-      onDrag(){clock.pos=start+(this.startX-this.x)/links[0].offsetWidth;paint()},
+      onDrag(){
+        const now=performance.now(), dt=Math.max(8,now-lastTime)
+        velocity=.65*(lastX-this.x)/dt + .35*velocity
+        lastTime=now
+        lastX=this.x
+        clock.pos=start+(this.startX-this.x)/links[0].offsetWidth
+        paint()
+      },
       onRelease(){
         const delta=clock.pos-start
         if (this.isDragging || Math.abs(delta)>.001) {
-          go(Math.abs(delta)>.085 && Math.abs(delta)<.5 ? Math.round(start)+Math.sign(delta) : Math.round(clock.pos))
+          const fling = momentum && performance.now()-lastTime<95 && Math.abs(velocity)>.45
+          const projected = fling ? Math.min(4,Math.max(-4,velocity*460/links[0].offsetWidth)) : 0
+          const target=Math.round(clock.pos+projected)
+          go(target===Math.round(start) && Math.abs(delta)>.085 ? target+Math.sign(delta) : target)
         }
       }
     })

@@ -1,0 +1,56 @@
+@font-face{font-family:Anton;src:url(/flagship/anton-latin-400-normal.woff2) format('woff2');font-display:swap}
+[data-theme]>.max-w-md, [data-theme] main {min-width:0}
+.mode-line{display:flex;justify-content:flex-end}
+.mode-line button,.pass-brand,.association{display:flex;align-items:center;gap:.65rem}
+.mode-line button{padding:.45rem .6rem;font-size:10px;letter-spacing:.09em;font-weight:800;color:#b8cfe5}
+.mode-line i{border-radius:2em;width:30px;padding:3px;background:#41536d}
+.mode-line i:before{display:block;content:'';background:white;border-radius:50%;width:12px;height:12px;transition:transform .22s}
+.mode-line [aria-checked=true] i{background:#125efe}
+.mode-line [aria-checked=true] i:before{transform:translateX(12px)}
+.pass-brand{margin:.3rem 0 1rem;font-size:12px;line-height:1.5;color:#c4d6f2}
+.pass-brand img{border-radius:14px}
+.pass-brand strong{color:white;font-family:Anton,sans-serif;font-size:24px;font-weight:400;letter-spacing:.03em}
+.association{font-weight:800;margin-top:18px;font-size:1rem}
+.association img{height:45px;width:64px;object-fit:contain;background:white;border-radius:6px;padding:4px}
+.course-choice{display:grid;gap:.7rem;overflow-wrap:anywhere}
+.course-choice[aria-pressed=true]{border-color:#77c6ff}
+.course-prices{display:flex;gap:10px;justify-content:space-between;text-align:left;flex:none;font-size:11px;font-weight:500;color:#d6e5ff}
+.course-prices b{display:block;font-size:14px;color:#fff}
+.course-prices div+div{text-align:right}
+.pass-settings{font-size:13px;line-height:1.6;background:#0d2039;border:1px solid #294361;padding:.8rem 1rem;border-radius:14px;overflow-wrap:anywhere}
+.pass-settings summary{cursor:pointer;font-weight:700}
+.pass-settings p:not(:empty),.pass-settings fieldset{margin-top:.65rem}
+.pass-settings fieldset{display:grid;gap:10px;min-width:0}
+.pass-settings button{background:#1251db;color:white;padding:.45rem .7rem;border-radius:8px;font-weight:700}
+.pass-settings :is(select,input:not([type=checkbox])){width:100%;min-width:0;border-radius:8px;padding:.5rem;background:#03132f;color:white}
+.pass-settings input[type=checkbox]{accent-color:#1462fa}
+[data-theme=ocean]{--ink:#020e23;--panel:#091e42;--line:#234474;--accent:#1359ee;--ice:#87ccff;background:var(--ink);font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;letter-spacing:-.015em}
+[data-theme=ocean]>.max-w-md{background:#041535;border-color:var(--line);box-shadow:none;max-width:32rem}
+[data-theme=ocean] header{background:var(--accent);border:0;padding-block:.85rem}
+[data-theme=ocean] header h1{font:400 23px/1 Anton,sans-serif;color:white;letter-spacing:.025em}
+[data-theme=ocean] header :is(button,a){color:white;background:#083fb7;border-color:#6292ff;top:10px}
+[data-theme=ocean] header p{color:#e2eeff}
+[data-theme=ocean] nav{background:var(--ink);border-color:var(--line);padding-block:10px max(env(safe-area-inset-bottom),10px);max-width:32rem}
+[data-theme=ocean] nav button{color:#a9bfda;font-size:11px;gap:4px}
+[data-theme=ocean] nav [aria-current]{color:white;box-shadow:0 -3px var(--accent)}
+[data-theme=ocean] main{padding-inline:clamp(12px,4vw,22px);padding-bottom:calc(7rem + env(safe-area-inset-bottom));line-height:1.6}
+[data-theme=ocean] main :is(.rounded-2xl,.pass-settings){border-radius:10px;border-color:var(--line);background-color:var(--panel);box-shadow:none}
+[data-theme=ocean] main :is(.text-cyan-300,.text-cyan-200,.text-sky-300){color:var(--ice)}
+[data-theme=ocean] main :is(.text-slate-500,.text-slate-400){color:#acc4df}
+[data-theme=ocean] main :is(.text-xs,[class~="text-[11px]"]){font-size:.805rem;line-height:1.55}
+[data-theme=ocean] button:not(.mode-line button),[data-theme=ocean] :is(input,select,textarea){border-radius:7px}
+[data-theme=ocean] main button:is(.bg-cyan-300,.bg-cyan-400,.bg-sky-400,.bg-amber-300,[aria-pressed=true]){background:var(--accent);color:white}
+[data-theme=ocean] main .course-choice{background:#071a36;border-color:var(--line)}
+[data-theme=ocean] main .course-choice[aria-pressed=true]{background:#103779;border-color:#88caff}
+[data-theme=ocean] .course-intro{background:var(--accent)}
+[data-theme=ocean] main .course-intro .text-cyan-200{color:white}
+[data-theme=ocean] .pass-brand strong{font-size:32px}
+[data-theme=ocean] .mode-line button{color:#fff}
+[data-theme] :focus-visible{outline:2px solid #80daff;outline-offset:3px}
+@media(max-width:365px){[data-theme=ocean] header h1{font-size:19px}}
+@media(prefers-reduced-motion:no-preference){
+  [data-theme] :is(header,nav,button,main .rounded-2xl){transition:background-color .18s,color .18s,border-color .18s}
+  [data-theme=ocean] main>div{animation:surface .21s ease-out}
+  @keyframes surface{from{opacity:.7;transform:translateY(4px)}}
+}
+@media(prefers-reduced-motion:reduce){.mode-line i:before{transition:none}}

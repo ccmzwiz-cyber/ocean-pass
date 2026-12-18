@@ -10,7 +10,7 @@ const key=env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY
 assert.ok(key.startsWith('sb_publishable_') || JSON.parse(Buffer.from(key.split('.')[1],'base64url')).role==='anon')
 const headers={apikey:key}
 if (!key.startsWith('sb_publishable_')) headers.Authorization='Bearer '+key
-for(const route of ['rpc/o51_lesson_slots','rpc/o51_closures','tours?select=id,period,deposit_label,recruitment_notice,total_fee_label,has_photo&limit=1','trainings?select=id,training_date&limit=1']){
+for(const route of ['o51_action?select=id&limit=1','rpc/o51_lesson_slots','rpc/o51_closures','tours?select=id,period,deposit_label,recruitment_notice,total_fee_label,has_photo&limit=1','trainings?select=id,training_date&limit=1']){
   const response=await fetch(new URL('/rest/v1/'+route,url),{headers,redirect:'error',signal:AbortSignal.timeout(15000)})
   assert.equal(response.status,200,route+' returned '+response.status)
   const rows=await response.json()
@@ -35,3 +35,11 @@ for(const asset of assets){
 }
 assert.ok(assets.some(s=>s.includes(key)), 'The build does not use the checked public key')
 console.log('Public schedule and schema, target project and generated assets verified.')
+
+for (const [body,status] of [[{action:'status'},401],[{ticket:'00000000-0000-4000-8000-000000000000'},403]]) {
+  const response=await fetch(new URL('/functions/v1/ocean-push',url),{
+    method:'POST',headers:{'Content-Type':'application/json',Origin:'https://pass.ocean-51.com'},body:JSON.stringify(body)})
+  assert.equal(response.status,status)
+  assert.equal(response.headers.get('access-control-allow-origin'),'https://pass.ocean-51.com')
+}
+console.log('Push rejects anonymous calls and invalid worker tickets')

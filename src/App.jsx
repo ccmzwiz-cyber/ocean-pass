@@ -1,4 +1,7 @@
-import {courses, licenseNote} from './courseCatalog';
+import {disconnectDevice} from './lib/push'
+import PushSettings from './PushSettings'
+import ActionPublisher from './ActionPublisher'
+import {courses} from './courseCatalog';
 import {TourPhoto, TourPhotoField} from './TourPhoto';
 import {formatTourOpenRange} from './utils/ocean51Helpers';
 import React, { useState, useEffect, useRef } from 'react';
@@ -133,6 +136,8 @@ const COURSE_COIN_PRESETS = [
   { id: 'preset-fd-lv2', label: courses.find(c => c.id === 'fd-lv2-pool2').name, op: 2, sp: 1 },
   { id: 'preset-fd-lv12', label: courses.find(c => c.id === 'fd-lv12').name, op: 3, sp: 2 },
   { id: 'preset-fd-lv123', label: courses.find(c => c.id === 'fd-lv123').name, op: 6, sp: 2 },
+  ...courses.filter(c=>c.agency==='PADI' && ['fd-basic','fd-freediver','fd-padi12','fd-padi123'].includes(c.id))
+    .map(c=>({id:'preset-'+c.id,label:c.name,op:({'fd-basic':1,'fd-freediver':2,'fd-padi12':3,'fd-padi123':6})[c.id],sp:['fd-padi12','fd-padi123'].includes(c.id) ? 2 : 1})),
   { id: 'preset-sc-ow', label: courses.find(c => c.id === 'sc-ow').name, op: 3, sp: 2 },
   { id: 'preset-sc-aow', label: courses.find(c => c.id === 'sc-aow').name, op: 2, sp: 1 },
   { id: 'preset-sc-oa', label: courses.find(c => c.id === 'sc-oa').name, op: 5, sp: 2 },
@@ -293,7 +298,25 @@ export default function App() {
   return <OceanApp key={user?.id ?? 'guest'} authUser={user} />;
 }
 
+const navPaths = {
+  home:'M3 10 12 3 21 10V21H15V14H9V21H3Z',
+  courses:'M2 6Q7 4 12 7Q17 4 22 6V20Q17 18 12 21Q7 18 2 20ZM12 7V21',
+  pass:'M3 5H21V21H3ZM7 2V8M17 2V8M3 11H21M8 15L11 18 16 13',
+  tours:'M3 11 12 8 21 11 18 18H6ZM7 9V4H17V9M3 21H21',
+  logbook:'M5 3H20V21H5ZM2 7H8M2 12H8M2 17H8M12 8H17M12 12H17'
+}
 function OceanApp({authUser}) {
+  const [ocean,setOcean]=useState(()=>{
+    try {return localStorage.getItem('o51-theme')==='ocean'} catch {return false}
+  })
+  const [notice,setNotice]=useState(null)
+  const [evening,setEvening]=useState({})
+  const loginAction=new URLSearchParams(window.location.search)
+  const eveningField=b=> b.slotId==='slot-3' && !['tour','training'].includes(b.category) && (
+    b.status==='pending' ? <label className="block text-xs">3부 시작 시간 <input className="rounded p-1 bg-slate-800" type="time" value={evening[b.id]||''}
+      onChange={e=>setEvening({...evening,[b.id]:e.target.value})}/></label>
+    : b.lessonTime && <span> · {b.lessonTime} 시작</span>)
+
   const [lessonClock, setLessonClock] = useState(Date.now);
   const [today, setToday] = useState(todayInSeoul);
   const [TODAY_YEAR, TODAY_MONTH, TODAY_DAY] = today.split('-').map(Number);
@@ -557,6 +580,28 @@ function OceanApp({authUser}) {
     let version = 0;
     let timer;
 
+    function openNotification(adminAllowed) {
+      const query = new URLSearchParams(window.location.search)
+      let link = query.get('notice') && window.location.search
+      try {
+        if (!userId && link) sessionStorage.setItem('o51-notice',link)
+        if (userId) {
+          link ||= sessionStorage.getItem('o51-notice')
+          sessionStorage.removeItem('o51-notice')
+        }
+      } catch { /* The current URL still works. */ }
+      if (!userId || !link) return
+      const params=new URLSearchParams(link)
+      const [role,destination]= (params.get('view')||'').split('-')
+      if (!['home','consult','pass','tours'].includes(destination)) return
+      window.history.replaceState(null,'',window.location.pathname)
+      if (role==='admin' && !adminAllowed) return
+      const admin=role==='admin'
+      setRoleView(admin?'admin':'student')
+      setTab(destination==='consult'?'home':destination)
+      setNotice({admin,id:params.get('notice'),event:params.get('event'),destination})
+    }
+
     const refresh = async () => {
       const request = ++version;
       try {
@@ -622,6 +667,7 @@ function OceanApp({authUser}) {
             setModal('nickname');
           }
         }
+        if(initial) openNotification(admin);
         initial = false;
         setReady(true);
         setLoadError('');
@@ -686,6 +732,12 @@ function OceanApp({authUser}) {
     return () => clearTimeout(t);
   }, [guestNotice]);
 
+  useEffect(()=>{
+    if (notice?.admin && notice.destination==='consult') {
+      document.getElementById('inquiries')?.scrollIntoView?.({block:'center'})
+    }
+  },[notice])
+  const detail=notice && allBookings.find(b=>b.id===notice.id && b.authUserId===userId)
   const handleGoogleAuthClick = action(async (e) => {
     popBbyong('bbyong', e, 'google-auth-btn');
     if (!isSupabaseConfigured || !supabase) {
@@ -706,6 +758,7 @@ function OceanApp({authUser}) {
 
   const handleLogoutClick = action(async (e) => {
     popBbyong('bbyong', e, 'logout-btn');
+    try {await disconnectDevice()} catch { /* Do not block sign-out on notification service errors. */ }
     const { error } = await supabase.auth.signOut({scope:'local'});
     if (error) setGuestNotice('로그아웃 실패 · 다시 시도해 주세요.');
   }, false);
@@ -947,7 +1000,10 @@ function OceanApp({authUser}) {
   });
 
   const handleDecision = action(async (bookingId, decision, e) => {
-    const saved = await updateBookingCloud(bookingId, {status: decision});
+    const booking=bookings.find(b=>b.id===bookingId)
+    const eveningLesson=decision==='approved' && booking?.slotId==='slot-3' && !['training','tour'].includes(booking.category)
+    if (eveningLesson && !evening[bookingId]) return setGuestNotice('3부 시작 시간을 입력해 주세요.')
+    const saved = await updateBookingCloud(bookingId, {status: decision,lessonTime:eveningLesson ? evening[bookingId] : undefined});
     setBookings(prev => mergeById(prev, saved));
     if (decision === 'approved') {
       setJustApprovedId(bookingId);
@@ -1340,19 +1396,16 @@ function OceanApp({authUser}) {
         role="button" tabIndex={0} aria-pressed={isPicked}
         onKeyDown={e => { if (['Enter',' '].includes(e.key)) { e.preventDefault(); setSelectedCourseId(course.id); } }}
         onClick={() => setSelectedCourseId(course.id)}
-        className={`px-4 py-3.5 rounded-xl border flex items-center justify-between gap-3 text-left cursor-pointer transition ${
+        className={`course-choice px-4 py-3.5 rounded-xl border text-left cursor-pointer transition ${
           course.featured ? 'bg-slate-950/90 border-amber-300/60' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
         } ${isPicked ? `ring-1 ${accentRing}` : ''}`}
       >
         <div className="text-sm font-bold text-white leading-snug [word-break:keep-all]">{course.name}
           {course.detail && <small className="block mt-1 text-cyan-200">{course.detail}</small>}
         </div>
-        <div className="text-right shrink-0 text-white space-y-1 text-xs">
-          {course.base === null ? '상담 문의' : <>
-            <div>2인{course.soloOnly && ' 이상'} · {course.soloOnly ? '-' : course.base2Price}</div>
-            <div className="font-black">1인 · {course.soloPrice}</div>
-            {course.surcharge && <div>{course.surcharge}</div>}
-          </>}
+        <div className="course-prices">
+          <div>2인 이상 등록 <b>{course.soloOnly ? '-' : course.base2Price}</b></div>
+          <div>1인 개인 등록 <b>{course.soloPrice}</b></div>
         </div>
       </div>
     );
@@ -1398,6 +1451,7 @@ function OceanApp({authUser}) {
                 </button>
               )}
 
+              {(roleView==='admin' || bk.status==='approved') && eveningField(bk)}
               {roleView === 'admin' && bk.status === 'pending' && (
                 <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                   <button type="button" onClick={(e) => handleDecision(bk.id, 'approved', e)} className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]">
@@ -1779,7 +1833,7 @@ function OceanApp({authUser}) {
   const activeLevelObj = levelList[selectedLevelIdx] || levelList[0];
 
   return (
-    <div className="min-h-screen bg-[#071120] text-white flex justify-center font-sans relative overflow-hidden">
+    <div data-theme={ocean?'ocean':'classic'} className="min-h-screen bg-[#071120] text-white flex justify-center font-sans relative overflow-hidden">
       <style>{`
         @keyframes popBurst {
           0% { opacity: 1; transform: translate(-50%, -50%) translate(0px, 0px) scale(0.35); }
@@ -1830,6 +1884,15 @@ function OceanApp({authUser}) {
           <a href="https://ocean-51.com/" className="absolute top-1.5 right-1.5 px-2 py-1.5 rounded-full text-[11px] font-bold border border-sky-700 text-white">홈페이지</a>
         </header>
 
+        {notice && isLoggedInSession && notice.admin===(roleView==='admin') &&
+          <section className="pass-settings m-3" aria-label="예약 알림">
+            <button className="float-right" onClick={()=>setNotice(null)}>닫기</button>
+            {notice.admin ? <strong>{notice.destination==='consult'?<a href="#inquiries">접수된 상담 보기</a>:'예약 관리'}</strong> :
+              detail ? <><strong>내 예약 상세 · {renderStatusBadge(detail.status)}</strong>
+                <p>{detail.customTitle}</p>
+                <p>{detail.date} {detail.lessonTime} {detail.category!=='tour' && getVenueObj(detail.venueId).name}</p></> :
+              <p>{notice.event==='cancel'?'취소된 예약입니다.':'현재 계정에서 확인할 수 없는 예약입니다.'}</p>}
+          </section>}
         {uploading && <p role="status" className="text-center text-white">투어 사진 저장 중…</p>}
         {loadError && <button className="p-2 bg-rose-950 text-white" onClick={() => reload.current()}>{loadError}</button>}
         {guestNotice && (
@@ -1841,8 +1904,22 @@ function OceanApp({authUser}) {
         <main className="flex-1 px-4 py-3 pb-20 space-y-3 overflow-y-auto">
           {tab === 'home' ? (
             <div className="space-y-3">
+              <div className="mode-line">
+                <button type="button" role="switch" aria-label="OCEAN MODE" aria-checked={ocean} onClick={()=>{
+                  setOcean(!ocean)
+                  try {localStorage.setItem('o51-theme',ocean?'classic':'ocean')} catch { /* Session only. */ }
+                }}>
+                  <svg viewBox="0 0 24 16" width="19" height="16" aria-hidden="true"><path d="M1 5 Q6 0 12 5T23 5M1 12Q6 7 12 12T23 12" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
+                  {ocean?'OCEAN':'CLASSIC'} MODE<i/>
+                </button>
+              </div>
+              {isLoggedInSession && <PushSettings/>}
               {!isLoggedInSession ? (
                 <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-2">
+                  <div className="pass-brand">
+                    <img width="54" height="54" src="/pass-192.png" alt=""/>
+                    <div><strong>OCEAN PASS</strong><p>{loginAction.has('signup')?'회원가입':loginAction.has('login')?'로그인':'THE OCEAN 51'} · Google 계정으로 시작하세요.</p></div>
+                  </div>
                   {userId && loadError ? (
                     <button type="button" onClick={handleLogoutClick} className="text-xs text-white">로그아웃</button>
                   ) : authLoading ? (
@@ -1902,6 +1979,7 @@ function OceanApp({authUser}) {
                           <span className="font-black text-white">{item.date} · {item.applicantName || '회원'} · {item.customTitle}</span>
                           {renderStatusBadge(item.status)}
                         </div>
+                        {eveningField(item)}
                         {item.status === 'pending' && (
                           <div className="grid grid-cols-2 gap-1.5">
                             <button type="button" onClick={(e) => handleDecision(item.id, 'approved', e)} className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]">
@@ -1967,7 +2045,8 @@ function OceanApp({authUser}) {
                 </div>
               )}
 
-              {roleView === 'admin' && renderConsultationsCard()}
+              {roleView === 'admin' && <div id="inquiries">{renderConsultationsCard()}</div>}
+              {roleView==='admin' && isDesignatedAdminAccount && <ActionPublisher/>}
 
               <div className="bg-gradient-to-br from-cyan-950/90 via-slate-900 to-indigo-950/80 border border-cyan-400/35 rounded-2xl p-4 space-y-3 text-center shadow-[0_0_24px_rgba(34,211,238,0.14)]">
                 <div className="space-y-1">
@@ -2494,8 +2573,10 @@ function OceanApp({authUser}) {
                   <span className="text-xs font-black tracking-wider">🤿 프리다이빙</span>
                 </div>
                 <div className="space-y-2.5">
-                  <p className="text-xs text-white">{licenseNote}</p>
-                  {FREEDIVING_COURSES.map((fc) => renderCourseCardItem(fc, 'ring-sky-300'))}
+                  {['','AIDA','PADI'].map(agency=><div key={agency} className="space-y-2">
+                    {agency && <h4 className="association"><img src={`/${agency.toLowerCase()}.png`} alt=""/>{agency} 프리다이빙</h4>}
+                    {FREEDIVING_COURSES.filter(c=>(c.agency || '')===agency).map(fc=>renderCourseCardItem(fc,'ring-sky-300'))}
+                  </div>)}
                 </div>
               </div>
 
@@ -2519,9 +2600,9 @@ function OceanApp({authUser}) {
 
               <section className="bg-blue-800 rounded-xl p-4 text-sm text-white">
                 <h3 className="font-bold text-lg">함께할수록, 더 큰 혜택.</h3>
-                <p>2인 요금은 동반 등록 시 1인 기준입니다.</p>
+                <p>2인 이상 등록 요금은 1인 기준입니다.</p>
                 <p>3인 이상 동반 등록 시 특별 혜택을 제공해 드립니다.</p>
-                <p className="text-xs mt-1">AIDA 4와 PADI Master Freediver는 1인 전용입니다.</p>
+                <p className="text-xs mt-1">AIDA 4와 PADI Master Freediver는 1인 개인 등록 전용입니다.</p>
                 <a className="inline-block mt-3 bg-white text-blue-900 font-bold rounded px-3 py-3" href="https://pf.kakao.com/_jPddn" aria-controls="consult-dialog" aria-haspopup="dialog">단체 등록 혜택 문의하기</a>
               </section>
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-4 space-y-3 text-center">
@@ -3055,10 +3136,10 @@ function OceanApp({authUser}) {
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
+              aria-current={tab===item.id?"page":undefined} onClick={() => {setNotice(null);setTab(item.id)}}
               className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${tab === item.id ? 'text-amber-300' : 'text-slate-500'}`}
             >
-              <span className="text-base leading-none">{item.icon}</span>
+              {ocean?<svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.7" aria-hidden="true"><path d={navPaths[item.id]}/></svg>:<span className="text-base leading-none">{item.icon}</span>}
               <span>{item.label}</span>
             </button>
           ))}

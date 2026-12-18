@@ -38,6 +38,7 @@ export function mapBookingRow(row) {
       : row.custom_title || '',
     isSpecial: Boolean(row.is_special),
     isWaitlist: Boolean(row.is_waitlist),
+    lessonTime: row.lesson_time?.slice(0,5),
     slotId: row.slot_id || 'slot-1',
     venueId: row.venue_id || 'suwon',
     peopleCount: row.people_count ?? 1,
@@ -197,6 +198,7 @@ export async function insertBookingCloud(booking, authUser) {
 export async function updateBookingCloud(bookingId, patch) {
   if (!isSupabaseConfigured || !supabase || !bookingId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const dbPatch = {};
+  if (patch.lessonTime) dbPatch.lesson_time = patch.lessonTime;
   if (patch.status !== undefined) dbPatch.status = patch.status;
   if (patch.date !== undefined) dbPatch.booking_date = patch.date;
   if (patch.opSpent !== undefined) dbPatch.op_spent = patch.opSpent;

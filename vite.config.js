@@ -17,7 +17,7 @@ export default defineConfig(({command, mode}) => {
     plugins: [react()],
     build: {
       rolldownOptions: {
-        input: ['index.html', 'deepstation.html'],
+        input: ['index.html', 'deepstation.html', 'in-action.html'],
         output: {
           codeSplitting: {
             groups: [

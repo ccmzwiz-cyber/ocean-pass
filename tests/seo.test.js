@@ -5,7 +5,7 @@ import {JSDOM} from 'jsdom'
 
 const origin = 'https://ocean-51.com'
 const read = file => readFileSync(file, 'utf8')
-const files = ['deepstation.html', ...readdirSync('public').filter(name => name.endsWith('.html')).map(name => 'public/'+name)]
+const files = ['deepstation.html', 'in-action.html', ...readdirSync('public').filter(name => name.endsWith('.html')).map(name => 'public/'+name)]
 const pages = files.map(file => {
   const url = origin + (file === 'public/hub.html' ? '/' : '/'+file.replace(/^public\//, ''))
   return {url, doc:new JSDOM(read(file), {url}).window.document}
