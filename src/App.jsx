@@ -1,3 +1,6 @@
+import {courses, licenseNote} from './courseCatalog';
+import {TourPhoto, TourPhotoField} from './TourPhoto';
+import {formatTourOpenRange} from './utils/ocean51Helpers';
 import React, { useState, useEffect, useRef } from 'react';
 import { restoreSpecialties } from './utils/specialties';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
@@ -126,38 +129,22 @@ const VENUES = [
 
 const COURSE_COIN_PRESETS = [
   { id: 'manual', label: '직접 입력', op: 0, sp: 0 },
-  { id: 'preset-fd-lv1', label: '프리다이빙 Level 1', op: 1, sp: 1 },
-  { id: 'preset-fd-lv2', label: '프리다이빙 Level 2', op: 2, sp: 1 },
-  { id: 'preset-fd-lv12', label: '★ 프리다이빙 Level 1+2', op: 3, sp: 2 },
-  { id: 'preset-fd-lv123', label: '★ 프리다이빙 Level 1+2+3 패키지', op: 6, sp: 2 },
-  { id: 'preset-sc-ow', label: '스쿠버 오픈 워터 다이버', op: 3, sp: 2 },
-  { id: 'preset-sc-aow', label: '스쿠버 어드밴스드 오픈 워터', op: 2, sp: 1 },
-  { id: 'preset-sc-oa', label: '★ 스쿠버 오픈+어드 패키지', op: 5, sp: 2 },
-  { id: 'preset-hy-fw', label: '블루 하이브리드 Lv 1+2 + 오픈 워터', op: 7, sp: 2 },
-  { id: 'preset-hy-foad', label: '★ 블루 하이브리드 Lv 1+2 & 오픈 + 어드', op: 9, sp: 2 }
+  { id: 'preset-fd-lv1', label: courses.find(c => c.id === 'fd-lv1').name, op: 1, sp: 1 },
+  { id: 'preset-fd-lv2', label: courses.find(c => c.id === 'fd-lv2-pool2').name, op: 2, sp: 1 },
+  { id: 'preset-fd-lv12', label: courses.find(c => c.id === 'fd-lv12').name, op: 3, sp: 2 },
+  { id: 'preset-fd-lv123', label: courses.find(c => c.id === 'fd-lv123').name, op: 6, sp: 2 },
+  { id: 'preset-sc-ow', label: courses.find(c => c.id === 'sc-ow').name, op: 3, sp: 2 },
+  { id: 'preset-sc-aow', label: courses.find(c => c.id === 'sc-aow').name, op: 2, sp: 1 },
+  { id: 'preset-sc-oa', label: courses.find(c => c.id === 'sc-oa').name, op: 5, sp: 2 },
+  { id: 'preset-hy-fw', label: courses.find(c => c.id === 'hy-fw').name, op: 7, sp: 2 },
+  { id: 'preset-hy-foad', label: courses.find(c => c.id === 'hy-foad').name, op: 9, sp: 2 },
+  ...courses.filter(c => ['fd-lv3','fd-advanced','fd-aida4','fd-master','sc-rescue','sc-dm'].includes(c.id))
+    .map(c => ({id:'manual-'+c.id,label:c.name,op:'',sp:'',manual:true}))
 ];
 
-const FREEDIVING_COURSES = [
-  { id: 'fd-trial', category: 'freediving', name: '체험', scheduleText: '3시간 체험', base2Price: '70,000원', soloAddText: '3시간 체험 · 1인 개인 등록 +30,000원', featured: false },
-  { id: 'fd-lv1', category: 'freediving', name: 'Level 1', scheduleText: '', base2Price: '120,000원', soloAddText: '1인 개인 등록 +30,000원', featured: false },
-  { id: 'fd-lv2-pool2', category: 'freediving', name: 'Level 2', scheduleText: '2회 풀장 강습', base2Price: '250,000원', soloAddText: '2회 풀장 강습 · 1인 개인 등록 추가금 없음', featured: false },
-  { id: 'fd-lv12', category: 'freediving', name: '★ Level 1+2', scheduleText: '3회 풀장 강습', base2Price: '290,000원', soloAddText: '3회 풀장 강습 · 1인 개인 등록 +50,000원', featured: true },
-  { id: 'fd-lv123', category: 'freediving', name: '★ Level 1+2+3 패키지', scheduleText: '6회 풀장 강습', base2Price: '590,000원', soloAddText: '6회 풀장 강습 · 1인 개인 등록 +70,000원', featured: true },
-  { id: 'fd-aida4', category: 'freediving', name: 'AIDA4', scheduleText: '대면 이론 1회 + 풀장 강습 4회', base2Price: '590,000원', soloAddText: '1인 추가금·단체 혜택 상담', featured: false },
-  { id: 'fd-master', category: 'freediving', name: 'PADI Master Freediver', scheduleText: '대면 이론 1회 + 풀장 강습 4회', base2Price: '590,000원', soloAddText: '1인 추가금·단체 혜택 상담', featured: false }
-];
-
-const SCUBA_COURSES = [
-  { id: 'sc-trial', category: 'scuba', name: '스쿠버 체험', scheduleText: '3시간 진행', base2Price: '70,000원', soloAddText: '3시간 진행 · 1인 개인 등록 +30,000원', featured: false },
-  { id: 'sc-ow', category: 'scuba', name: '오픈 워터 다이버', scheduleText: '3일 과정', base2Price: '490,000원', soloAddText: '3일 과정 · 1인 개인 등록 +70,000원', featured: false },
-  { id: 'sc-aow', category: 'scuba', name: '어드밴스드 오픈 워터', scheduleText: '2일 과정', base2Price: '450,000원', soloAddText: '2일 과정 · 1인 개인 등록 +40,000원', featured: false },
-  { id: 'sc-oa', category: 'scuba', name: '★ 오픈+어드 패키지', scheduleText: '5일 과정', base2Price: '890,000원', soloAddText: '5일 과정 · 1인 개인 등록 +100,000원', featured: true }
-];
-
-const HYBRID_COURSES = [
-  { id: 'hy-fw', category: 'hybrid', name: '프리다이빙 Lv 1+2 + 오픈 워터', scheduleText: '', base2Price: '750,000원', soloAddText: '1인 개인 등록 +100,000원', featured: false },
-  { id: 'hy-foad', category: 'hybrid', name: '★ 프리다이빙 Lv 1+2 & 오픈 + 어드', scheduleText: '', base2Price: '1,150,000원', soloAddText: '1인 개인 등록 +150,000원', featured: true }
-];
+const FREEDIVING_COURSES = courses.filter(c => c.category === 'freediving');
+const SCUBA_COURSES = courses.filter(c => c.category === 'scuba');
+const HYBRID_COURSES = courses.filter(c => c.category === 'hybrid');
 
 const FEDERATION_LEVELS = {
   PADI: [
@@ -203,20 +190,23 @@ const POP_THEMES = {
 
 const INITIAL_POST_LESSON_REMINDER = { active: false, cycleCount: 0, elapsedDays: 1, lastUpdatedAt: '' };
 
-function formatMonthDayOnlyPart(partStr) {
-  const cleaned = String(partStr || '').trim();
-  const match = cleaned.match(/^(?:\d{4}[./-]|(?:\d{2,4}년\s*))?(\d{1,2})[./월-](\d{1,2})일?$/);
-  if (!match) return cleaned;
-  return `${Number(match[1])}/${Number(match[2])}`;
-}
-
-function formatTourOpenRange(periodStr) {
-  if (!periodStr) return '';
-  const parts = String(periodStr).split('~').map((p) => p.trim());
-  if (parts.length === 2) {
-    return `${formatMonthDayOnlyPart(parts[0])} ~ ${formatMonthDayOnlyPart(parts[1])}`;
+function TrainingRoster({tr, bookings}) {
+  const rows = bookings.filter(b => b.category === 'training' && b.trainingId === tr.id);
+  const confirmed = new Map();
+  const waiting = [], cancelled = [];
+  if (tr.host) confirmed.set(tr.host.user_id, tr.host.host_name + ' (개설자)');
+  for (const b of rows) {
+    const name = b.applicantName || '회원';
+    const key = b.authUserId || b.id;
+    if (!['approved','pending'].includes(b.status)) cancelled.push(name);
+    else if (b.isWaitlist || b.status === 'pending') waiting.push(name);
+    else if (!confirmed.has(key)) confirmed.set(key, name);
   }
-  return formatMonthDayOnlyPart(periodStr);
+  return <div className="mt-1 space-y-1 break-words text-xs">
+    {confirmed.size > 0 && <p className="text-white">확정 · {[...confirmed.values()].join(', ')}</p>}
+    {waiting.length > 0 && <p className="text-amber-200">대기 · {waiting.join(', ')}</p>}
+    {cancelled.length > 0 && <p className="text-slate-400">취소·미참여 · {cancelled.join(', ')}</p>}
+  </div>;
 }
 
 function DiveStarChart({ stats, pulseKey }) {
@@ -435,6 +425,13 @@ function OceanApp({authUser}) {
 
   const [closedSlotMap, setClosedSlotMap] = useState({});
   const [tours, setTours] = useState([]);
+  const [tourPhoto,setTourPhoto] = useState({});
+  const [editPhoto,setEditPhoto] = useState({});
+  const [uploading,setUploading] = useState(false);
+  const saveTour = async (request, photo) => {
+    setUploading(photo !== undefined);
+    try { return await request(); } finally { setUploading(false); }
+  };
   const [tourTitle, setTourTitle] = useState('');
   const [tourPeriod, setTourPeriod] = useState('');
   const [tourRecruitmentNotice, setTourRecruitmentNotice] = useState('최대 8인 모집');
@@ -582,7 +579,7 @@ function OceanApp({authUser}) {
           if (initial) await ensureMemberCloud(authUser);
         }
         const [sessions, trips, list, reservations, inquiries, charges, logs, history] = await Promise.all([
-          fetchTrainingsCloud(), fetchToursCloud(),
+          fetchTrainingsCloud(admin), fetchToursCloud(),
           ...(userId ? [fetchMembersCloud(authUser), fetchBookingsCloud(authUser),
             fetchConsultationsCloud(authUser), fetchChargeRequestsCloud(authUser), fetchDiveLogsCloud(authUser),
             supabase.from('o51_pass_history').select('*').eq('auth_user_id', userId).order('created_at', {ascending:false}).limit(100)] : [])
@@ -769,8 +766,7 @@ function OceanApp({authUser}) {
     : preferredSlot;
   const cannotBook = isGuest || isFullClosed || closedSlotsForDay.includes(selectedSlotId) || isSelectedDatePast || oceanPass < 1;
 
-  const allCourses = [...FREEDIVING_COURSES, ...SCUBA_COURSES, ...HYBRID_COURSES];
-  const selectedCourseObj = allCourses.find((c) => c.id === selectedCourseId) || FREEDIVING_COURSES[3];
+  const selectedCourseObj = courses.find((c) => c.id === selectedCourseId) || courses.find(c => c.id === 'fd-lv12');
 
   const tourDateMap = tours
     .filter((t) => t.status !== 'cancelled')
@@ -1034,13 +1030,13 @@ function OceanApp({authUser}) {
       title: trTitle.trim() || '정기 트레이닝 세션',
       unlimited: trUnlimited,
       capacity: trUnlimited ? null : Math.max(1, Number(trCapacity) || 1),
-      enrolled: 0,
+      enrolled: 1,
       participants: [],
       isOpen: true
     };
     const saved = await insertTrainingCloud(draftTr, authUser);
-    const createdTraining = saved;
-    setTrainings(prev => mergeById(prev, saved));
+    const createdTraining = {...saved,host:{user_id:userId,host_name:currentParticipantName}};
+    setTrainings(prev => mergeById(prev, createdTraining));
     setTrainingPage(1);
     setOpenTrainingsBox(true);
     popBbyong('approve', e, createdTraining.id);
@@ -1051,7 +1047,7 @@ function OceanApp({authUser}) {
     const target = trainings.find((t) => t.id === id);
     const nextOpen = target ? !target.isOpen : false;
     const updated = await updateTrainingCloud(id, {isOpen: nextOpen});
-    setTrainings(prev => mergeById(prev, updated));
+    setTrainings(prev => mergeById(prev, {...updated,host:target?.host}));
   });
 
   const handleDeleteTraining = action(async (trItem, e) => {
@@ -1060,7 +1056,7 @@ function OceanApp({authUser}) {
     popBbyong('change', e, trItem.id);
   });
 
-  const isAlreadyJoinedTraining = tr => bookings.some(b => b.category === 'training' &&
+  const isAlreadyJoinedTraining = tr => (tr.host && tr.host.user_id === userId) || bookings.some(b => b.category === 'training' &&
     b.trainingId === tr.id && b.authUserId === userId && ['pending','approved'].includes(b.status));
 
   const handleJoinTraining = action(async (trItem, e) => {
@@ -1149,7 +1145,9 @@ function OceanApp({authUser}) {
     e.preventDefault();
     if (!tourTitle.trim() || !tourPeriod.trim()) return;
     if (!validTourPeriod(tourPeriod)) return setGuestNotice('투어 기간을 YYYY.MM.DD ~ YYYY.MM.DD 순서로 입력해 주세요.');
+    if (tourPhoto.busy) return;
     const draftTour = {
+      photo: tourPhoto.src,
       title: tourTitle.trim(),
       period: tourPeriod.trim(),
       recruitmentNotice: tourRecruitmentNotice.trim() || '모집 안내',
@@ -1161,7 +1159,8 @@ function OceanApp({authUser}) {
       capacity: tourUnlimited ? null : Math.max(1, Number(tourCapacity) || 1),
       enrolled: Math.max(0, Number(tourInitialEnrolled) || 0)
     };
-    const saved = await insertTourCloud(draftTour, authUser);
+    const saved = await saveTour(() => insertTourCloud(draftTour, authUser), tourPhoto.src);
+    setTourPhoto({});
     setTours(prev => mergeById(prev, saved));
     setTourTitle('');
     setTourDesc('');
@@ -1173,6 +1172,7 @@ function OceanApp({authUser}) {
     popBbyong('bbyong', e, `tour-edit-start-${trItem.id}`);
     setEditingVersion(trItem.version);
     setEditingTourId(trItem.id);
+    setEditPhoto({});
     setEditTourTitle(trItem.title || '');
     setEditTourPeriod(trItem.period || '');
     setEditTourRecruitmentNotice(trItem.recruitmentNotice || '최대 8인 모집');
@@ -1188,7 +1188,9 @@ function OceanApp({authUser}) {
     e.preventDefault();
     if (!editTourTitle.trim() || !editTourPeriod.trim()) return;
     if (!validTourPeriod(editTourPeriod)) return setGuestNotice('투어 기간을 YYYY.MM.DD ~ YYYY.MM.DD 순서로 입력해 주세요.');
+    if (editPhoto.busy) return;
     const patch = {
+      photo: editPhoto.src,
       title: editTourTitle.trim(),
       period: editTourPeriod.trim(),
       recruitmentNotice: editTourRecruitmentNotice.trim() || '모집 안내',
@@ -1200,7 +1202,7 @@ function OceanApp({authUser}) {
       enrolled: Math.max(0, Number(editTourEnrolled) || 0)
     };
     patch.version = editingVersion;
-    const saved = await updateTourCloud(tourId, patch);
+    const saved = await saveTour(() => updateTourCloud(tourId, patch), editPhoto.src);
     setTours(prev => mergeById(prev, saved));
     setEditingTourId(null);
     popBbyong('approve', e, `tour-edit-save-${tourId}`);
@@ -1335,17 +1337,22 @@ function OceanApp({authUser}) {
     return (
       <div
         key={course.id}
+        role="button" tabIndex={0} aria-pressed={isPicked}
+        onKeyDown={e => { if (['Enter',' '].includes(e.key)) { e.preventDefault(); setSelectedCourseId(course.id); } }}
         onClick={() => setSelectedCourseId(course.id)}
         className={`px-4 py-3.5 rounded-xl border flex items-center justify-between gap-3 text-left cursor-pointer transition ${
           course.featured ? 'bg-slate-950/90 border-amber-300/60' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
         } ${isPicked ? `ring-1 ${accentRing}` : ''}`}
       >
-        <div className="text-xs font-black text-white leading-snug">{course.name}
-            {['fd-aida4','fd-master'].includes(course.id) && <small className="block mt-1 text-cyan-200">만 18세부터 · {course.scheduleText}</small>}
-          </div>
-        <div className="text-right shrink-0 space-y-0.5">
-          <div className="text-sm font-black text-amber-300 leading-tight">{course.base2Price}</div>
-          <div className="text-[10px] text-slate-400 leading-tight">{course.soloAddText}</div>
+        <div className="text-sm font-bold text-white leading-snug [word-break:keep-all]">{course.name}
+          {course.detail && <small className="block mt-1 text-cyan-200">{course.detail}</small>}
+        </div>
+        <div className="text-right shrink-0 text-white space-y-1 text-xs">
+          {course.base === null ? '상담 문의' : <>
+            <div>2인{course.soloOnly && ' 이상'} · {course.soloOnly ? '-' : course.base2Price}</div>
+            <div className="font-black">1인 · {course.soloPrice}</div>
+            {course.surcharge && <div>{course.surcharge}</div>}
+          </>}
         </div>
       </div>
     );
@@ -1662,7 +1669,7 @@ function OceanApp({authUser}) {
             className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-200"
           >
             {COURSE_COIN_PRESETS.map((pr) => (
-              <option key={pr.id} value={pr.id}>{pr.label} ({pr.op} DP · {pr.sp} BP)</option>
+              <option key={pr.id} value={pr.id}>{pr.label} {pr.manual ? '(수량 직접 입력)' : `(${pr.op} DP · ${pr.sp} BP)`}</option>
             ))}
           </select>
           <div className="grid grid-cols-2 gap-2">
@@ -1810,23 +1817,20 @@ function OceanApp({authUser}) {
 
       <div className="w-full max-w-md min-h-screen bg-[#0B192C] flex flex-col relative shadow-2xl border-x border-slate-800">
         <header className="px-4 py-3 text-center border-b border-slate-800/80 bg-[#0B192C]/95 sticky top-0 z-20">
-          <h1 className="text-base sm:text-lg font-black tracking-wider leading-tight text-cyan-300">
-            <a href="https://ocean-51.com/" aria-label="디오션51 홈페이지로 이동">THE OCEAN 51</a>
-          </h1>
+          <h1 className="text-lg sm:text-xl font-black leading-tight text-cyan-300">THE OCEAN 51</h1>
           {roleView === 'student' && (
-            <p className="mt-2 text-[11px] font-bold text-slate-300">디오션51 전용 예약 화면으로 이동 되었습니다.</p>
+            <p className="mt-1 text-[11px] font-bold text-slate-300">디오션51 전용 예약 화면으로 이동 되었습니다.</p>
           )}
           {isDesignatedAdminAccount && (
-            <button
-              type="button"
-              onClick={handleRoleSwitchClick}
-              className={`block ml-auto mt-1 min-[400px]:absolute min-[400px]:top-1 min-[400px]:right-2 px-2 py-1.5 rounded-full text-[11px] font-extrabold border transition ${roleView === 'admin' ? 'bg-amber-300 text-slate-950 border-amber-200' : 'bg-slate-800 text-cyan-300 border-slate-700'}`}
-            >
-              {roleView === 'student' ? '🛡️ 관리자 화면' : '🤿 수강생 화면'}
+            <button type="button" onClick={handleRoleSwitchClick}
+              className={`absolute top-1.5 left-1.5 px-2 py-1.5 rounded-full text-[11px] font-extrabold border ${roleView === 'admin' ? 'bg-amber-300 text-slate-950 border-amber-200' : 'bg-slate-800 text-cyan-300 border-slate-700'}`}>
+              {roleView === 'student' ? '관리자' : '수강생'}<span className="max-[365px]:sr-only"> 화면</span>
             </button>
           )}
+          <a href="https://ocean-51.com/" className="absolute top-1.5 right-1.5 px-2 py-1.5 rounded-full text-[11px] font-bold border border-sky-700 text-white">홈페이지</a>
         </header>
 
+        {uploading && <p role="status" className="text-center text-white">투어 사진 저장 중…</p>}
         {loadError && <button className="p-2 bg-rose-950 text-white" onClick={() => reload.current()}>{loadError}</button>}
         {guestNotice && (
           <div role="status" className="fixed z-[80] top-16 inset-x-4 mx-auto max-w-sm px-3 py-2 rounded-xl bg-slate-950 border border-amber-300/40 text-amber-200 text-[11px] font-bold text-center">
@@ -1835,9 +1839,6 @@ function OceanApp({authUser}) {
         )}
 
         <main className="flex-1 px-4 py-3 pb-20 space-y-3 overflow-y-auto">
-          {roleView === 'student' && (tab === 'pass' || tab === 'courses') && (
-            <a href="https://ocean-51.com/" className="block rounded-xl bg-sky-950 border border-sky-700 py-3 text-center text-sm font-bold text-white">홈페이지로 돌아가기</a>
-          )}
           {tab === 'home' ? (
             <div className="space-y-3">
               {!isLoggedInSession ? (
@@ -1917,6 +1918,8 @@ function OceanApp({authUser}) {
                 </div>
               )}
 
+              {roleView === 'admin' && renderAdminCoinBox()}
+
               {roleView === 'admin' && (
                 <section className="rounded-2xl border border-emerald-400/40 bg-slate-900/95 p-3.5">
                   <h3 className="text-xs font-black text-emerald-300">정기 트레이닝 참여 인원</h3>
@@ -1929,6 +1932,7 @@ function OceanApp({authUser}) {
                         <div>
                           <div className="font-bold text-white">{formatTrainingDateTime12h(tr.date, tr.timeLabel)}</div>
                           <div className="text-[11px] text-slate-300">{getVenueObj(tr.venueId).shortName} · {tr.title}{!tr.isOpen && ' · 모집 마감'}</div>
+                          {isDesignatedAdminAccount && <TrainingRoster tr={tr} bookings={bookings}/>}
                         </div>
                         <strong className="shrink-0 text-emerald-300">{tr.enrolled}명 / {tr.unlimited ? '무제한' : tr.capacity + '명'}</strong>
                       </li>
@@ -1964,7 +1968,6 @@ function OceanApp({authUser}) {
               )}
 
               {roleView === 'admin' && renderConsultationsCard()}
-              {roleView === 'admin' && renderAdminCoinBox()}
 
               <div className="bg-gradient-to-br from-cyan-950/90 via-slate-900 to-indigo-950/80 border border-cyan-400/35 rounded-2xl p-4 space-y-3 text-center shadow-[0_0_24px_rgba(34,211,238,0.14)]">
                 <div className="space-y-1">
@@ -2005,7 +2008,7 @@ function OceanApp({authUser}) {
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={(e) => openConsultForCourse(FREEDIVING_COURSES[3], e)}
+                    onClick={(e) => openConsultForCourse(courses.find(c => c.id === 'fd-lv12'), e)}
                     className="py-2.5 px-3 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs transition"
                   >
                     상담 연결
@@ -2153,6 +2156,7 @@ function OceanApp({authUser}) {
                             <div className="text-[10px] text-cyan-300">
                               {getVenueObj(tr.venueId).shortName} · {tr.unlimited ? `무제한(${tr.enrolled}명)` : `${tr.enrolled}/${tr.capacity}명`}
                             </div>
+                            {isDesignatedAdminAccount && roleView === 'admin' && <TrainingRoster tr={tr} bookings={bookings}/>}
                           </div>
                           {roleView === 'admin' ? (
                             <div className="flex items-center gap-1 shrink-0">
@@ -2163,7 +2167,7 @@ function OceanApp({authUser}) {
                                 삭제
                               </button>
                             </div>
-                          ) : isJoined ? (
+                          ) : tr.host && tr.host.user_id === userId ? <span className="text-xs text-cyan-200">개설자</span> : isJoined ? (
                             <button type="button" disabled={tr.date<today} onClick={(e) => handleCancelTrainingJoin(tr, e)} className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 border border-rose-500/40 text-[10px] font-black shrink-0">
                               {tr.date<today ? '종료' : '참여 취소'}
                             </button>
@@ -2490,6 +2494,7 @@ function OceanApp({authUser}) {
                   <span className="text-xs font-black tracking-wider">🤿 프리다이빙</span>
                 </div>
                 <div className="space-y-2.5">
+                  <p className="text-xs text-white">{licenseNote}</p>
                   {FREEDIVING_COURSES.map((fc) => renderCourseCardItem(fc, 'ring-sky-300'))}
                 </div>
               </div>
@@ -2514,10 +2519,10 @@ function OceanApp({authUser}) {
 
               <section className="bg-blue-800 rounded-xl p-4 text-sm text-white">
                 <h3 className="font-bold text-lg">함께할수록, 더 큰 혜택.</h3>
-                <p>표시된 강습비는 2인 동반 등록 시 1인 기준입니다.</p>
+                <p>2인 요금은 동반 등록 시 1인 기준입니다.</p>
                 <p>3인 이상 동반 등록 시 특별 혜택을 제공해 드립니다.</p>
-                <p className="text-xs mt-1">AIDA4와 PADI Master는 1인 추가금과 단체 혜택을 별도 문의해 주세요.</p>
-                <a className="inline-block mt-3 bg-white text-blue-900 font-bold rounded px-3 py-3" href="https://pf.kakao.com/_jPddn">단체 등록 혜택 문의하기</a>
+                <p className="text-xs mt-1">AIDA 4와 PADI Master Freediver는 1인 전용입니다.</p>
+                <a className="inline-block mt-3 bg-white text-blue-900 font-bold rounded px-3 py-3" href="https://pf.kakao.com/_jPddn" aria-controls="consult-dialog" aria-haspopup="dialog">단체 등록 혜택 문의하기</a>
               </section>
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-4 space-y-3 text-center">
                 <h3 className="text-base font-black text-amber-300">💰 가격에 포함된 사항</h3>
@@ -2561,6 +2566,7 @@ function OceanApp({authUser}) {
                   <div className="text-xs font-black text-amber-300">➕ 새 투어 일정 등록 (관리자)</div>
                   <input type="text" value={tourTitle} onChange={(e) => setTourTitle(e.target.value)} placeholder="투어 제목" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <input type="text" value={tourPeriod} onChange={(e) => setTourPeriod(e.target.value)} placeholder="YYYY.MM.DD ~ YYYY.MM.DD" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                  <TourPhotoField draft={tourPhoto} change={setTourPhoto}/>
                   <input type="text" value={tourRecruitmentNotice} onChange={(e) => setTourRecruitmentNotice(e.target.value)} placeholder="모집 안내 (예: 최대 8인 모집 / 8인 모집 완료)" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-amber-200" />
                   <textarea aria-label="투어 설명" rows={2} value={tourDesc} onChange={(e) => setTourDesc(e.target.value)} placeholder="설명" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
@@ -2583,7 +2589,7 @@ function OceanApp({authUser}) {
                       <input type="number" min="1" value={tourCapacity} onChange={(e) => setTourCapacity(e.target.value)} className="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-sky-300" />
                     )}
                   </div>
-                  <button type="submit" className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">투어 게시 및 캘린더 연동</button>
+                  <button type="submit" disabled={uploading || tourPhoto.busy} className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">투어 게시 및 캘린더 연동</button>
                 </form>
               )}
 
@@ -2643,6 +2649,7 @@ function OceanApp({authUser}) {
                       </div>
                     </div>
 
+                    {!isEditingThis && <TourPhoto tour={tr}/>}
                     {tr.description && <p className="whitespace-pre-wrap break-words rounded-xl border border-slate-600 bg-slate-950/60 p-3 text-xs text-slate-200 leading-relaxed">{tr.description}</p>}
                     <div className="grid grid-cols-2 gap-1.5">
                       <div className="rounded-xl bg-slate-950/90 border border-amber-300/45 px-2 py-1.5 flex flex-col items-center justify-center text-center leading-tight">
@@ -2673,6 +2680,7 @@ function OceanApp({authUser}) {
                           placeholder="YYYY.MM.DD ~ YYYY.MM.DD"
                           className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                         />
+                        <TourPhotoField key={tr.id} tour={tr} draft={editPhoto} change={setEditPhoto}/>
                         <input
                           type="text"
                           value={editTourRecruitmentNotice}
@@ -2742,7 +2750,7 @@ function OceanApp({authUser}) {
                           )}
                         </div>
                         <button
-                          type="submit"
+                          type="submit" disabled={uploading || editPhoto.busy}
                           className="w-full py-1.5 rounded-lg bg-amber-300 text-slate-950 font-black text-xs"
                         >
                           수정 내용 저장
@@ -3030,7 +3038,6 @@ function OceanApp({authUser}) {
               </div>
             </div>
           )}
-          {tab === 'home' && <a href="https://ocean-51.com/" className="block rounded-xl bg-sky-950 border border-sky-700 py-3 text-center text-sm font-bold text-white">홈페이지로 돌아가기</a>}
           <div className="flex justify-center gap-4 py-4 text-xs text-slate-300">
             <a href="https://ocean-51.com/privacy-policy.html" className="font-bold underline">개인정보처리방침</a>
             <a href="https://ocean-51.com/terms.html" className="underline">이용약관</a>
@@ -3040,7 +3047,7 @@ function OceanApp({authUser}) {
         <nav className="fixed bottom-0 w-full max-w-md bg-slate-950/95 border-t border-slate-800 grid grid-cols-5 py-2 px-1 z-20">
           {[
             { id: 'home', label: '홈', icon: '🏝️' },
-            { id: 'courses', label: '코스등록', icon: '📘' },
+            { id: 'courses', label: '코스 등록', icon: '📘' },
             { id: 'pass', label: '예약', icon: '📆' },
             { id: 'tours', label: '투어', icon: '🚤' },
             { id: 'logbook', label: '로그북', icon: '📓' }

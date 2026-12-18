@@ -1,7 +1,7 @@
 const header = document.querySelector('header')
 const menu = document.querySelector('.menu')
 const sections = document.querySelector('#sections')
-const brand = sections.querySelector('.why-menu')
+const menus = [...sections.querySelectorAll('details')]
 
 function updateHeader() {
   header.classList.toggle('solid', window.scrollY > 24)
@@ -16,11 +16,12 @@ function showMenu(open) {
 }
 menu.addEventListener('click', () => showMenu(!sections.classList.contains('open')))
 document.addEventListener('click', event => {
-  if (!brand.contains(event.target) || event.target.closest('a')) brand.open = false
-  if (!menu.contains(event.target) && !brand.querySelector('summary').contains(event.target)) showMenu(false)
+  for (const entry of menus) if (!entry.contains(event.target) || event.target.closest('a')) entry.open = false
+  if (!menu.contains(event.target) && !event.target.closest('#sections summary')) showMenu(false)
 })
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && brand.open) {
+  const brand = menus.find(entry => entry.open)
+  if (event.key === 'Escape' && brand) {
     brand.open = false
     brand.querySelector('summary').focus()
     return
@@ -37,19 +38,6 @@ function openRate() {
 window.addEventListener('hashchange', openRate)
 openRate()
 
-const consultation = document.querySelector('#consult-dialog')
-function openConsultation(event) {
-  if (!consultation.showModal) return
-  event.preventDefault()
-  consultation.showModal()
-}
-document.querySelectorAll('[aria-controls="consult-dialog"]').forEach(trigger => {
-  trigger.addEventListener('click', openConsultation)
-})
-consultation.addEventListener('click', event => {
-  if (event.target === consultation) consultation.close()
-})
-
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 // The public fee table is also the source for the estimator.
@@ -61,10 +49,7 @@ if (estimate.showModal) {
   function listCourses() {
     const rows = document.getElementById(discipline.value).querySelectorAll('tbody tr')
     course.replaceChildren(...Array.from(rows, row => {
-      const heading = row.cells[0].cloneNode(true)
-      heading.querySelector('br')?.replaceWith(' ')
-      heading.querySelector('small')?.before(' · ')
-      const label = heading.textContent.replace('프리 Level 1+2 + ', '프리 1+2 · ').replace('+어드밴스드', '+ 어드밴스드')
+      const label = row.cells[0].firstChild.textContent
       return new Option(label, row.id)
     }))
   }
@@ -73,18 +58,21 @@ if (estimate.showModal) {
   finder.addEventListener('submit', event => {
     event.preventDefault()
     const row = document.getElementById(course.value)
-    const price = column => Number(row.cells[column].textContent.replace(/\D/g, ''))
     const count = Number(people.value)
     const consult = row.hasAttribute('data-consult')
-    const soloConsult = consult && count === 1
-    const extra = count === 1 ? price(2) : 0
+    const single = row.hasAttribute('data-solo')
+    const base = row.cells[single ? 2 : 1].firstChild.textContent
+    const extra = count === 1 ? Number(row.dataset.extra || 0) : 0
+    const total = single ? (count === 1 ? base : '-') :
+      consult ? '상담 후 확정' : won(Number(base.replace(/\D/g, '')) * count + extra)
     estimate.querySelector('.selection').textContent =
       [discipline, course, people].map(field => field.selectedOptions[0].text).join(' / ')
-    estimate.querySelector('.base').textContent = won(price(1))
-    estimate.querySelector('.extra').textContent = soloConsult ? '상담 문의' : won(extra)
-    estimate.querySelector('.total').textContent = soloConsult ? '상담 후 확정' : won(price(1) * count + extra)
+    estimate.querySelector('.base').textContent = single && count > 1 ? '-' : base
+    estimate.querySelector('.extra').textContent = single ? '-' : consult ? '상담 문의' : won(extra)
+    estimate.querySelector('.total').textContent = total
     const notes = ['풀 입장료와 수원·성남 장비 대여료는 별도입니다.']
-    if (consult) notes.push('두 협회 모두 59만 원입니다. 1인 추가금과 단체 혜택은 상담으로 확인하세요.')
+    if (single) notes.push('1인 전용 과정입니다. 2인 이상 등록 요금은 없습니다.')
+    else if (consult) notes.push('단독 과정의 가격은 상담으로 확인하세요.')
     else if (!row.id.endsWith('-trial')) {
       notes.push(discipline.value === 'freediving'
         ? document.querySelector('#freediving .license-note').textContent

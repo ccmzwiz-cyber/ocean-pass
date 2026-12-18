@@ -59,7 +59,8 @@
   function rail(root, controls, still, signal) {
     const links = Array.from(root.children)
     const count = links.length
-    const initial = Number(root.dataset.slide || 0)
+    const target = links.findIndex(el=>el.id && '#'+el.id===location.hash)
+    const initial = target >= 0 ? target : Number(root.dataset.slide || 0)
     const clock = {pos:Math.max(initial,0)}
     const index = wrap(0,count)
     const offset = wrap(-count/2,count/2)
@@ -141,6 +142,8 @@
         gsap.fromTo('#why img',{yPercent:-4},{yPercent:4,ease:'none',scrollTrigger:{trigger:'#why',scrub:true,start:'top bottom',end:'bottom top'}})
       }
       if (hero && !still && !short) cleanups.push(gallery(hero))
+      const catalog=document.querySelector('.catalog')
+      if (catalog) cleanups.push(rail(catalog,document.querySelector('#explore .turn'),still,signal))
       if (courses) cleanups.push(rail(courses,document.querySelector('#courses .turn'),still,signal))
       document.querySelectorAll('.panel-stack, #review-track').forEach(track => {
         cleanups.push(rail(track, track.parentElement.querySelector('.turn, .review-controls'),still,signal))

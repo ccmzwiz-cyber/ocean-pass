@@ -1,0 +1,11 @@
+.consult-links a:last-child:hover { background:#fee500; color:#281a12 }
+body:has(dialog[open]) { overflow:hidden }
+#consult-dialog { width:min(92vw,540px,max(280px,90dvh - 56px)); padding:0; border:0; border-radius:18px; background:#061b30; color:white; box-shadow:0 24px 90px #0007 }
+dialog::backdrop { background:#020818cf }
+dialog form button { position:absolute; top:8px; right:8px; border-radius:50%; background:#061326db; width:40px; height:40px; font:28px Arial }
+#consult-dialog img { display:block; width:100%; height:auto }
+.consult-links { display:grid; grid-template-columns:2fr 3fr; text-align:center; font-weight:bold; font-size:14px }
+.consult-links a { padding:14px 0 }
+.consult-links a:last-child { background:#fee500; color:#281a12 }
+#consult-dialog{margin:auto}
+#consult-dialog form button{color:white;cursor:pointer}

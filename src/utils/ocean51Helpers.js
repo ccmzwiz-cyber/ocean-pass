@@ -150,3 +150,12 @@ export function validTourPeriod(value) {
   }
   return keys.length === 1 || (keys[0] <= keys[1] && Date.parse(keys[1])-Date.parse(keys[0]) < 90*86400000);
 }
+
+export function formatTourOpenRange(period) {
+  const dates = String(period || '').split('~').map(part => part.trim().match(/^(?:(\d{4})[./년-]\s*)?(\d{1,2})[./월-]\s*(\d{1,2})일?$/));
+  if (dates.some(d => !d)) return period || '';
+  const includeYear = dates[0][1] !== dates.at(-1)[1];
+  return dates.map(([,year,month,day]) =>
+    (includeYear && year ? year + '년 ' : '') + Number(month) + '월 ' + Number(day) + '일'
+  ).join(' ~ ');
+}

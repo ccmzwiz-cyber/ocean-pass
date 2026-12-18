@@ -156,4 +156,44 @@ test('DB migrations, roles, debits, charge approvals and reservation invariants'
   await assert.rejects(exec("select ocean51_history_20261213.expire_sp()"),/permission denied/)
   await exec("select * from o51_lesson_slots()")
   await assert.rejects(exec(join),/permission denied/)
+  const c='00000000-0000-4000-8000-000000000003'
+  await exec(`reset role;
+    -- Mirror the tour policies that predate the repository migrations.
+    alter table tours enable row level security;
+    create policy read_tours on tours for select using (true);
+    create policy write_tours on tours for all using (is_ocean51_admin()) with check (is_ocean51_admin());
+    alter table auth.users add column email text;
+    alter table bookings add column if not exists is_waitlist boolean default false;
+    update auth.users set email='staff@example.test' where id='${a}';
+    create or replace function public.o51_original_admin() returns boolean language sql
+    as $$select current_setting('test.admin')='yes' and 'staff@example.test'<>''$$;
+    insert into trainings values ('${b}',1,'[]','Second','2099-03-12',2,true,false,'site');
+    update trainings set enrolled=1 where id='${a}';
+    insert into bookings(training_id,auth_user_id,member_id,booking_date,category,status)
+      select id,'${a}','${a}',training_date::text,'training','approved' from trainings t
+      where not exists(select from bookings where training_id=t.id and auth_user_id='${a}' and status='approved');
+  `)
+  await exec(readFileSync('supabase/migrations/20261218082519_training_hosts_and_tour_photos.sql','utf8'))
+  await exec(`set test.admin='yes'; set test.uid='${a}';set role authenticated`)
+  assert.equal((await one('select count(*)::int n from training_hosts')).n,2)
+  await assert.rejects(exec(`select cancel_training_atomic('${b}')`),/개설자/)
+  await exec(`insert into trainings values ('${c}',0,'[]','New','2099-04-12',2,true,false,'site')`)
+  const seats = async()=> (await one(`select enrolled from trainings where id='${c}'`)).enrolled
+  assert.equal(await seats(),1)
+  const reserve=`select join_training_atomic('${c}','member')`
+  await assert.rejects(exec(reserve),/개설자/)
+  await exec(`select o51_set_grade('${b}','regular'); set test.admin='no';set test.uid='${b}'`)
+  assert.equal((await one('select count(*)::int n from training_hosts')).n,0)
+  await exec(reserve)
+  assert.equal(await seats(),2)
+  await assert.rejects(exec(reserve),/마감/)
+  await exec(`select cancel_training_atomic('${c}')`)
+  assert.equal(await seats(),1)
+  const photo='data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA'
+  await exec(`set test.admin='yes';insert into tours(id,photo_webp) values ('${c}','${photo}')`)
+  await assert.rejects(exec(`update tours set photo_webp='bad' where id='${c}'`),/tour_photo_format/)
+  await exec(`set test.admin='no'; update tours set photo_webp=null where id='${c}'`)
+  assert.equal((await one(`select has_photo from tours where id='${c}'`)).has_photo,true)
+  await exec(`set test.admin='yes';update tours set photo_webp=null where id='${c}'`)
+  assert.equal((await one(`select has_photo from tours where id='${c}'`)).has_photo,false)
 })

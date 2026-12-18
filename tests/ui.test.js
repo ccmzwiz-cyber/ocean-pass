@@ -61,6 +61,11 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
       let payload,owner
       const get=()=>{
         if(table==='members')return [member()]
+        if(table==='trainings')return [{id:'session',training_date:'2099-02-01',enrolled:2,capacity:8,is_open:true}]
+        if(table==='training_hosts'){assert.equal(user.id,'staff');return [{training_id:'session',user_id:'staff',host_name:'HOST'}]}
+        if(table==='bookings' && user.id==='staff')return ['HOST','GUEST','WAIT'].map((name,i)=>({
+          id:name,training_id:'session',category:'training',status:'approved',is_waitlist:i===2,applicant_name:name,auth_user_id:i?name:'staff'
+        }))
         if(table==='bookings' && user.id==='DiverA')return [{
           id:'old',auth_user_id:'DiverA',booking_date:todayInSeoul(),category:'freediving',slot_id:'slot-2',
           status:'approved',custom_title:'[강습 신청] 2부 · 14:00 ~ 17:00 · 1 OP 사용'
@@ -103,10 +108,10 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   for(let attempt=0;attempt<15 && !text().includes('Google로 로그인');attempt++) await tick()
   assert.match(text(),/Google로 로그인/)
   const header=()=>d.querySelector('header').textContent
-  assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.')
-  await click('코스등록')
-  assert.match(text(),/AIDA4.*대면 이론 1회 . 풀장 강습 4회.*590,000원/)
-  assert.match(text(),/PADI Master Freediver.*대면 이론 1회 . 풀장 강습 4회.*590,000원/)
+  assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.홈페이지')
+  await click('코스 등록')
+  assert.match(text(),/AIDA 4.*이론 1회 . 다이빙 풀 강습 4회.*590,000원/)
+  assert.match(text(),/PADI Master Freediver.*이론 1회 . 다이빙 풀 강습 4회.*590,000원/)
   assert.match(text(),/가능한 일정과 코스 둘러 보기🌊/)
   assert.match(text(),/상담 시간: 06시~24시/)
   await click('📆예약')
@@ -138,7 +143,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.match(text(),/모두 사라집니다/)
   await click('취소')
   await click('닫기')
-  assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.')
+  assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.홈페이지')
   assert.doesNotMatch(text(),/@example.test|1 OP 사용/)
   assert.match(text(),/17:00 · 1 DP/)
   await click('로그북')
@@ -193,7 +198,14 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.doesNotMatch(text(),/DiverA/)
   await login('staff')
   await click('관리자')
-  assert.match(text(),/DiverA · \+1 BP/)
+  assert.match(text(),/강습 신청자 승인.*회원 코인 지급.*정기 트레이닝 참여 인원/)
+  assert.match(text(),/확정 · HOST [(]개설자[)], GUEST대기 · WAIT/)
+  assert.equal((text().match(/HOST/g)||[]).length,1)
+  await click('회원 코인 지급')
+  assert.match(text(),/다이브 마스터 [(]수량 직접 입력[)]/)
+  assert.match(text(),/AIDA 1[+]2[+]3 .*[(]6 DP · 2 BP[)]/)
+  await click('회원 코인 지급')
+  assert.match(text(),/DiverA · [+]1 BP/)
   await click('충전 수락')
   assert.equal(credited,false)
   confirmed=true
@@ -208,7 +220,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.doesNotMatch(text(),/staff|DiverA|DiverB|충전 수락/)
   w.history.replaceState(null,'','/lessons')
   await login('DiverB')
-  assert.ok([...d.querySelectorAll('main a')].some(a=>a.textContent==='홈페이지로 돌아가기' && a.href==='https://ocean-51.com/'))
+  assert.ok([...d.querySelectorAll('header a')].some(a=>a.textContent==='홈페이지' && a.href==='https://ocean-51.com/'))
   assert.match(text(),/강습 신청하기/)
   await login(null)
   await click('Google로 로그인 및 회원 가입')

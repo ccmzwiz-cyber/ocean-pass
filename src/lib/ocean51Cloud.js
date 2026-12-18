@@ -68,6 +68,7 @@ export function mapTourRow(row) {
     title: row.title,
     version: row.updated_at,
     period: row.period,
+    hasPhoto: Boolean(row.has_photo),
     recruitmentNotice: row.recruitment_notice,
     depositLabel: row.deposit_label,
     totalFeeLabel: row.total_fee_label,
@@ -114,11 +115,12 @@ export function mapChargeRequestRow(row, fallbackTime = '') {
   };
 }
 
-async function fetchRows(table, order, owner) {
+async function fetchRows(table, order, owner, columns = '*') {
   const all = [];
   const size = 500;
   for (;;) {
-    let query = supabase.from(table).select('*').order(order, {ascending:false}).order('id');
+    let query = supabase.from(table).select(columns).order(order, {ascending:false});
+    if (table !== 'training_hosts') query = query.order('id');
     if (owner) query = query.eq('auth_user_id', owner);
     const {data,error} = await query.range(all.length, all.length + size - 1);
     if (error) throw error;
@@ -218,10 +220,14 @@ export async function deleteBookingCloud(bookingId) {
 }
 
 // --- trainings ---
-export async function fetchTrainingsCloud() {
+export async function fetchTrainingsCloud(admin = false) {
   if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
-  const data = await fetchRows('trainings', 'training_date');
-  return (data || []).map(mapTrainingRow);
+  const [data, hosts] = await Promise.all([
+    fetchRows('trainings', 'training_date'),
+    admin ? fetchRows('training_hosts', 'training_id') : []
+  ]);
+  const byTraining = new Map(hosts.map(host => [host.training_id,host]));
+  return data.map(row => ({...mapTrainingRow(row),host:byTraining.get(row.id)}));
 }
 
 export async function insertTrainingCloud(tr, authUser) {
@@ -278,9 +284,16 @@ export async function deleteTrainingCloud(trainingId) {
 }
 
 // --- tours ---
+const tourFields = 'id,title,updated_at,period,recruitment_notice,deposit_label,total_fee_label,description,status,unlimited,capacity,enrolled,has_photo';
+export async function fetchTourPhoto(id) {
+  const {data,error} = await supabase.from('tours').select('photo_webp').eq('id',id).single();
+  if (error) throw error;
+  return data.photo_webp;
+}
+
 export async function fetchToursCloud() {
   if (!isSupabaseConfigured || !supabase) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
-  const data = await fetchRows('tours', 'created_at');
+  const data = await fetchRows('tours', 'created_at', null, tourFields);
   return (data || []).map(mapTourRow);
 }
 
@@ -291,6 +304,7 @@ export async function insertTourCloud(tour, authUser) {
     .insert({
       title: tour.title,
       period: tour.period,
+      photo_webp: tour.photo ?? null,
       recruitment_notice: tour.recruitmentNotice,
       deposit_label: tour.depositLabel,
       total_fee_label: tour.totalFeeLabel,
@@ -300,7 +314,7 @@ export async function insertTourCloud(tour, authUser) {
       capacity: tour.unlimited ? null : Math.max(1, Number(tour.capacity) || 1),
       enrolled: Math.max(0, Number(tour.enrolled) || 0)
     })
-    .select()
+    .select(tourFields)
     .single();
 
   if (error) throw error;
@@ -314,6 +328,7 @@ export async function updateTourCloud(tourId, patch) {
   dbPatch.recruitment_notice = patch.recruitmentNotice;
   dbPatch.deposit_label = patch.depositLabel;
   dbPatch.total_fee_label = patch.totalFeeLabel;
+  if (patch.photo !== undefined) dbPatch.photo_webp = patch.photo;
   if (patch.period !== undefined) dbPatch.period = patch.period;
   if (patch.description !== undefined) dbPatch.description = patch.description;
   if (patch.status !== undefined) dbPatch.status = patch.status;
@@ -326,7 +341,7 @@ export async function updateTourCloud(tourId, patch) {
     .update(dbPatch)
     .eq('id', tourId)
     .eq('updated_at', patch.version)
-    .select()
+    .select(tourFields)
     .single();
 
   if (error) throw error;
