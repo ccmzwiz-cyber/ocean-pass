@@ -32,7 +32,7 @@ const padi = aida.map(c=>{
   const [id,name] = padiNames[c.id]
   return {...c,id,agency:'PADI',name:'PADI '+name,base:c.base+35000}
 })
-export const courses = [catalog[0], ...aida, {...catalog[0],id:'fd-padi-trial',agency:'PADI',name:'PADI 체험 프리다이빙'}, ...padi, ...catalog.filter(c=>!c.id.startsWith('fd-'))].map(course => ({
+export const courses = [catalog[0], ...aida, {...catalog[0],id:'fd-padi-trial',agency:'PADI',name:'PADI 체험 프리다이빙',age:'만 12세부터 가능'}, ...padi, ...catalog.filter(c=>!c.id.startsWith('fd-'))].map(course => ({
   ...course,
   category: {fd:'freediving',sc:'scuba',hy:'hybrid'}[course.id.split('-')[0]],
   detail: [course.english,course.scheduleText,course.age].filter(Boolean).join(' · '),

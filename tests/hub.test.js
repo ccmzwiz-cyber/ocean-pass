@@ -51,6 +51,7 @@ test('Hub prices, final registration amounts and destinations agree with Ocean P
     assert.equal(target.cells[2].textContent,c.soloPrice)
   }
   assert.equal(doc.querySelectorAll('#freediving .level-map>div').length,4)
+  assert.match(doc.getElementById('fd-padi-trial').textContent,/만 12세/)
   assert.deepEqual(['fd-trial','fd-padi-trial'].map(id=>doc.getElementById(id).cells[1].textContent),['70,000원','70,000원'])
   assert.doesNotMatch(doc.querySelector('#fees').textContent,/1인 기준/)
   assert.equal(doc.querySelector('#fd-lv3 td').textContent,'350,000원')
