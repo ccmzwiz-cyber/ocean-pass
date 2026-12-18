@@ -89,6 +89,7 @@
         <details class="why-menu course-menu">
           <summary>다이빙 코스 알아보기</summary>
           <div>
+            <div class="agency-menu"><b>다이빙 협회 소개</b><a href="/aida.html">AIDA</a><a href="/padi.html">PADI</a></div>
             <a href="#courses">다이빙 코스</a><a href="#about">교육 시스템</a><a href="#locations">교육 장소</a>
             <a href="#reviews">수강 후기</a><a href="#fees">강습 비용</a><a href="#faq">첫 다이빙 가이드</a>
           </div>
@@ -151,9 +152,9 @@
 </a>
         <a href="/scuba.html" class="dive-scuba">
           <img src="/flagship/scuba.webp" alt="수중 동굴 입구의 버디" loading="lazy">
-          <span>02 / 스쿠버다이빙</span>
+          <span>02 / PADI 스쿠버다이빙</span>
           <h3 lang="en">SCUBA DIVING</h3>
-          <p>물속에서 내쉬는 첫 숨</p>
+          <p>첫 호흡부터 PADI 자격 과정까지</p>
 </a>
         <a href="/blue-hybrid.html" class="dive-reef">
           <img src="/flagship/reef.webp" alt="산호 사이를 누비는 바다거북" loading="lazy">
@@ -170,17 +171,6 @@
       </nav>
       <div class="shortcuts wrap"><a href="#finder" hidden>내 강습비 계산하기</a><a href="https://pass.ocean-51.com/courses">강습 일정 보기</a></div>
     </section>
-    <section id="why" class="story-cover">
-      <div class="wrap">
-        <img src="/flagship/cenote.webp" width="1086" height="1448" alt="빛이 쏟아지는 수중 동굴 입구와 다이버의 실루엣" loading="lazy">
-        <div>
-          <p class="eyebrow">당신의 한계가 달라지는 순간</p>
-          <h2>WHY THE<br>OCEAN <i>51?</i></h2>
-          <p>자격증을 넘어 성장으로.<br>배움을 넘어 모험으로.</p>
-          <a class="line" href="/about.html">디오션51 더 알아보기 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
-        </div>
-      </div>
-    </section>
     <section id="about" class="wrap section split">
       <div>
         <p class="eyebrow">THE OCEAN 51</p>
@@ -192,6 +182,10 @@
         <p><b>01</b><span>1:1 프라이빗 강습<small>혼자 신청해도 괜찮아요. 원하는 시간과 목표를 알려주시면 개인별로 수업 진도를 조절합니다.</small></span></p>
         <p><b>02</b><span>매주 정기 트레이닝<small>자격증을 딴 뒤에도 함께 연습하세요. 정회원은 베네핏 패스 차감 없이 정기 트레이닝에 참여할 수 있습니다.</small></span></p>
         <p><b>03</b><span>국내외 다이빙 투어<small>풀에서 익힌 기술을 바다에서 써 볼 차례입니다. <a href="/dive-tours.html">다이빙 투어 알아보기</a></small></span></p>
+      </div>
+      <div class="agency-index" aria-label="다이빙 협회 소개">
+        <a href="/aida.html"><img src="/aida.png" alt="AIDA" loading="lazy"><span><b>AIDA 프리다이빙</b>한 호흡으로 들어가는 바다. 프리다이빙 교육과 경기 규정을 발전시켜 온 국제 협회입니다.</span></a>
+        <a href="/padi.html"><img src="/padi.png" alt="PADI" loading="lazy"><span><b>PADI 다이빙</b>스쿠버부터 프리다이빙까지. 디오션51의 스쿠버 자격 과정은 PADI 교육 기준을 따릅니다.</span></a>
       </div>
     </section>
 
@@ -241,6 +235,271 @@
         <div class="pool-dots" role="group" aria-label="잠수풀 선택"></div>
       </div>
     </section>
+
+    <section class="wrap section" id="fees">
+      <form id="finder" aria-label="강습비 미리 계산하기" hidden>
+        <label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q2.5 3 5 0t5 0 5 0 5 0M2 13q2.5 3 5 0t5 0 5 0 5 0M2 18q2.5 3 5 0t5 0 5 0 5 0"/></svg>
+          <span>다이빙 종목</span>
+          <select name="discipline">
+            <option value="freediving" data-guide="/freediving.html">프리다이빙</option>
+            <option value="scuba" data-guide="/scuba.html">스쿠버다이빙</option>
+            <option value="hybrid" data-guide="/blue-hybrid.html">블루 하이브리드</option>
+          </select>
+        </label>
+        <label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+          <span>희망 과정</span>
+          <select name="course"></select>
+        </label>
+        <label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 0 1 14 0M16 5a3 3 0 0 1 0 6m2 4q4 1 4 5"/></svg>
+          <span>등록 인원</span>
+          <select name="people">
+            <option value="2">2인 이상 등록</option>
+            <option value="1">1:1 개인 강습 등록</option>
+          </select>
+        </label>
+        <button type="submit" class="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          강습비 확인
+        </button>
+      </form>
+      <div class="split">
+      <div>
+        <p class="eyebrow">COURSES &amp; PRICES</p>
+        <h2>코스 요금</h2>
+        <p class="copy">마스터 과정은 1인 개인 등록만 가능합니다.</p>
+        <div class="fee-actions">
+          <a class="button" href="/4125.png" aria-haspopup="dialog" aria-controls="consult-dialog">강습 상담하기</a>
+          <a class="button schedule" href="https://pass.ocean-51.com/courses">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18M8 16h3"/></svg>
+            강습 일정 확인
+</a>
+        </div>
+      </div>
+      <div class="rates">
+        <details id="freediving">
+          <summary>프리다이빙</summary>
+          <table aria-label="프리다이빙 요금"><thead><tr><th>코스</th><th>2인 이상 등록</th><th>1인 개인 등록</th></tr></thead><tbody>
+            <tr class="agency"><th colspan="3"><a href="/aida.html"><span>AIDA 프리다이빙</span><img src="/aida.png" alt="" loading="lazy"></a></th></tr><tr id="fd-trial"><th scope="row">AIDA 체험 프리다이빙<small>3시간 · 만 10세부터 가능</small></th><td>70,000원</td><td>100,000원</td></tr>
+            <tr id="fd-lv1"><th scope="row">AIDA 1<small>1일 원데이 코스</small></th><td>120,000원</td><td>150,000원</td></tr>
+            <tr id="fd-lv2-pool2"><th scope="row">AIDA 2<small>이론 1회 + 다이빙 풀 강습 2회</small></th><td>250,000원</td><td>250,000원</td></tr>
+            <tr id="fd-lv3"><th scope="row">AIDA 3<small>이론 1회 + 다이빙 풀 강습 3회</small></th><td>350,000원</td><td>390,000원</td></tr>
+            <tr id="fd-lv12"><th scope="row">AIDA 1+2<small>이론 1회 + 다이빙 풀 강습 3회</small></th><td>290,000원</td><td>340,000원</td></tr>
+            <tr id="fd-lv123"><th scope="row">AIDA 1+2+3<small>이론 2회 + 다이빙 풀 강습 6회</small></th><td>590,000원</td><td>660,000원</td></tr>
+            <tr id="fd-aida4" data-solo><th scope="row">AIDA 4<small>이론 1회 + 다이빙 풀 강습 4회 · 만 18세부터 등록 가능</small></th><td>-</td><td>590,000원</td></tr>
+            <tr class="agency"><th colspan="3"><a href="/padi.html"><span>PADI 프리다이빙</span><img src="/padi.png" alt="" loading="lazy"></a></th></tr><tr id="fd-padi-trial"><th scope="row">PADI 체험 프리다이빙<small>3시간 · 만 10세부터 가능</small></th><td>70,000원</td><td>100,000원</td></tr>
+            <tr id="fd-basic"><th scope="row">PADI Basic Freediver<small>1일 원데이 코스</small></th><td>155,000원</td><td>185,000원</td></tr>
+            <tr id="fd-freediver"><th scope="row">PADI Freediver<small>이론 1회 + 다이빙 풀 강습 2회</small></th><td>285,000원</td><td>285,000원</td></tr>
+            <tr id="fd-advanced"><th scope="row">PADI Advanced Freediver<small>이론 1회 + 다이빙 풀 강습 3회</small></th><td>385,000원</td><td>425,000원</td></tr>
+            <tr id="fd-padi12"><th scope="row">PADI Basic Freediver + Freediver<small>이론 1회 + 다이빙 풀 강습 3회</small></th><td>325,000원</td><td>375,000원</td></tr>
+            <tr id="fd-padi123"><th scope="row">PADI Basic Freediver + Freediver + Advanced Freediver<small>이론 2회 + 다이빙 풀 강습 6회</small></th><td>625,000원</td><td>695,000원</td></tr>
+            <tr id="fd-master" data-solo><th scope="row">PADI Master Freediver<small>이론 1회 + 다이빙 풀 강습 4회 · 만 18세부터 등록 가능</small></th><td>-</td><td>625,000원</td></tr>
+          </tbody></table><div class="level-map"><h3>프리다이빙 레벨 비교</h3>
+        <div><b>AIDA 1</b><span>PADI Basic Freediver</span></div><div><b>AIDA 2</b><span>PADI Freediver</span></div><div><b>AIDA 3</b><span>PADI Advanced Freediver</span></div><div><b>AIDA 4</b><span>PADI Master Freediver</span></div>
+        <p>교육 단계 비교용입니다. 자격이 자동으로 호환되지는 않으며, 협회 전환 시 별도 평가가 필요할 수 있습니다.</p></div>
+        </details>
+        <details id="scuba">
+          <summary>PADI 스쿠버다이빙</summary>
+          <table aria-label="스쿠버다이빙 요금"><thead><tr><th>코스</th><th>2인 이상 등록</th><th>1인 개인 등록</th></tr></thead><tbody>
+            <tr class="agency"><th colspan="3"><a href="/padi.html"><span>PADI 스쿠버다이빙</span><img src="/padi.png" alt="" loading="lazy"></a></th></tr><tr id="sc-trial"><th scope="row">스쿠버 체험<small>3시간 · 만 10세부터 등록 가능</small></th><td>70,000원</td><td>100,000원</td></tr>
+            <tr id="sc-ow"><th scope="row">오픈 워터 다이버<small>3일</small></th><td>490,000원</td><td>560,000원</td></tr>
+            <tr id="sc-aow"><th scope="row">어드밴스드 오픈 워터<small>2일</small></th><td>450,000원</td><td>490,000원</td></tr>
+            <tr id="sc-oa"><th scope="row">오픈 워터 + 어드밴스드<small>5일</small></th><td>890,000원</td><td>990,000원</td></tr>
+            <tr id="sc-rescue"><th scope="row">레스큐 다이버<small>Rescue Diver · 2일</small></th><td>600,000원</td><td>600,000원</td></tr>
+            <tr id="sc-dm"><th scope="row">다이브 마스터<small>Divemaster · 5일</small></th><td>1,200,000원</td><td>1,200,000원</td></tr>
+          </tbody></table>
+        </details>
+        <details id="hybrid">
+          <summary>블루 하이브리드</summary>
+          <table aria-label="블루 하이브리드 요금"><thead><tr><th>코스</th><th>2인 이상 등록</th><th>1인 개인 등록</th></tr></thead><tbody>
+            <tr id="hy-fw"><th scope="row">프리다이빙 1+2 + 오픈 워터</th><td>750,000원</td><td>850,000원</td></tr>
+            <tr id="hy-foad"><th scope="row">프리다이빙 1+2 + 오픈 워터 + 어드밴스드</th><td>1,150,000원</td><td>1,300,000원</td></tr>
+          </tbody></table>
+        </details>
+      </div>
+      </div>
+    </section>
+    <section id="explore" aria-labelledby="explore-title">
+      <div class="wrap course-head">
+        <div><h2 id="explore-title" lang="en">EXPLORE ALL COURSES<i>.</i></h2>
+          <p>당신의 다음 다이빙을 선택하세요.</p></div>
+        <div class="turn" hidden><button aria-label="전체 과정 이전 코스">이전</button><span aria-live="polite"></span><button aria-label="전체 과정 다음 코스">다음</button></div>
+      </div>
+      <div class="catalog">
+        <a href="/freediving.html#fd-trial">
+          <img src="/flagship/dive.webp" alt="" loading="lazy" decoding="async">
+          <span>01 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">First Breath</h3>
+          <strong>AIDA 체험 프리다이빙</strong><p>3시간 · 2인 이상 등록 · 70,000원</p>
+        </a>
+        <a href="/freediving.html#fd-lv1">
+          <img src="/flagship/blue.webp" alt="" loading="lazy" decoding="async">
+          <span>02 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Level One</h3>
+          <strong>AIDA 1</strong><p>1일 원데이 코스 · 2인 이상 등록 · 120,000원</p>
+        </a>
+        <a href="/freediving.html#fd-lv2-pool2">
+          <img src="/flagship/cenote.webp" alt="" loading="lazy" decoding="async">
+          <span>03 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Freediver</h3>
+          <strong>AIDA 2</strong><p>이론 1회 + 다이빙 풀 강습 2회 · 2인 이상 등록 · 250,000원</p>
+        </a>
+        <a href="/freediving.html#fd-lv3">
+          <img src="/flagship/tour.webp" alt="" loading="lazy" decoding="async">
+          <span>04 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Depth Training</h3>
+          <strong>AIDA 3</strong><p>이론 1회 + 다이빙 풀 강습 3회 · 2인 이상 등록 · 350,000원</p>
+        </a>
+        <a href="/freediving.html#fd-lv12">
+          <img src="/flagship/dive.webp" alt="" loading="lazy" decoding="async">
+          <span>05 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Level 1+2</h3>
+          <strong>AIDA 1+2</strong><p>이론 1회 + 다이빙 풀 강습 3회 · 2인 이상 등록 · 290,000원</p>
+        </a>
+        <a href="/freediving.html#fd-lv123">
+          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
+          <span>06 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Level 1+2+3</h3>
+          <strong>AIDA 1+2+3</strong><p>이론 2회 + 다이빙 풀 강습 6회 · 2인 이상 등록 · 590,000원</p>
+        </a>
+        <a href="/freediving.html#fd-aida4">
+          <img src="/flagship/cenote.webp" alt="" loading="lazy" decoding="async">
+          <span>07 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Master Level</h3>
+          <strong>AIDA 4</strong><p>이론 1회 + 다이빙 풀 강습 4회 · 1인 개인 등록 · 590,000원</p>
+        </a>
+        <a href="/freediving.html#fd-padi-trial">
+          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
+          <span>08 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">First Breath</h3>
+          <strong>PADI 체험 프리다이빙</strong><p>3시간 · 2인 이상 등록 · 70,000원</p>
+        </a>
+        <a href="/freediving.html#fd-basic">
+          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
+          <span>09 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Basic Freediver</h3>
+          <strong>PADI Basic Freediver</strong><p>1일 원데이 코스 · 2인 이상 등록 · 155,000원</p>
+        </a>
+        <a href="/freediving.html#fd-freediver">
+          <img src="/flagship/cenote.webp" alt="" loading="lazy" decoding="async">
+          <span>10 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Freediver</h3>
+          <strong>PADI Freediver</strong><p>이론 1회 + 다이빙 풀 강습 2회 · 2인 이상 등록 · 285,000원</p>
+        </a>
+        <a href="/freediving.html#fd-advanced">
+          <img src="/flagship/blue.webp" alt="" loading="lazy" decoding="async">
+          <span>11 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Advanced</h3>
+          <strong>PADI Advanced Freediver</strong><p>이론 1회 + 다이빙 풀 강습 3회 · 2인 이상 등록 · 385,000원</p>
+        </a>
+        <a href="/freediving.html#fd-padi12">
+          <img src="/flagship/tour.webp" alt="" loading="lazy" decoding="async">
+          <span>12 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Basic + Free</h3>
+          <strong>PADI Basic Freediver + Freediver</strong><p>이론 1회 + 다이빙 풀 강습 3회 · 2인 이상 등록 · 325,000원</p>
+        </a>
+        <a href="/freediving.html#fd-padi123">
+          <img src="/flagship/dive.webp" alt="" loading="lazy" decoding="async">
+          <span>13 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Full Journey</h3>
+          <strong>PADI Basic Freediver + Freediver + Advanced Freediver</strong><p>이론 2회 + 다이빙 풀 강습 6회 · 2인 이상 등록 · 625,000원</p>
+        </a>
+        <a href="/freediving.html#fd-master">
+          <img src="/flagship/blue.webp" alt="" loading="lazy" decoding="async">
+          <span>14 &nbsp; / &nbsp; 프리다이빙</span>
+          <h3 lang="en">Master</h3>
+          <strong>PADI Master Freediver</strong><p>이론 1회 + 다이빙 풀 강습 4회 · 1인 개인 등록 · 625,000원</p>
+        </a>
+        <a href="/scuba.html#sc-trial">
+          <img src="/flagship/scuba.webp" alt="" loading="lazy" decoding="async">
+          <span>15 &nbsp; / &nbsp; 스쿠버다이빙</span>
+          <h3 lang="en">Try Scuba</h3>
+          <strong>스쿠버 체험</strong><p>3시간 · 2인 이상 등록 · 70,000원</p>
+        </a>
+        <a href="/scuba.html#sc-ow">
+          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
+          <span>16 &nbsp; / &nbsp; 스쿠버다이빙</span>
+          <h3 lang="en">Open Water</h3>
+          <strong>오픈 워터 다이버</strong><p>3일 · 2인 이상 등록 · 490,000원</p>
+        </a>
+        <a href="/scuba.html#sc-aow">
+          <img src="/flagship/tour.webp" alt="" loading="lazy" decoding="async">
+          <span>17 &nbsp; / &nbsp; 스쿠버다이빙</span>
+          <h3 lang="en">Advanced Open Water</h3>
+          <strong>어드밴스드 오픈 워터</strong><p>2일 · 2인 이상 등록 · 450,000원</p>
+        </a>
+        <a href="/scuba.html#sc-oa">
+          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
+          <span>18 &nbsp; / &nbsp; 스쿠버다이빙</span>
+          <h3 lang="en">Open + Advanced</h3>
+          <strong>오픈 워터 + 어드밴스드</strong><p>5일 · 2인 이상 등록 · 890,000원</p>
+        </a>
+        <a href="/scuba.html#sc-rescue">
+          <img src="/flagship/scuba.webp" alt="" loading="lazy" decoding="async">
+          <span>19 &nbsp; / &nbsp; 스쿠버다이빙</span>
+          <h3 lang="en">Rescue Diver</h3>
+          <strong>레스큐 다이버</strong><p>2일 · 2인 이상 등록 · 600,000원</p>
+        </a>
+        <a href="/scuba.html#sc-dm">
+          <img src="/flagship/tour.webp" alt="" loading="lazy" decoding="async">
+          <span>20 &nbsp; / &nbsp; 스쿠버다이빙</span>
+          <h3 lang="en">Divemaster</h3>
+          <strong>다이브 마스터</strong><p>5일 · 2인 이상 등록 · 1,200,000원</p>
+        </a>
+        <a href="/blue-hybrid.html#hy-fw">
+          <img src="/flagship/blue.webp" alt="" loading="lazy" decoding="async">
+          <span>21 &nbsp; / &nbsp; 블루 하이브리드</span>
+          <h3 lang="en">Blue Hybrid</h3>
+          <strong>프리다이빙 1+2 + 오픈 워터</strong><p>2인 이상 등록 · 750,000원</p>
+        </a>
+        <a href="/blue-hybrid.html#hy-foad">
+          <img src="/flagship/cenote.webp" alt="" loading="lazy" decoding="async">
+          <span>22 &nbsp; / &nbsp; 블루 하이브리드</span>
+          <h3 lang="en">Hybrid Plus</h3>
+          <strong>프리다이빙 1+2 + 오픈 워터 + 어드밴스드</strong><p>2인 이상 등록 · 1,150,000원</p>
+        </a>
+        <a href="/kids-diving.html#kids-free">
+          <img src="/flagship/kids.webp" alt="" loading="lazy" decoding="async">
+          <span>23 &nbsp; / &nbsp; 키즈 다이빙</span>
+          <h3 lang="en">Kids Free</h3>
+          <strong>키즈 프리다이빙</strong><p>개설 일정 · 보호자 상담</p>
+        </a>
+        <a href="/kids-diving.html#kids-scuba">
+          <img src="/flagship/scuba.webp" alt="" loading="lazy" decoding="async">
+          <span>24 &nbsp; / &nbsp; 키즈 다이빙</span>
+          <h3 lang="en">Kids Scuba</h3>
+          <strong>키즈 스쿠버다이빙</strong><p>개설 일정 · 보호자 상담</p>
+        </a>
+      </div>
+    </section>
+    <div class="wrap group-offer">
+        <div class="companions">
+          <h3>함께할수록, 더 큰 혜택.</h3>
+          <p>3인 이상 동반 등록 시 특별 혜택을 제공해 드립니다.</p>
+          <a class="button" href="https://pf.kakao.com/_jPddn" aria-controls="consult-dialog" aria-haspopup="dialog">단체 등록 혜택 문의하기</a>
+        </div>
+        <div class="fee-notes">
+          <div>
+            <h3>포함사항</h3>
+            <ul>
+              <li>이론 강습</li>
+              <li>라이선스 발급 비용</li>
+              <li>장비 무료 대여(오산·용인)</li>
+              <li>PADI E-러닝(스쿠버다이빙)</li>
+            </ul>
+          </div>
+          <div>
+            <h3>불포함사항</h3>
+            <ul>
+              <li>다이빙 풀 입장료</li>
+              <li>해양 실습 실비(스쿠버다이빙)</li>
+              <li>장비 대여료(수원·성남)</li>
+            </ul>
+          </div>
+        </div>
+    </div>
     <section id="reviews" class="wrap section" aria-labelledby="reviews-heading" aria-roledescription="슬라이드">
       <div class="review-heading">
         <div>
@@ -281,262 +540,6 @@
         <button type="button" aria-label="다음 후기" aria-controls="review-track">다음</button>
       </div>
     </section>
-
-    <section class="wrap section" id="fees">
-      <form id="finder" aria-label="강습비 미리 계산하기" hidden>
-        <label>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q2.5 3 5 0t5 0 5 0 5 0M2 13q2.5 3 5 0t5 0 5 0 5 0M2 18q2.5 3 5 0t5 0 5 0 5 0"/></svg>
-          <span>다이빙 종목</span>
-          <select name="discipline">
-            <option value="freediving" data-guide="/freediving.html">프리다이빙</option>
-            <option value="scuba" data-guide="/scuba.html">스쿠버다이빙</option>
-            <option value="hybrid" data-guide="/blue-hybrid.html">블루 하이브리드</option>
-          </select>
-        </label>
-        <label>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
-          <span>희망 과정</span>
-          <select name="course"></select>
-        </label>
-        <label>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 0 1 14 0M16 5a3 3 0 0 1 0 6m2 4q4 1 4 5"/></svg>
-          <span>등록 인원</span>
-          <select name="people">
-            <option value="2">2인 이상 등록</option>
-            <option value="1">1:1 개인 강습 등록</option>
-          </select>
-        </label>
-        <button type="submit" class="button" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          강습비 확인
-        </button>
-      </form>
-      <div class="split">
-      <div>
-        <p class="eyebrow">COURSES &amp; PRICES</p>
-        <h2>코스 요금</h2>
-        <p class="copy">2인 이상 등록 요금은 1인 기준입니다.<br>마스터 과정은 1인 개인 등록만 가능합니다.</p>
-        <div class="fee-actions">
-          <a class="button" href="/4125.png" aria-haspopup="dialog" aria-controls="consult-dialog">강습 상담하기</a>
-          <a class="button schedule" href="https://pass.ocean-51.com/courses">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18M8 16h3"/></svg>
-            강습 일정 확인
-</a>
-        </div>
-      </div>
-      <div class="rates">
-        <details id="freediving" open>
-          <summary>프리다이빙</summary>
-          <table aria-label="프리다이빙 요금"><thead><tr><th>코스</th><th>2인 이상 등록<small>1인 기준</small></th><th>1인 개인 등록</th></tr></thead><tbody>
-            <tr id="fd-trial"><th scope="row">체험 프리다이빙<small>3시간 · 만 10세부터 가능</small></th><td>70,000원</td><td>100,000원</td></tr>
-            <tr class="agency"><th colspan="3"><img src="/aida.png" alt="" loading="lazy">AIDA 프리다이빙</th></tr><tr id="fd-lv1"><th scope="row">AIDA 1<small>1일 원데이 코스</small></th><td>120,000원</td><td>150,000원</td></tr>
-            <tr id="fd-lv2-pool2"><th scope="row">AIDA 2<small>이론 1회 + 다이빙 풀 강습 2회</small></th><td>250,000원</td><td>250,000원</td></tr>
-            <tr id="fd-lv3"><th scope="row">AIDA 3<small>이론 1회 + 다이빙 풀 강습 3회</small></th><td>350,000원</td><td>390,000원</td></tr>
-            <tr id="fd-lv12"><th scope="row">AIDA 1+2<small>이론 1회 + 다이빙 풀 강습 3회</small></th><td>290,000원</td><td>340,000원</td></tr>
-            <tr id="fd-lv123"><th scope="row">AIDA 1+2+3<small>이론 2회 + 다이빙 풀 강습 6회</small></th><td>590,000원</td><td>660,000원</td></tr>
-            <tr id="fd-aida4" data-solo><th scope="row">AIDA 4<small>이론 1회 + 다이빙 풀 강습 4회 · 만 18세부터 등록 가능</small></th><td>-</td><td>590,000원</td></tr>
-            <tr class="agency"><th colspan="3"><img src="/padi.png" alt="" loading="lazy">PADI 프리다이빙</th></tr><tr id="fd-basic"><th scope="row">PADI Basic Freediver<small>1일 원데이 코스</small></th><td>155,000원</td><td>185,000원</td></tr>
-            <tr id="fd-freediver"><th scope="row">PADI Freediver<small>이론 1회 + 다이빙 풀 강습 2회</small></th><td>285,000원</td><td>285,000원</td></tr>
-            <tr id="fd-advanced"><th scope="row">PADI Advanced Freediver<small>이론 1회 + 다이빙 풀 강습 3회</small></th><td>385,000원</td><td>425,000원</td></tr>
-            <tr id="fd-padi12"><th scope="row">PADI Basic Freediver + Freediver<small>이론 1회 + 다이빙 풀 강습 3회</small></th><td>325,000원</td><td>375,000원</td></tr>
-            <tr id="fd-padi123"><th scope="row">PADI Basic Freediver + Freediver + Advanced Freediver<small>이론 2회 + 다이빙 풀 강습 6회</small></th><td>625,000원</td><td>695,000원</td></tr>
-            <tr id="fd-master" data-solo><th scope="row">PADI Master Freediver<small>이론 1회 + 다이빙 풀 강습 4회 · 만 18세부터 등록 가능</small></th><td>-</td><td>625,000원</td></tr>
-          </tbody></table>
-        </details>
-        <details id="scuba" open>
-          <summary>스쿠버다이빙</summary>
-          <table aria-label="스쿠버다이빙 요금"><thead><tr><th>코스</th><th>2인 이상 등록<small>1인 기준</small></th><th>1인 개인 등록</th></tr></thead><tbody>
-            <tr id="sc-trial"><th scope="row">스쿠버 체험<small>3시간 · 만 10세부터 등록 가능</small></th><td>70,000원</td><td>100,000원</td></tr>
-            <tr id="sc-ow"><th scope="row">오픈 워터 다이버<small>3일</small></th><td>490,000원</td><td>560,000원</td></tr>
-            <tr id="sc-aow"><th scope="row">어드밴스드 오픈 워터<small>2일</small></th><td>450,000원</td><td>490,000원</td></tr>
-            <tr id="sc-oa"><th scope="row">오픈 워터 + 어드밴스드<small>5일</small></th><td>890,000원</td><td>990,000원</td></tr>
-            <tr id="sc-rescue"><th scope="row">레스큐 다이버<small>Rescue Diver · 2일</small></th><td>600,000원</td><td>600,000원</td></tr>
-            <tr id="sc-dm"><th scope="row">다이브 마스터<small>Divemaster · 5일</small></th><td>1,200,000원</td><td>1,200,000원</td></tr>
-          </tbody></table>
-        </details>
-        <details id="hybrid" open>
-          <summary>블루 하이브리드</summary>
-          <table aria-label="블루 하이브리드 요금"><thead><tr><th>코스</th><th>2인 이상 등록<small>1인 기준</small></th><th>1인 개인 등록</th></tr></thead><tbody>
-            <tr id="hy-fw"><th scope="row">프리다이빙 1+2 + 오픈 워터</th><td>750,000원</td><td>850,000원</td></tr>
-            <tr id="hy-foad"><th scope="row">프리다이빙 1+2 + 오픈 워터 + 어드밴스드</th><td>1,150,000원</td><td>1,300,000원</td></tr>
-          </tbody></table>
-        </details>
-      </div>
-      </div>
-    </section>
-    <section id="explore" aria-labelledby="explore-title">
-      <div class="wrap course-head">
-        <div><h2 id="explore-title" lang="en">EXPLORE ALL COURSES<i>.</i></h2>
-          <p>당신의 다음 다이빙을 선택하세요.</p></div>
-        <div class="turn" hidden><button aria-label="전체 과정 이전 코스">이전</button><span aria-live="polite"></span><button aria-label="전체 과정 다음 코스">다음</button></div>
-      </div>
-      <div class="catalog">
-        <a href="/freediving.html#fd-trial">
-          <img src="/flagship/dive.webp" alt="" loading="lazy" decoding="async">
-          <span>01 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">First Breath</h3>
-          <strong>체험 프리다이빙</strong><p>3시간 · 2인 이상 등록 · 70,000원</p>
-        </a>
-        <a href="/freediving.html#fd-lv1">
-          <img src="/flagship/blue.webp" alt="" loading="lazy" decoding="async">
-          <span>02 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Level One</h3>
-          <strong>AIDA 1</strong><p>1일 원데이 코스 · 2인 이상 등록 · 120,000원</p>
-        </a>
-        <a href="/freediving.html#fd-lv2-pool2">
-          <img src="/flagship/cenote.webp" alt="" loading="lazy" decoding="async">
-          <span>03 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Freediver</h3>
-          <strong>AIDA 2</strong><p>이론 1회 + 다이빙 풀 강습 2회 · 2인 이상 등록 · 250,000원</p>
-        </a>
-        <a href="/freediving.html#fd-lv3">
-          <img src="/flagship/tour.webp" alt="" loading="lazy" decoding="async">
-          <span>04 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Depth Training</h3>
-          <strong>AIDA 3</strong><p>이론 1회 + 다이빙 풀 강습 3회 · 2인 이상 등록 · 350,000원</p>
-        </a>
-        <a href="/freediving.html#fd-lv12">
-          <img src="/flagship/dive.webp" alt="" loading="lazy" decoding="async">
-          <span>05 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Level 1+2</h3>
-          <strong>AIDA 1+2</strong><p>이론 1회 + 다이빙 풀 강습 3회 · 2인 이상 등록 · 290,000원</p>
-        </a>
-        <a href="/freediving.html#fd-lv123">
-          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
-          <span>06 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Level 1+2+3</h3>
-          <strong>AIDA 1+2+3</strong><p>이론 2회 + 다이빙 풀 강습 6회 · 2인 이상 등록 · 590,000원</p>
-        </a>
-        <a href="/freediving.html#fd-aida4">
-          <img src="/flagship/cenote.webp" alt="" loading="lazy" decoding="async">
-          <span>07 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Master Level</h3>
-          <strong>AIDA 4</strong><p>이론 1회 + 다이빙 풀 강습 4회 · 1인 개인 등록 · 590,000원</p>
-        </a>
-        <a href="/freediving.html#fd-basic">
-          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
-          <span>08 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Basic Freediver</h3>
-          <strong>PADI Basic Freediver</strong><p>1일 원데이 코스 · 2인 이상 등록 · 155,000원</p>
-        </a>
-        <a href="/freediving.html#fd-freediver">
-          <img src="/flagship/cenote.webp" alt="" loading="lazy" decoding="async">
-          <span>09 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Freediver</h3>
-          <strong>PADI Freediver</strong><p>이론 1회 + 다이빙 풀 강습 2회 · 2인 이상 등록 · 285,000원</p>
-        </a>
-        <a href="/freediving.html#fd-advanced">
-          <img src="/flagship/blue.webp" alt="" loading="lazy" decoding="async">
-          <span>10 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Advanced</h3>
-          <strong>PADI Advanced Freediver</strong><p>이론 1회 + 다이빙 풀 강습 3회 · 2인 이상 등록 · 385,000원</p>
-        </a>
-        <a href="/freediving.html#fd-padi12">
-          <img src="/flagship/tour.webp" alt="" loading="lazy" decoding="async">
-          <span>11 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Basic + Free</h3>
-          <strong>PADI Basic Freediver + Freediver</strong><p>이론 1회 + 다이빙 풀 강습 3회 · 2인 이상 등록 · 325,000원</p>
-        </a>
-        <a href="/freediving.html#fd-padi123">
-          <img src="/flagship/dive.webp" alt="" loading="lazy" decoding="async">
-          <span>12 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Full Journey</h3>
-          <strong>PADI Basic Freediver + Freediver + Advanced Freediver</strong><p>이론 2회 + 다이빙 풀 강습 6회 · 2인 이상 등록 · 625,000원</p>
-        </a>
-        <a href="/freediving.html#fd-master">
-          <img src="/flagship/blue.webp" alt="" loading="lazy" decoding="async">
-          <span>13 &nbsp; / &nbsp; 프리다이빙</span>
-          <h3 lang="en">Master</h3>
-          <strong>PADI Master Freediver</strong><p>이론 1회 + 다이빙 풀 강습 4회 · 1인 개인 등록 · 625,000원</p>
-        </a>
-        <a href="/scuba.html#sc-trial">
-          <img src="/flagship/scuba.webp" alt="" loading="lazy" decoding="async">
-          <span>14 &nbsp; / &nbsp; 스쿠버다이빙</span>
-          <h3 lang="en">Try Scuba</h3>
-          <strong>스쿠버 체험</strong><p>3시간 · 2인 이상 등록 · 70,000원</p>
-        </a>
-        <a href="/scuba.html#sc-ow">
-          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
-          <span>15 &nbsp; / &nbsp; 스쿠버다이빙</span>
-          <h3 lang="en">Open Water</h3>
-          <strong>오픈 워터 다이버</strong><p>3일 · 2인 이상 등록 · 490,000원</p>
-        </a>
-        <a href="/scuba.html#sc-aow">
-          <img src="/flagship/tour.webp" alt="" loading="lazy" decoding="async">
-          <span>16 &nbsp; / &nbsp; 스쿠버다이빙</span>
-          <h3 lang="en">Advanced Open Water</h3>
-          <strong>어드밴스드 오픈 워터</strong><p>2일 · 2인 이상 등록 · 450,000원</p>
-        </a>
-        <a href="/scuba.html#sc-oa">
-          <img src="/flagship/reef.webp" alt="" loading="lazy" decoding="async">
-          <span>17 &nbsp; / &nbsp; 스쿠버다이빙</span>
-          <h3 lang="en">Open + Advanced</h3>
-          <strong>오픈 워터 + 어드밴스드</strong><p>5일 · 2인 이상 등록 · 890,000원</p>
-        </a>
-        <a href="/scuba.html#sc-rescue">
-          <img src="/flagship/scuba.webp" alt="" loading="lazy" decoding="async">
-          <span>18 &nbsp; / &nbsp; 스쿠버다이빙</span>
-          <h3 lang="en">Rescue Diver</h3>
-          <strong>레스큐 다이버</strong><p>2일 · 2인 이상 등록 · 600,000원</p>
-        </a>
-        <a href="/scuba.html#sc-dm">
-          <img src="/flagship/tour.webp" alt="" loading="lazy" decoding="async">
-          <span>19 &nbsp; / &nbsp; 스쿠버다이빙</span>
-          <h3 lang="en">Divemaster</h3>
-          <strong>다이브 마스터</strong><p>5일 · 2인 이상 등록 · 1,200,000원</p>
-        </a>
-        <a href="/blue-hybrid.html#hy-fw">
-          <img src="/flagship/blue.webp" alt="" loading="lazy" decoding="async">
-          <span>20 &nbsp; / &nbsp; 블루 하이브리드</span>
-          <h3 lang="en">Blue Hybrid</h3>
-          <strong>프리다이빙 1+2 + 오픈 워터</strong><p>2인 이상 등록 · 750,000원</p>
-        </a>
-        <a href="/blue-hybrid.html#hy-foad">
-          <img src="/flagship/cenote.webp" alt="" loading="lazy" decoding="async">
-          <span>21 &nbsp; / &nbsp; 블루 하이브리드</span>
-          <h3 lang="en">Hybrid Plus</h3>
-          <strong>프리다이빙 1+2 + 오픈 워터 + 어드밴스드</strong><p>2인 이상 등록 · 1,150,000원</p>
-        </a>
-        <a href="/kids-diving.html#kids-free">
-          <img src="/flagship/kids.webp" alt="" loading="lazy" decoding="async">
-          <span>22 &nbsp; / &nbsp; 키즈 다이빙</span>
-          <h3 lang="en">Kids Free</h3>
-          <strong>키즈 프리다이빙</strong><p>개설 일정 · 보호자 상담</p>
-        </a>
-        <a href="/kids-diving.html#kids-scuba">
-          <img src="/flagship/scuba.webp" alt="" loading="lazy" decoding="async">
-          <span>23 &nbsp; / &nbsp; 키즈 다이빙</span>
-          <h3 lang="en">Kids Scuba</h3>
-          <strong>키즈 스쿠버다이빙</strong><p>개설 일정 · 보호자 상담</p>
-        </a>
-      </div>
-    </section>
-    <div class="wrap group-offer">
-        <div class="companions">
-          <h3>함께할수록, 더 큰 혜택.</h3>
-          <p>3인 이상 동반 등록 시 특별 혜택을 제공해 드립니다.</p>
-          <a class="button" href="https://pf.kakao.com/_jPddn" aria-controls="consult-dialog" aria-haspopup="dialog">단체 등록 혜택 문의하기</a>
-        </div>
-        <div class="fee-notes">
-          <div>
-            <h3>포함사항</h3>
-            <ul>
-              <li>이론 강습</li>
-              <li>라이선스 발급 비용</li>
-              <li>장비 무료 대여(오산·용인)</li>
-              <li>PADI E-러닝(스쿠버다이빙)</li>
-            </ul>
-          </div>
-          <div>
-            <h3>불포함사항</h3>
-            <ul>
-              <li>다이빙 풀 입장료</li>
-              <li>해양 실습 실비(스쿠버다이빙)</li>
-              <li>장비 대여료(수원·성남)</li>
-            </ul>
-          </div>
-        </div>
-    </div>
     <section id="faq" class="wrap section split">
       <div>
         <p class="eyebrow">FIRST DIVE GUIDE</p>
@@ -556,9 +559,20 @@
         <details><summary>기존 회원은 다시 가입해야 하나요?</summary><p>기존에 사용하던 Google 계정으로 <a href="https://pass.ocean-51.com/">오션패스</a>에 로그인하세요. 같은 계정의 예약 내역과 보유 패스를 확인할 수 있습니다.</p></details>
       </div>
     </section>
+    <section id="why" class="story-cover">
+      <div class="wrap">
+        <img src="/flagship/cenote.webp" width="1086" height="1448" alt="빛이 쏟아지는 수중 동굴 입구와 다이버의 실루엣" loading="lazy">
+        <div>
+          <p class="eyebrow">당신의 한계가 달라지는 순간</p>
+          <h2>WHY THE<br>OCEAN <i>51?</i></h2>
+          <p>자격증을 넘어 성장으로.<br>배움을 넘어 모험으로.</p>
+          <a class="line" href="/about.html">디오션51 더 알아보기 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+        </div>
+      </div>
+    </section>
     <section id="contact" class="tint">
       <div class="wrap section split">
-        <div><p class="eyebrow">OCEAN PASS</p><h2>다음 다이빙을<br>시작하세요.</h2>
+        <div><p class="eyebrow">OCEAN PASS</p><h2>지금 다이빙을<br>시작하세요.</h2>
         <p class="copy"><a class="kakao" href="https://pf.kakao.com/_jPddn">카카오톡 채널에서 문의</a>하거나 전화해 주세요.<br>상담 시간은 오전 6시부터 자정까지입니다.</p>
         <div class="contact-actions"><a class="phone" href="tel:050713978328">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h3l2 5-3 2a16 16 0 0 0 6 6l2-3 5 2v3a3 3 0 0 1-3 3C10 20 4 14 3 6a3 3 0 0 1 3-3Z"/></svg>
@@ -576,7 +590,7 @@
       <form method="dialog"><button aria-label="닫기">×</button></form>
       <img src="/dolphin-white.png" alt="" width="64">
       <p>THE OCEAN 51</p><h2 id="login-title">OCEAN PASS</h2>
-      <p>Google 계정으로 강습과 예약을 관리하세요. 처음이라면 같은 계정으로 가입할 수 있습니다.</p>
+      <p>이메일 또는 Google 계정으로 강습과 예약을 관리하세요.</p>
       <a class="button" href="https://pass.ocean-51.com/?login">로그인</a>
       <a class="button" href="https://pass.ocean-51.com/?signup">회원가입</a>
     </dialog>

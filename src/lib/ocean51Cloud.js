@@ -134,6 +134,7 @@ async function fetchRows(table, order, owner, columns = '*') {
 export async function ensureMemberCloud(user) {
   const { error } = await supabase.from('members').upsert({
     auth_user_id: user.id,
+    provider: user.app_metadata?.provider==='email' ? 'email' : 'google',
     email: user.email,
     name: user.user_metadata?.full_name || user.email?.split('@')[0] || '회원'
   }, { onConflict: 'auth_user_id', ignoreDuplicates: true });

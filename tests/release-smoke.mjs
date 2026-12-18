@@ -17,7 +17,7 @@ for(const route of ['o51_action?select=id&limit=1','rpc/o51_lesson_slots','rpc/o
   assert.ok(Array.isArray(rows))
   if(route==='rpc/o51_lesson_slots')for(const row of rows){
     assert.deepEqual(Object.keys(row).sort(),['day','slot','state'])
-    assert.ok(['pending','approved'].includes(row.state))
+    assert.ok(['pending','approved','training'].includes(row.state))
   }
 }
 const hosts=await fetch(new URL('/rest/v1/training_hosts?select=training_id&limit=0',url),{headers,redirect:'error',signal:AbortSignal.timeout(15000)})

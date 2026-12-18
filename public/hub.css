@@ -526,7 +526,7 @@ table th[scope]{word-break:keep-all;overflow-wrap:anywhere}
 }
 
 .agency th{background:#edf5ff;color:#062c71;font-size:17px;padding-block:12px}
-.agency img{width:56px;height:42px;object-fit:contain;vertical-align:middle;margin-right:10px}
+
 .review-caption{font-size:15px;color:#526079;margin-top:10px}
 .estimate-info{font-size:14px;line-height:1.6;margin-top:16px}
 .estimate-info b{color:var(--blue)}
@@ -554,6 +554,49 @@ table th[scope]{word-break:keep-all;overflow-wrap:anywhere}
 @media(max-width:780px){
   #finder{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   #finder select{font-size:clamp(12px,3.6vw,15px)}
-  table thead th{word-break:keep-all;line-height:1.3}
+  table thead th{line-height:1.3}
   .action-filter button{padding:10px 15px}
+}
+
+.agency-menu{display:flex;align-items:center;gap:16px;border-top:1px solid #ffffff30;font-size:14px}
+.agency-menu b{color:var(--sky);margin-right:auto}
+.why-menu .agency-menu a{border:0}
+#about{row-gap:42px}
+.agency-index{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5%;padding-top:28px}
+.agency-index a,.fed-intro{display:flex;align-items:center;gap:clamp(18px,2.3vw,42px);color:inherit;text-decoration:none}
+.agency-index img,.fed-intro img{width:clamp(120px,14vw,225px);height:clamp(95px,11vw,175px);object-fit:contain;flex:none}
+.agency-index img[src="/aida.png"],.agency img[src="/aida.png"],.fed-intro img[src="/aida.png"]{object-view-box:inset(17% 15%)}
+.agency-index b{display:block;font-size:clamp(20px,1.85vw,34px);letter-spacing:-.04em;line-height:1.25;margin-bottom:10px}
+.agency-index a:hover b{color:var(--blue)}
+.agency-index span{font-size:15px;line-height:1.65}
+.agency th a{display:flex;align-items:center;justify-content:space-between;color:inherit;text-decoration:none;padding:0 2%;text-align:left}
+.agency th a img{width:130px;height:84px;object-fit:contain}
+.agency th a span{font-size:clamp(16px,1.55vw,23px);font-weight:800;letter-spacing:-.035em}
+table[aria-label$="요금"] thead th{white-space:nowrap}
+.level-map{color:var(--ink);margin:20px 0 32px}
+.level-map h3{font-size:20px;letter-spacing:-.04em;margin-bottom:12px}
+.level-map>div{display:grid;grid-template-columns:35% 1fr;gap:6px;border-top:1px solid #ccd7e4;padding:10px 0;font-size:15px}
+.level-map b{color:var(--blue)}
+.level-map p{font-size:13px;margin:8px 0;line-height:1.6}
+.fed-cover{position:relative;background:#011126;color:white;isolation:isolate}
+.fed-cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.63;z-index:-1}
+.fed-cover .wrap{padding:clamp(54px,7vw,120px) 0}
+.fed-cover h1{font:400 clamp(100px,15vw,265px)/1 var(--display);letter-spacing:-.035em}
+.fed-cover p{font-size:clamp(24px,3vw,46px);line-height:1.22;font-weight:800;margin-top:28px}
+.fed-story{max-width:1000px;padding-bottom:72px}
+.fed-intro{font-size:clamp(18px,2vw,24px);line-height:1.65;font-weight:700;padding:clamp(38px,6vw,96px) 0}
+.fed-story section{border-top:1px solid #b6c9dd;padding:32px 0;display:grid;grid-template-columns:15% 1fr}
+.fed-story section span{font:400 clamp(26px,4vw,54px)/1 var(--display);color:var(--blue)}
+.fed-story section h2{font:800 clamp(21px,2.6vw,35px)/1.3 Arial,sans-serif;letter-spacing:-.035em}
+.fed-story p{line-height:1.7}
+.fed-story section p{margin-top:12px}
+.fed-story nav{display:flex;align-items:center;flex-wrap:wrap;gap:14px 24px;padding-top:30px;font-weight:700}
+@media(max-width:920px){.agency-index{grid-template-columns:1fr;gap:28px}}
+@media(max-width:600px){
+ .agency-index img{width:26%;height:88px}
+ .agency-index span{font-size:14px}
+ .agency th a img{width:93px;height:66px}
+ .fed-intro{flex-direction:column}
+ .rates table[aria-label$="요금"] thead th:not(:first-child),.guide-content table[aria-label$="요금"] thead th:not(:first-child){width:clamp(82px,25vw,114px)}
+ table[aria-label$="요금"] thead th{font-size:clamp(11px,3.18vw,14px);letter-spacing:-.06em;padding-inline:1px}
 }

@@ -9,7 +9,9 @@ const html = readFileSync('public/hub.html', 'utf8')
 test('Hub uses the supplied six review photos, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
   assert.equal(doc.querySelector('main section:nth-of-type(2)').id, 'courses')
-  assert.ok(doc.querySelector('#courses + #why + #about'))
+  assert.ok(doc.querySelector('#courses + #about'))
+  assert.ok(doc.querySelector('#reviews + #faq + #why + #contact'))
+  assert.equal(doc.querySelector('#contact h2').textContent,'지금 다이빙을시작하세요.')
   const pages = [...doc.querySelectorAll('#review-track > figure.review-page')]
   assert.deepEqual(pages.map(card => {
     const image = card.querySelector('img')
@@ -48,6 +50,9 @@ test('Hub prices, final registration amounts and destinations agree with Ocean P
     assert.equal(target.cells[1].textContent,c.soloOnly ? '-' : c.base2Price)
     assert.equal(target.cells[2].textContent,c.soloPrice)
   }
+  assert.equal(doc.querySelectorAll('#freediving .level-map>div').length,4)
+  assert.deepEqual(['fd-trial','fd-padi-trial'].map(id=>doc.getElementById(id).cells[1].textContent),['70,000원','70,000원'])
+  assert.doesNotMatch(doc.querySelector('#fees').textContent,/1인 기준/)
   assert.equal(doc.querySelector('#fd-lv3 td').textContent,'350,000원')
   assert.match(doc.querySelector('#fd-lv3 td:last-child').textContent,/390,000원/)
   assert.equal(doc.querySelector('#fd-advanced td').textContent,'385,000원')
@@ -57,7 +62,7 @@ test('Hub prices, final registration amounts and destinations agree with Ocean P
   assert.equal(doc.querySelector('.hero .horizon a:last-child').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees .schedule').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees h2').textContent,'코스 요금')
-  assert.equal(doc.querySelectorAll('.rates details[open]').length,3)
+  assert.equal(doc.querySelectorAll('.rates details[open]').length,0)
   assert.deepEqual([...doc.querySelectorAll('#freediving .agency img')].map(i=>i.src),['/aida.png','/padi.png'])
   assert.doesNotMatch(html,/2인 동반|1인 단독|[+]35,000원/)
   assert.equal(doc.querySelector('#hy-fw th').innerHTML,'프리다이빙 1+2 + 오픈 워터')

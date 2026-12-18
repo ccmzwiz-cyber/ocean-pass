@@ -39,6 +39,11 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   w.confirm=message=>confirmed && message.includes('10,000원')
   const member=()=>({id:user.id+'-id',auth_user_id:user.id,nickname:user.id,grade:'regular',ocean_pass:6,service_pass:credited && user.id==='DiverA'?3:2})
   const channel={on(){return channel},subscribe(){}}
+  const authRequests=[]
+  const fakeAuth=method=>async (args,options)=>{
+    authRequests.push([method,args?.options?.emailRedirectTo??options?.redirectTo])
+    return {data:{},error:null}
+  }
   const pushes=[]
   let device
   w.Notification={requestPermission:async()=>'granted'}
@@ -55,6 +60,8 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
       return {data:{enabled:body.action!=='disable' && !!device,reminders:body.reminders??true,publicKey:'AQID'}}
     }},
     auth:{
+      signUp:fakeAuth('signup'),resend:fakeAuth('resend'),signInWithPassword:fakeAuth('login'),
+      resetPasswordForEmail:fakeAuth('forgot'),updateUser:fakeAuth('reset'),
       signInWithOAuth:async params=>{oauth=params;return {}},
       signOut:async()=>{user=null;auth('SIGNED_OUT',null);return {}},
       onAuthStateChange(fn){auth=fn;queueMicrotask(()=>fn('INITIAL_SESSION',null));return {data:{subscription:{unsubscribe(){}}}}}},
@@ -115,12 +122,59 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
     await tick()
   }
   const login=async id=>{
-    user=id?{id,email:id+'@example.test'}:null
+    user=id?{id,email:id+'@example.test',email_confirmed_at:'2026-01-01'}:null
     auth(id?'SIGNED_IN':'SIGNED_OUT',user?{user}:null)
     await tick()
   }
-  for(let attempt=0;attempt<15 && !text().includes('Google로 로그인');attempt++) await tick()
-  assert.match(text(),/Google로 로그인/)
+  for(let attempt=0;attempt<15 && !text().includes('Google로 계속하기');attempt++) await tick()
+  assert.match(text(),/Google로 계속하기/)
+  assert.equal(d.querySelector('[type=email]').required,true)
+  await click('회원가입')
+  assert.ok(d.querySelector('input[name=terms]').required)
+  assert.equal(d.querySelectorAll('input[type=password]').length,2)
+  await click('표시')
+  assert.equal(d.querySelectorAll('input[type=password]').length,0)
+  const setInput=(selector,value)=>{
+    const input=d.querySelector(selector)
+    Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(input,value)
+    input.dispatchEvent(new w.Event('input',{bubbles:true}))
+  }
+  setInput('[type=email]','test@example.test')
+  setInput('[name=password]','mock-password')
+  setInput('[name=confirm]','other-password')
+  d.querySelector('[name=terms]').click()
+  const submit=async()=>{
+    d.querySelector('.auth-submit').click()
+    await tick()
+  }
+  await submit()
+  assert.match(text(),/서로 다릅니다/)
+  assert.equal(authRequests.length,0)
+  setInput('[name=confirm]','mock-password')
+  await submit()
+  assert.deepEqual(authRequests.at(-1),['signup','https://pass.ocean-51.com/'])
+  await submit()
+  assert.equal(authRequests.length,1)
+  assert.match(text(),/초 후/)
+  const clock=w.Date.now
+  try {
+    w.Date.now=()=>clock()+61000
+    await submit()
+    assert.deepEqual(authRequests.at(-1),['resend','https://pass.ocean-51.com/'])
+    w.Date.now=()=>clock()+122000
+    await click('비밀번호 찾기')
+    await submit()
+    assert.deepEqual(authRequests.at(-1),['forgot','https://pass.ocean-51.com/'])
+    assert.match(text(),/재설정 링크/)
+  } finally {w.Date.now=clock}
+  await click('로그인')
+  setInput('[name=password]','mock-password')
+  await submit()
+  assert.equal(authRequests.at(-1)[0],'login')
+  auth('SIGNED_IN',{user:{id:'staff',email:'staff@example.test',email_confirmed_at:null}})
+  await tick()
+  assert.ok(d.querySelector('[type=email]'))
+  assert.doesNotMatch(text(),/강습 신청자 승인|관리자 화면/)
   const header=()=>d.querySelector('header').textContent
   assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.홈페이지')
   assert.equal(d.querySelector('[data-theme]').dataset.theme,'classic')
@@ -131,6 +185,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   await click('홈')
   await click('OCEAN MODE')
   await click('코스 등록')
+  assert.equal(d.querySelectorAll('.portal-rates details:not([open])').length,3)
   assert.match(text(),/AIDA 4.*이론 1회 . 다이빙 풀 강습 4회.*590,000원/)
   assert.match(text(),/PADI Master Freediver.*이론 1회 . 다이빙 풀 강습 4회.*625,000원/)
   assert.match(text(),/가능한 일정과 코스 둘러 보기🌊/)
@@ -143,7 +198,9 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.ok(d.querySelector('[inert]')?.textContent.includes('강습 신청 (1 DP)'))
   assert.ok(!d.querySelector('[inert]').textContent.includes('베네핏 패스 규칙'))
   assert.match(d.querySelector('[role=dialog]').textContent,/회원 가입 후 신청 가능합니다/)
-  await click('Google로 로그인 및 회원 가입')
+  await click('로그인 또는 회원가입')
+  await click('Google로 계속하기')
+  await click('닫기')
   assert.equal(oauth.provider,'google')
   const year=Number(todayInSeoul().slice(0,4))
   d.querySelector('[aria-label="다음 연도"]').click()
@@ -154,7 +211,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.ok(text().includes(year+'년'))
   for(const label of ['투어','로그북','홈'])await click(label)
   assert.doesNotMatch(text(),/cachedSecret|cachedNote/)
-  await click('Google로 로그인')
+  await click('Google로 계속하기')
   assert.equal(oauth.provider,'google')
   assert.equal(oauth.options.redirectTo,'https://ocean.test/')
   w.history.replaceState({},'','/?view=mine-home&notice=old&event=approved')
@@ -250,7 +307,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.equal(credited,true)
   assert.doesNotMatch(text(),/충전 수락/)
   await click('로그아웃')
-  assert.match(text(),/Google로 로그인/)
+  assert.match(text(),/Google로 계속하기/)
   await login('DiverA')
   assert.match(text(),/3 BP/)
   await click('로그아웃')
@@ -260,10 +317,19 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.ok([...d.querySelectorAll('header a')].some(a=>a.textContent==='홈페이지' && a.href==='https://ocean-51.com/'))
   assert.match(text(),/강습 신청하기/)
   await login(null)
-  await click('Google로 로그인 및 회원 가입')
+  await click('로그인 또는 회원가입')
+  await click('Google로 계속하기')
+  await click('닫기')
   w.history.replaceState(null,'','/')
   await login('DiverA')
   assert.match(text(),/강습 신청하기/)
   assert.equal(w.sessionStorage.getItem('o51:lessonReturnUntil'),null)
+  auth('PASSWORD_RECOVERY',{user})
+  await tick()
+  assert.equal(d.querySelector('.reset-shell button[type=submit]').textContent,'비밀번호 변경')
+  setInput('[name=password]','new-password')
+  setInput('[name=confirm]','new-password')
+  await submit()
+  assert.equal(authRequests.at(-1)[0],'reset')
   assert.deepEqual(errors,[])
 })

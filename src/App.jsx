@@ -1,7 +1,8 @@
 import {disconnectDevice} from './lib/push'
 import PushSettings from './PushSettings'
 import ActionPublisher from './ActionPublisher'
-import {courses} from './courseCatalog';
+import AuthPanel from './AuthPanel'
+import {courses,levelPairs,comparisonNote} from './courseCatalog';
 import {TourPhoto, TourPhotoField} from './TourPhoto';
 import {formatTourOpenRange} from './utils/ocean51Helpers';
 import React, { useState, useEffect, useRef } from 'react';
@@ -79,7 +80,7 @@ function SlotBadge({state}) {
   const pending = state === 'pending';
   return (
     <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-black ${pending ? 'bg-amber-300 text-slate-950' : 'bg-rose-600 text-white'}`}>
-      <span aria-hidden="true">{pending ? '⏳ ' : '🔒 '}</span>{pending ? '강습 신청 중' : '예약 마감'}
+      <span aria-hidden="true">{pending ? '⏳ ' : '🔒 '}</span>{pending ? '강습 신청 중' : state==='training' ? '트레이닝 · 예약 마감' : '예약 마감'}
     </span>
   );
 }
@@ -286,15 +287,23 @@ function initialTab(userId) {
   return 'home';
 }
 
+const expired=new URLSearchParams(window.location.hash.slice(1)).has('error') || new URLSearchParams(window.location.search).has('error')
+if (expired) window.history.replaceState(null,'',window.location.pathname)
+
 export default function App() {
+  const [recover,setRecover]=useState(false)
+
   const [user, setUser] = useState(isSupabaseConfigured ? undefined : null);
   useEffect(() => {
     if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event==='PASSWORD_RECOVERY') setRecover(true)
+      if (event==='SIGNED_OUT') setRecover(false)
+      setUser(session?.user?.email_confirmed_at ? session.user : null);
     });
     return () => data.subscription.unsubscribe();
   }, []);
+  if (recover && user) return <main className="reset-shell"><AuthPanel initial="reset" finish={()=>setRecover(false)}/></main>
   return <OceanApp key={user?.id ?? 'guest'} authUser={user} />;
 }
 
@@ -433,7 +442,7 @@ function OceanApp({authUser}) {
   const [trainingPage, setTrainingPage] = useState(1);
 
   const [trTitle, setTrTitle] = useState('정기 트레이닝 세션');
-  const [trTimeLabel, setTrTimeLabel] = useState('오후 8시');
+  const [trTimeLabel, setTrTimeLabel] = useState('20:00');
   const [trVenueId, setTrVenueId] = useState('suwon');
   const [trUnlimited, setTrUnlimited] = useState(false);
   const [trCapacity, setTrCapacity] = useState(8);
@@ -561,12 +570,12 @@ function OceanApp({authUser}) {
       return;
     }
     if (!currentUserEmail) {
-      setGuestNotice('지정된 관리자 Google 계정으로 먼저 로그인해 주세요.');
+      setGuestNotice('지정된 관리자 계정으로 먼저 로그인해 주세요.');
       return;
     }
     if (!isDesignatedAdminAccount) {
       setRoleView('student');
-      setGuestNotice('관리자 화면은 지정된 관리자 Google 계정만 이용할 수 있습니다.');
+      setGuestNotice('관리자 화면은 지정된 관리자 계정만 이용할 수 있습니다.');
       return;
     }
     setRoleView('admin');
@@ -1079,9 +1088,10 @@ function OceanApp({authUser}) {
   });
   const handleCreateTraining = action(async (e) => {
     e.preventDefault();
+    if (!trTimeLabel) return setGuestNotice('트레이닝 시간을 설정하세요.')
     const draftTr = {
       date: selectedDateKey,
-      timeLabel: trTimeLabel.trim() || '오후 8시',
+      timeLabel: trTimeLabel,
       venueId: trVenueId,
       title: trTitle.trim() || '정기 트레이닝 세션',
       unlimited: trUnlimited,
@@ -1802,7 +1812,7 @@ function OceanApp({authUser}) {
               <span>{day}</span>
               <div className="flex items-center gap-0.5 mt-0.5">
                 {dayStates.includes('pending') && <span aria-label="강습 신청 중" className="w-1.5 h-1.5 rounded-full bg-amber-300" />}
-                {dayStates.includes('approved') && <span aria-label="예약 마감 시간대 있음" className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
+                {(dayStates.includes('approved') || dayStates.includes('training')) && <span aria-label="예약 마감 시간대 있음" className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
                 {!isDisabledForStudent && ((hasBooking && !dayStates.length) || hasTraining || hasTour) && (
                   <span className={`w-1 h-1 rounded-full ${isSelected || hasTraining ? 'bg-slate-950' : 'bg-emerald-400'}`} />
                 )}
@@ -1916,19 +1926,12 @@ function OceanApp({authUser}) {
               {isLoggedInSession && <PushSettings/>}
               {!isLoggedInSession ? (
                 <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-2">
-                  <div className="pass-brand">
-                    <img width="54" height="54" src="/pass-192.png" alt=""/>
-                    <div><strong>OCEAN PASS</strong><p>{loginAction.has('signup')?'회원가입':loginAction.has('login')?'로그인':'THE OCEAN 51'} · Google 계정으로 시작하세요.</p></div>
-                  </div>
                   {userId && loadError ? (
                     <button type="button" onClick={handleLogoutClick} className="text-xs text-white">로그아웃</button>
                   ) : authLoading ? (
                     <div className="text-[11px] text-slate-400 text-center py-1">인증 상태 확인 중...</div>
                   ) : (
-                    <button type="button" onClick={handleGoogleAuthClick} className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition">
-                      <span>G</span>
-                      <span>Google로 로그인 & 회원 가입</span>
-                    </button>
+                    <AuthPanel initial={loginAction.has('signup')?'signup':'login'} google={handleGoogleAuthClick} expired={expired}/>
                   )}
                   <button
                     type="button"
@@ -2206,7 +2209,7 @@ function OceanApp({authUser}) {
                       <form onSubmit={handleCreateTraining} className="p-2.5 rounded-xl bg-slate-950/85 border border-amber-400/35 space-y-1.5">
                         <input type="text" value={trTitle} onChange={(e) => setTrTitle(e.target.value)} placeholder="트레이닝명" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
                         <div className="grid grid-cols-2 gap-1.5">
-                          <input type="text" value={trTimeLabel} onChange={(e) => setTrTimeLabel(e.target.value)} placeholder="오후 8시" className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-cyan-200" />
+                          <input type="time" aria-label="정기 트레이닝 시작 시간" required value={trTimeLabel} onChange={(e) => setTrTimeLabel(e.target.value)} placeholder="오후 8시" className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-cyan-200" />
                           <select value={trVenueId} onChange={(e) => setTrVenueId(e.target.value)} className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-cyan-200">
                             {VENUES.map((v) => <option key={v.id} value={v.id}>{v.shortName}</option>)}
                           </select>
@@ -2366,9 +2369,9 @@ function OceanApp({authUser}) {
                           <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" strokeLinecap="round" />
                         </svg>
                         <h3 id="lesson-signup" className="text-sm font-black text-white [word-break:keep-all]">회원 가입 후 신청 가능합니다.</h3>
-                        <button type="button" onClick={handleGoogleAuthClick} disabled={authLoading}
+                        <button type="button" onClick={()=>setModal('loginRequired')} disabled={authLoading}
                           className="mt-3 rounded-full bg-emerald-300 px-2.5 py-2.5 text-xs tracking-tight font-black text-slate-950 disabled:opacity-50">
-                          Google로 로그인 및 회원 가입
+                          로그인 또는 회원가입
                         </button>
                       </div>
                     </div>
@@ -2568,39 +2571,33 @@ function OceanApp({authUser}) {
                 </div>
               </div>
 
-              <div className="bg-slate-900/95 border border-sky-300/50 rounded-2xl p-4 space-y-3">
-                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-sky-300 to-blue-400 text-slate-950 text-center">
-                  <span className="text-xs font-black tracking-wider">🤿 프리다이빙</span>
-                </div>
-                <div className="space-y-2.5">
-                  {['','AIDA','PADI'].map(agency=><div key={agency} className="space-y-2">
-                    {agency && <h4 className="association"><img src={`/${agency.toLowerCase()}.png`} alt=""/>{agency} 프리다이빙</h4>}
-                    {FREEDIVING_COURSES.filter(c=>(c.agency || '')===agency).map(fc=>renderCourseCardItem(fc,'ring-sky-300'))}
-                  </div>)}
-                </div>
-              </div>
-
-              <div className="bg-slate-900/95 border border-yellow-400/50 rounded-2xl p-4 space-y-3">
-                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 text-center">
-                  <span className="text-xs font-black tracking-wider">⚓ 스쿠버다이빙</span>
-                </div>
-                <div className="space-y-2.5">
-                  {SCUBA_COURSES.map((sc) => renderCourseCardItem(sc, 'ring-yellow-300'))}
-                </div>
-              </div>
-
-              <div className="bg-gradient-to-br from-indigo-950/90 via-slate-900 to-cyan-950/80 border border-amber-300/45 rounded-2xl p-4 space-y-3">
-                <div className="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-300 via-sky-300 to-blue-400 text-slate-950 text-center">
-                  <span className="text-xs font-black tracking-wider">✨🌊 블루 하이브리드 · ALL-ROUNDER 🌊✨</span>
-                </div>
-                <div className="space-y-2.5">
-                  {HYBRID_COURSES.map((hy) => renderCourseCardItem(hy, 'ring-amber-300'))}
-                </div>
+              <div className="portal-rates">
+                <details>
+                  <summary>프리다이빙</summary>
+                  {['AIDA','PADI'].map(agency=><section key={agency}>
+                    <a href={`https://ocean-51.com/${agency.toLowerCase()}.html`} className="association">
+                      {agency} 프리다이빙<img src={`/${agency.toLowerCase()}.png`} alt=""/>
+                    </a>
+                    {FREEDIVING_COURSES.filter(c=>c.agency===agency).map(fc=>renderCourseCardItem(fc,'ring-sky-300'))}
+                  </section>)}
+                  <h4>프리다이빙 레벨 비교</h4>
+                  {levelPairs.map((name,i)=><div className="level-pair" key={name}><b>AIDA {i+1}</b> PADI {name}</div>)}
+                  <p>{comparisonNote}</p>
+                </details>
+                <details>
+                  <summary>PADI 스쿠버다이빙</summary>
+                  <a href="https://ocean-51.com/padi.html" className="association">PADI 자격 과정<img src="/padi.png" alt=""/></a>
+                  <p>자격 과정의 인증 요건을 충족하면 PADI 자격증이 발급됩니다. 체험 과정은 제외됩니다.</p>
+                  {SCUBA_COURSES.map(sc=>renderCourseCardItem(sc,'ring-yellow-300'))}
+                </details>
+                <details>
+                  <summary>블루 하이브리드</summary>
+                  {HYBRID_COURSES.map(hy=>renderCourseCardItem(hy,'ring-amber-300'))}
+                </details>
               </div>
 
               <section className="bg-blue-800 rounded-xl p-4 text-sm text-white">
                 <h3 className="font-bold text-lg">함께할수록, 더 큰 혜택.</h3>
-                <p>2인 이상 등록 요금은 1인 기준입니다.</p>
                 <p>3인 이상 동반 등록 시 특별 혜택을 제공해 드립니다.</p>
                 <p className="text-xs mt-1">AIDA 4와 PADI Master Freediver는 1인 개인 등록 전용입니다.</p>
                 <a className="inline-block mt-3 bg-white text-blue-900 font-bold rounded px-3 py-3" href="https://pf.kakao.com/_jPddn" aria-controls="consult-dialog" aria-haspopup="dialog">단체 등록 혜택 문의하기</a>
@@ -3183,17 +3180,7 @@ function OceanApp({authUser}) {
                   <p className="text-xs text-slate-200 leading-relaxed">
                     회원 가입 후 이용이 가능합니다.
                   </p>
-                  <button
-                    type="button"
-                    onClick={async (e) => {
-                      setModal(null);
-                      await handleGoogleAuthClick(e);
-                    }}
-                    className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition"
-                  >
-                    <span>G</span>
-                    <span>Google로 로그인 &amp; 회원 가입</span>
-                  </button>
+                  <AuthPanel google={handleGoogleAuthClick}/>
                   <button type="button" onClick={() => setModal(null)} className="w-full py-1.5 text-xs text-slate-400">
                     닫기
                   </button>
