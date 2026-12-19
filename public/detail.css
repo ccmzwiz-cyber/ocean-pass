@@ -1,0 +1,22 @@
+.detail-intro { position:relative; isolation:isolate; overflow:hidden; background:var(--sea); color:white }
+.detail-intro img { position:absolute; z-index:-1; inset:0 0 0 auto; width:66%; height:100%; object-fit:cover; object-position:60% 48%; mask-image:linear-gradient(90deg,transparent,#000 78%) }
+.detail-intro .wrap { padding-block:clamp(60px,7vw,134px) }
+.detail-intro .eyebrow,.detail-intro .line { color:var(--sky) }
+.detail-intro h1 { font-size:clamp(36px,5.3vw,88px); letter-spacing:-.065em }
+.detail-intro p:last-of-type { margin-top:18px; max-width:min(46%,26em); font-size:clamp(16px,1.4vw,21px); color:#deebff; text-wrap:pretty }
+.detail-intro .line { margin-top:18px }
+.chapter-text h2 { font-size:clamp(32px,3.7vw,60px); text-wrap:balance }
+.chapter-text h3 { line-height:1.45; margin:32px 0 12px }
+.chapter-text div { padding-top:22px }
+.chapter-text h3:first-child { margin-top:0 }
+.chapter-text p { font-size:clamp(16px,1.4vw,20px); line-height:1.85; color:#263c5c }
+.chapter-text p+p,.chapter-text a { margin-top:20px }
+.chapter-text .credentials { padding-left:18px; border-left:3px solid var(--accent); font-size:16px }
+.detail-next { display:flex; justify-content:space-between; gap:14px; align-items:center; border-top:1px solid var(--line); padding-block:36px }
+@media(max-width:780px) {
+  .detail-intro img { width:100%; opacity:.68; mask-image:linear-gradient(85deg,#0002,#000 130%) }
+  .detail-intro p:last-of-type { max-width:83%; color:white }
+  .detail-intro .wrap { padding-block:64px 38px }
+  .detail-next { font-size:14px }
+  .detail-next .button { padding-inline:14px }
+}

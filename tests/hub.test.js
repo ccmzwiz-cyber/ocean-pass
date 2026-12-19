@@ -4,12 +4,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {JSDOM} from 'jsdom'
+import {detailPages} from '../scripts/detail-pages.mjs'
 
 const html = readFileSync('public/hub.html', 'utf8')
 test('Site header and menu work from all public pages and direct detail links', () => {
   const names = ['hub', 'about', 'freediving', 'scuba', 'blue-hybrid', 'kids-diving',
     'aida', 'padi', 'dive-tours', 'privacy-policy', 'terms']
   const paths = names.map(name => `public/${name}.html`).concat(['in-action.html', 'deepstation.html'])
+  for (const [file, markup] of detailPages()) {
+    assert.equal(readFileSync(file,'utf8').replaceAll('\r\n','\n'), markup, file)
+    paths.push(file)
+  }
   const template = readFileSync('scripts/site-header.html', 'utf8').replaceAll('\r\n', '\n').trim()
   for (const path of paths) {
     const markup = readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
@@ -24,7 +29,7 @@ test('Site header and menu work from all public pages and direct detail links', 
       const menu = doc.querySelector('.site-header .menu')
       const nav = doc.getElementById(menu.getAttribute('aria-controls'))
       assert.equal(doc.querySelector('.site-brand').href, 'https://ocean-51.com/')
-      assert.equal(nav.querySelector('a[href="/#fees"]').href, 'https://ocean-51.com/#fees')
+      assert.equal(nav.querySelector('a[href="/fees.html"]').href, 'https://ocean-51.com/fees.html')
       menu.click()
       assert.equal(menu.getAttribute('aria-expanded'), 'true')
       assert.ok(nav.classList.contains('open'))
@@ -164,6 +169,49 @@ test('The fee finder covers each course and uses the final price for each regist
   } finally { window.close() }
 })
 
+test('Every submenu has an independent detail page with working internal links', () => {
+  const home = new JSDOM(html).window.document
+  const links = [...home.querySelectorAll('#sections details a')]
+  assert.equal(new Set(links.map(a=>a.href)).size,12)
+  for (const link of [...links,home.querySelector('#sections a[href="/contact.html"]')]) {
+    assert.match(link.href,/^\/[a-z-]+\.html$/)
+    const doc = new JSDOM(readFileSync('public'+link.href,'utf8')).window.document
+    assert.ok(doc.querySelector('main h1'))
+    for (const a of doc.querySelectorAll('a[href^="#"]')) assert.ok(doc.getElementById(a.hash.slice(1)), link.href + a.hash)
+    assert.deepEqual([...doc.querySelectorAll('.site-tools a')].map(a=>a.getAttribute('href')),['#top','/','https://pf.kakao.com/_jPddn/chat'])
+  }
+})
+
+test('Animated estimate reaches the correct total and resets on repeat or unavailable selection', () => {
+  for (const page of [html,readFileSync('public/fees.html','utf8')]) {
+    const {window} = new JSDOM(page,{runScripts:'outside-only'})
+    try {
+      const doc = window.document
+      const modal = doc.querySelector('#estimate')
+      const total = modal.querySelector('.total')
+      const finder = doc.querySelector('#finder')
+      modal.showModal = () => {modal.open=true}
+      let tick
+      window.matchMedia = () => ({matches:false})
+      window.requestAnimationFrame = callback => {tick=callback;return 1}
+      window.cancelAnimationFrame = () => {tick=null}
+      window.eval(readFileSync('public/hub.js','utf8'))
+      finder.querySelector('button').click()
+      assert.equal(total.textContent,'0원')
+      tick(window.performance.now()+280)
+      const midway = Number(total.textContent.replace(/\D/g,''))
+      assert.ok(midway>0 && midway<140000)
+      tick(window.performance.now()+720)
+      assert.equal(total.textContent,'140,000원')
+      modal.open=false
+      finder.elements.course.value='fd-aida4'
+      finder.querySelector('button').click()
+      assert.equal(total.textContent,'-')
+      assert.equal(tick,null)
+    } finally {window.close()}
+  }
+})
+
 test('Hub menu, course shortcuts and no-motion fallback', () => {
   const dom = new JSDOM(html,{url:'https://ocean-51.com/',runScripts:'outside-only'})
   const {window} = dom
@@ -277,7 +325,7 @@ test('Reviews and journey panels share a horizontal rail, including wrap and key
 test('Brand anchors, master fees and tour destinations',()=>{
   const doc=new JSDOM(html).window.document
   const about=new JSDOM(readFileSync('public/about.html','utf8')).window.document
-  for(const a of doc.querySelectorAll('#sections a[href^="/about.html#"]')) assert.ok(about.getElementById(a.href.split('#')[1]))
+  for(const id of ['story','philosophy','people','vision']) assert.ok(about.getElementById(id))
   assert.ok(!doc.getElementById('tours'))
   assert.ok(doc.querySelector('header a[href="/dive-tours.html"]'))
   assert.match(readFileSync('public/dive-tours.html','utf8'), /pass.ocean-51.com\/tours/)
@@ -301,6 +349,7 @@ test('Training pools link to the independent 3D view and back',()=>{
   assert.ok(!html.includes('.glb'))
   const viewer=new JSDOM(readFileSync('deepstation.html','utf8')).window.document
   assert.equal(viewer.querySelector('main header a').href,'/#locations')
+  assert.ok(viewer.querySelector('main a.viewer-home[href="/"] img[src="/home.svg"]'))
 })
 
 test('All three facilities have valid independent GLBs and depth metadata',async()=>{

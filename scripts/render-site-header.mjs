@@ -1,3 +1,4 @@
+import {detailPages} from './detail-pages.mjs'
 import {readFileSync, writeFileSync} from 'node:fs'
 
 export const sitePages = [
@@ -13,5 +14,9 @@ const block = new RegExp(`${start}[\\s\\S]*?${end}`)
 for (const file of sitePages) {
   const html = readFileSync(file, 'utf8')
   if (!block.test(html)) throw new Error(`Missing site header markers in ${file}`)
-  writeFileSync(file, html.replace(block, () => `${start}\n${header}\n${end}`))
+  writeFileSync(file, html.replace(block, () => `${start}\n${header}\n${end}`)
+    .replace(/href="\/site-header\.css(?:\?[^"]*)?"/, 'href="/site-header.css?v=quick-nav-2"')
+    .replace('<body>', '<body id="top">'))
 }
+
+for (const [file, markup] of detailPages()) writeFileSync(file, markup)
