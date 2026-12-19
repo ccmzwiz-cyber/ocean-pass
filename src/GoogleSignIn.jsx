@@ -7,6 +7,8 @@ import {
 export default function GoogleSignIn({disabled, prepare, onPending}) {
   const target = useRef(null)
   const isDisabled = useRef(disabled)
+  const requiresRedirect = needsGoogleRedirect(window.navigator)
+  const [redirect, setRedirect] = useState(requiresRedirect)
   const [attempt, retry] = useState(0)
   const [status, setStatus] = useState('loading')
   useEffect(() => { isDisabled.current = disabled }, [disabled])
@@ -16,8 +18,6 @@ export default function GoogleSignIn({disabled, prepare, onPending}) {
     let active = true
     let used = false
     let observer
-    const redirect = needsGoogleRedirect(window.navigator)
-
     async function renderGoogleButton() {
       const [identity, {nonce, hashedNonce}] = await Promise.all([loadGoogleIdentity(), createGoogleNonce()])
       if (!active) return
@@ -80,7 +80,7 @@ export default function GoogleSignIn({disabled, prepare, onPending}) {
       observer?.disconnect()
       container.replaceChildren()
     }
-  }, [attempt, onPending, prepare])
+  }, [attempt, onPending, prepare, redirect])
 
   const failed = status === 'failed' || status === 'unavailable'
   return <div className="google-sign-in" aria-busy={status === 'loading' || status === 'signing-in'}>
@@ -94,5 +94,11 @@ export default function GoogleSignIn({disabled, prepare, onPending}) {
         retry(attempt + 1)
       }}>Google 로그인 다시 시도</button>
     </>}
+    {!requiresRedirect && status === 'ready' && !disabled && (
+      <button type="button" className="google-alternative" onClick={() => {
+        setStatus('loading')
+        setRedirect(!redirect)
+      }}>{redirect ? '팝업으로 로그인' : '팝업이 열리지 않으면 같은 탭에서 로그인'}</button>
+    )}
   </div>
 }
