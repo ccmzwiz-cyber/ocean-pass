@@ -60,5 +60,6 @@ tabs.forEach(button=>button.onclick=()=>{
   gallery.replaceChildren()
   load()
 })
+document.querySelector('#action-publisher').addEventListener('published', () => tabs[0].click())
 more.onclick = load
 load()

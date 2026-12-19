@@ -1,7 +1,4 @@
 import {facilities} from './facilities.js'
-import * as T from 'three'
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const vertex=`
 varying vec3 p,n;
 void main(){
@@ -130,6 +127,11 @@ function disposeScene(scene){
  scene.clear()
 }
 const defaultTitle=document.title
+async function loadModel(url, signal){
+ const response=await fetch(url,{signal})
+ if(!response.ok)throw new Error('GLB '+response.status)
+ return response.arrayBuffer()
+}
 async function build(){
  loading?.abort()
  release?.()
@@ -150,10 +152,16 @@ async function build(){
  status.hidden=false
  status.textContent='수중 공간을 불러오는 중…'
  try {
- gpu??=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
- const response=await fetch(pool.url,{signal:controller.signal})
- if(!response.ok)throw new Error('GLB '+response.status)
- const {scene}=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'')
+ // Start only the requested pool while Three.js loads and initializes WebGL.
+ const [model,T]=await Promise.all([
+   loadModel(pool.url,controller.signal),
+   import('./engine.js').then(engine=>{
+     if(!controller.signal.aborted)gpu??=new engine.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
+     return engine
+   })
+ ])
+ if(controller.signal.aborted)return
+ const {scene}=await new T.GLTFLoader().parseAsync(model,'')
  if(controller.signal.aborted){disposeScene(scene);return}
  const shaders=new Map()
  function material(kind,color,side){
@@ -180,7 +188,7 @@ async function build(){
  const canvas=gpu.domElement
  box.prepend(canvas)
  const cam=new T.PerspectiveCamera(29,1,.3,300)
- const orbit=new OrbitControls(cam,canvas)
+ const orbit=new T.OrbitControls(cam,canvas)
  orbit.enablePan=false;orbit.enableDamping=true;orbit.dampingFactor=.13
  orbit.autoRotateSpeed=.52;orbit.maxPolarAngle=Math.PI*.51;orbit.minPolarAngle=.001
  orbit.zoomToCursor=true
@@ -287,6 +295,7 @@ async function build(){
  resize();status.hidden=true;sync()
  }catch{
    if(controller.signal.aborted)return
+   controller.abort()
    release?.()
    box.classList.add('static')
    const image=new Image()

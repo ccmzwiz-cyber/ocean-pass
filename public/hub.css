@@ -468,14 +468,8 @@ table th[scope]{word-break:keep-all;overflow-wrap:anywhere}
 .estimate-info{font-size:14px;line-height:1.6;margin-top:16px}
 .estimate-info b{color:var(--blue)}
 .estimate-info p{margin:3px 0 14px}
-#login-choice{background:var(--sea);color:white;width:min(92vw,420px);border:0;margin:auto;padding:32px}
-#login-choice h2,.action-page h1{font:400 clamp(50px,7vw,110px)/1.05 var(--display);margin:12px 0}
-#login-choice p{margin-top:12px;color:#cddcf9}
-#login-choice .button{margin:12px 0 0;width:100%}
-#login-choice form button{float:right;background:none;border:0;color:white;font-size:24px}
-#login-choice::backdrop{background:#001127bd}
+.action-page h1{font:400 clamp(50px,7vw,110px)/1.05 var(--display);margin:12px 0}
 #more[hidden]{display:none}
-#login-choice .button:last-child{background:white;color:#08234c}
 .subpage{padding-top:var(--bar)}
 .tour-guide p{margin:8px 0 28px}
 .action-page h2{font-size:clamp(20px,2.5vw,36px)}

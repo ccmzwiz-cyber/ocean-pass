@@ -1,0 +1,33 @@
+body:has(.site-auth[open]) {overflow:hidden}
+dialog.site-auth {
+  margin:auto; padding:clamp(18px,5vw,32px); border:1px solid #395678;
+  border-radius:16px; width:min(92vw,440px); max-height:90dvh; overflow:auto;
+  background:#07162f; color:white; font:16px/1.5 Arial,"Malgun Gothic",sans-serif;
+  overscroll-behavior:contain; text-align:left;
+}
+.site-auth::backdrop {background:#010917bf}
+.site-auth button {border:0; cursor:pointer; font-family:inherit}
+.site-auth p {margin:0; color:inherit; font-size:inherit}
+.site-auth .site-login-note {font-size:14px; color:#c6dbff; margin-bottom:16px}
+.site-auth .pass-brand {padding-right:26px}
+.site-auth .pass-brand strong {font-size:26px}
+.site-auth .site-close {
+  position:absolute; right:10px; top:10px; height:44px; width:44px;
+  padding:0; font-size:26px; color:white; background:none;
+}
+.site-auth .auth-actions button,.site-auth .secret-field button,.site-auth .google-sign-in button {
+  color:#b9daff; background:none; cursor:pointer;
+}
+.site-auth .auth-submit {cursor:pointer; color:white}
+.site-auth .auth-submit:hover {background:#0643ce}
+.site-auth :focus-visible {outline:2px solid #8edbff; outline-offset:2px}
+.site-auth input {box-sizing:border-box}
+.site-auth fieldset,#action-publisher fieldset {margin:0; border:0; padding:0; min-width:0}
+#action-publisher {max-width:660px; margin-block:24px}
+#action-publisher .pass-settings {color:white; font-size:15px}
+#action-publisher summary {color:white; padding:6px 0; font-size:16px}
+#action-publisher summary::after {color:#8edbff}
+#action-publisher :is(input,select) {border:1px solid #526b8b; font-size:16px}
+#action-publisher input::placeholder {color:#aec8e7}
+#action-publisher button {padding:12px; font-size:16px}
+#action-publisher p {color:#a9dfff; padding:0}

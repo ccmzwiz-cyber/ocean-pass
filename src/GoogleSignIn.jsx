@@ -4,10 +4,10 @@ import {
   saveGoogleChallenge, signInWithGoogleCredential
 } from './lib/googleIdentity'
 
-export default function GoogleSignIn({disabled, prepare, onPending}) {
+export default function GoogleSignIn({disabled, prepare, onPending, popupOnly=false}) {
   const target = useRef(null)
   const isDisabled = useRef(disabled)
-  const requiresRedirect = needsGoogleRedirect(window.navigator)
+  const requiresRedirect = !popupOnly && needsGoogleRedirect(window.navigator)
   const [redirect, setRedirect] = useState(requiresRedirect)
   const [attempt, retry] = useState(0)
   const [status, setStatus] = useState('loading')
@@ -94,7 +94,7 @@ export default function GoogleSignIn({disabled, prepare, onPending}) {
         retry(attempt + 1)
       }}>Google 로그인 다시 시도</button>
     </>}
-    {!requiresRedirect && status === 'ready' && !disabled && (
+    {!popupOnly && !requiresRedirect && status === 'ready' && !disabled && (
       <button type="button" className="google-alternative" onClick={() => {
         setStatus('loading')
         setRedirect(!redirect)

@@ -4,7 +4,13 @@
   const sections = header.querySelector('#sections')
   const groups = [...sections.querySelectorAll('details')]
 
+  const account = sections.querySelector('[data-site-login]')
+  const loadAccount = () => import('/site-auth.js')
+  // Visitors who only browse a page do not need the authentication SDK.
+  if (document.querySelector('#action-publisher')) loadAccount().catch(() => {})
+
   function showMenu(open) {
+    if (open) loadAccount().catch(() => {})
     menu.setAttribute('aria-expanded', String(open))
     menu.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기')
     sections.classList.toggle('open', open)
@@ -33,16 +39,16 @@
     }
   })
 
-  const login = document.querySelector('#login-choice')
-  const loginLink = sections.querySelector('[data-site-login]')
-  if (login?.showModal) {
-    loginLink.setAttribute('aria-controls', login.id)
-    loginLink.setAttribute('aria-haspopup', 'dialog')
-    loginLink.addEventListener('click', event => {
-      event.preventDefault()
-      login.showModal()
-    })
-    login.addEventListener('click', event => { if (event.target === login) login.close() })
-    login.addEventListener('close', () => menu.focus())
-  }
+  account.addEventListener('click', async () => {
+    const logout = account.hasAttribute('data-logout')
+    showMenu(false)
+    menu.focus()
+    account.disabled = true
+    try {
+      const auth = await loadAccount()
+      await auth.handleAccount(logout)
+    } catch {
+      window.alert('계정 요청을 처리하지 못했습니다. 새로고침 후 다시 시도하세요.')
+    } finally { account.disabled = false }
+  })
 })()

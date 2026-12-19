@@ -114,8 +114,8 @@ export function detailPages() {
   <link rel="icon" href="/dolphin-120.png">
   <link rel="stylesheet" href="/hub.css?v=shared-nav-1">
   <link rel="stylesheet" href="/detail.css">
-  <link rel="stylesheet" href="/site-header.css?v=quick-nav-2">
-  <script src="/site-header.js" defer></script>
+  <link rel="stylesheet" href="/site-header.css?v=site-3">
+  <script src="/site-header.js?v=site-3" defer></script>
   ${hub ? '<script src="/hub.js?v=quick-nav-2" defer></script>' : ''}
   ${motion ? ['flagship/gsap.min','flagship/ScrollTrigger.min','flagship/Draggable.min','ocean-motion'].map(src=>'<script defer src="/'+src+'.js"></script>').join('\n  ') : ''}
   ${['fees','training'].includes(id) ? '<link rel="stylesheet" href="/consult.css"><script defer src="/consult.js"></script>' : ''}

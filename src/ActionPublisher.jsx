@@ -16,7 +16,7 @@ function youtube(value) {
   return code
 }
 
-export default function ActionPublisher() {
+export default function ActionPublisher({onPublished}) {
   const [busy,lock] = useState(false)
   const [type,select] = useState('투어')
   const [message,set] = useState('')
@@ -42,7 +42,9 @@ export default function ActionPublisher() {
       const {error} = await supabase.from('o51_action').insert(row)
       if (error) throw error
       form.reset()
+      select('투어')
       set('공식 홈페이지에 게시했습니다.')
+      onPublished?.()
     } catch {
       set(url ? 'YouTube 주소와 게시 권한을 확인하세요.' : '파일 형식, 크기와 게시 권한을 확인하세요.')
     } finally {lock(false)}

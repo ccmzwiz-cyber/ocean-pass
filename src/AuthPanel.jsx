@@ -18,7 +18,7 @@ function failure(error) {
   return '요청을 처리하지 못했습니다. 네트워크와 입력 내용을 확인하고 다시 시도하세요.'
 }
 
-export default function AuthPanel({google,prepareGoogle,initial='login',finish,expired,googleError}) {
+export default function AuthPanel({google,prepareGoogle,initial='login',finish,expired,googleError,site=false}) {
   const [mode,setMode]=useState(initial)
   const [busy,setBusy]=useState(false)
   const [googlePending,setGooglePending]=useState(false)
@@ -72,6 +72,7 @@ export default function AuthPanel({google,prepareGoogle,initial='login',finish,e
     <div className="pass-brand"><img width="54" height="54" src="/pass-192.png" alt=""/>
       <div><strong>OCEAN PASS</strong><p>THE OCEAN 51</p></div>
     </div>
+    {site && login && <p className="site-login-note">오션패스 계정으로 로그인하면 이 페이지에 머무릅니다.</p>}
     <form onSubmit={submit}>
       <fieldset disabled={busy || googlePending}>
         {!reset && <label>이메일<input type="email" autoComplete="username" required maxLength={254} placeholder="name@example.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
@@ -83,16 +84,17 @@ export default function AuthPanel({google,prepareGoogle,initial='login',finish,e
           {!login && <label>비밀번호 확인<input type={show?'text':'password'} name="confirm" minLength="8" required autoComplete="new-password"/></label>}
         </div>}
         {signup && <label className="agree"><input type="checkbox" name="terms" required/> <span>[필수] <a href="https://ocean-51.com/terms.html" target="_blank" rel="noreferrer">이용약관</a> 및 <a href="https://ocean-51.com/privacy-policy.html" target="_blank" rel="noreferrer">개인정보 처리방침</a>을 확인하고 동의합니다.</span></label>}
+        {site && (signup || mode==='resend' || mode==='forgot') && <p>인증과 비밀번호 변경은 이메일 링크에서 완료한 뒤 홈페이지에서 로그인해 주세요.</p>}
         {message && <p role="status">{message}</p>}
         <button className="auth-submit" type="submit">{busy?'처리 중…':labels[mode]}</button>
         {!reset && <><div className="auth-actions">
           {Object.entries({login:'로그인',signup:'회원가입',forgot:'비밀번호 찾기',resend:'인증 메일 재발송'}).filter(([k])=>k!==mode).map(([k,title])=>
             <button key={k} type="button" onClick={()=>change(k)}>{title}</button>)}
         </div>
-        {!useGoogleIdentity && <button className="auth-google" type="button" onClick={google}><span aria-hidden="true">G</span> Google로 계속하기</button>}</>}
+        {!useGoogleIdentity && google && <button className="auth-google" type="button" onClick={google}><span aria-hidden="true">G</span> Google로 계속하기</button>}</>}
       </fieldset>
     </form>
     {!reset && googleError && <p role="status">Google 로그인에 실패했습니다. 다시 시도해 주세요.</p>}
-    {!reset && useGoogleIdentity && <GoogleSignIn disabled={busy || googlePending} prepare={prepareGoogle} onPending={setGooglePending}/>}
+    {!reset && useGoogleIdentity && <GoogleSignIn popupOnly={site} disabled={busy || googlePending} prepare={prepareGoogle} onPending={setGooglePending}/>}
   </section>
 }

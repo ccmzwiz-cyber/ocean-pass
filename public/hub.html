@@ -70,8 +70,8 @@
 }</script>
   <link rel="stylesheet" href="/consult.css">
   <script defer src="/consult.js"></script>
-  <link rel="stylesheet" href="/site-header.css?v=quick-nav-2">
-  <script src="/site-header.js" defer></script>
+  <link rel="stylesheet" href="/site-header.css?v=site-3">
+  <script src="/site-header.js?v=site-3" defer></script>
 </head>
 <body id="top" class="ocean">
   <a class="skip" href="#courses">코스로 바로 가기</a>
@@ -106,7 +106,7 @@
       <a href="/dive-tours.html">투어</a>
       <a href="/in-action.html">IN ACTION</a>
       <a href="/contact.html">CONTACT</a>
-      <a href="https://pass.ocean-51.com/?login" data-site-login>로그인</a>
+      <button type="button" data-site-login aria-haspopup="dialog">로그인</button>
     </nav>
   </div>
 </header>
@@ -604,14 +604,6 @@
         </nav>
       </div>
     </section>
-    <dialog id="login-choice" aria-labelledby="login-title">
-      <form method="dialog"><button aria-label="닫기">×</button></form>
-      <img src="/dolphin-white.png" alt="" width="64">
-      <p>THE OCEAN 51</p><h2 id="login-title">OCEAN PASS</h2>
-      <p>이메일 또는 Google 계정으로 강습과 예약을 관리하세요.</p>
-      <a class="button" href="https://pass.ocean-51.com/?login">로그인</a>
-      <a class="button" href="https://pass.ocean-51.com/?signup">회원가입</a>
-    </dialog>
     <dialog id="estimate" aria-labelledby="estimate-heading">
       <form method="dialog"><button aria-label="강습비 안내 닫기" autofocus>×</button></form>
       <p class="eyebrow">COURSE ESTIMATE</p>

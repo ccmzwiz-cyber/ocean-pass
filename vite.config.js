@@ -18,13 +18,31 @@ export default defineConfig(({command, mode}) => {
     }
   }
   return {
-    plugins: [react()],
+    plugins: [react(), {
+      // Fetch the engine alongside the small model selector, only on the 3D page.
+      name: 'preload-pool-engine',
+      apply: 'build',
+      transformIndexHtml(_, {path, chunk, bundle}) {
+        if (path !== '/deepstation.html') return
+        const files = new Set(chunk.dynamicImports)
+        for (const file of files) {
+          for (const dependency of bundle[file].imports) files.add(dependency)
+        }
+        return [...files].map(file => ({
+          tag: 'link', attrs: {rel:'modulepreload', crossorigin:true, href:'/'+file}
+        }))
+      }
+    }],
     build: {
       rolldownOptions: {
-        input: ['index.html', 'deepstation.html', 'in-action.html'],
+        input: ['index.html', 'deepstation.html', 'in-action.html', 'site-auth.js'],
+        preserveEntrySignatures: 'exports-only',
         output: {
+          entryFileNames: chunk => chunk.name === 'site-auth' ? 'site-auth.js' : 'assets/[name]-[hash].js',
           codeSplitting: {
             groups: [
+              {name: 'three-core', test: /three[\\/]build[\\/]three\.core\.js$/},
+              {name: 'three-renderer', test: /three[\\/]build[\\/]three\.module\.js$/},
               {name: 'supabase', test: /node_modules[\\/]@supabase/},
               {name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/}
             ]
