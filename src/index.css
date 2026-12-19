@@ -151,3 +151,6 @@ main.flex-1 { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 350px) { main button.truncate { white-space: normal; overflow-wrap: anywhere; } }
+
+/* 한국어 단어 중간 줄바꿈 방지 */
+body { word-break: keep-all; overflow-wrap: break-word; }

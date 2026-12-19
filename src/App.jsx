@@ -1897,7 +1897,7 @@ function OceanApp({authUser,googleError}) {
         <header className="px-4 py-3 text-center border-b border-slate-800/80 bg-[#0B192C]/95 sticky top-0 z-20">
           <h1 className="text-lg sm:text-xl font-black leading-tight text-cyan-300">THE OCEAN 51</h1>
           {roleView === 'student' && (
-            <p className="mt-1 text-[11px] font-bold text-slate-300">디오션51 전용 예약 화면으로 이동 되었습니다.</p>
+            <p className="mt-1 text-[11px] font-bold text-slate-300">디오션51 강습 예약 · 일정 조회</p>
           )}
           {isDesignatedAdminAccount && (
             <button type="button" onClick={handleRoleSwitchClick}

@@ -179,7 +179,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.ok(d.querySelector('[type=email]'))
   assert.doesNotMatch(text(),/강습 신청자 승인|관리자 화면/)
   const header=()=>d.querySelector('header').textContent
-  assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.홈페이지')
+  assert.equal(header(),'THE OCEAN 51디오션51 강습 예약 · 일정 조회홈페이지')
   assert.equal(d.querySelector('[data-theme]').dataset.theme,'classic')
   await click('CLASSIC MODE')
   assert.equal(w.localStorage.getItem('o51-theme'),'ocean')
@@ -237,7 +237,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.match(text(),/모두 사라집니다/)
   await click('취소')
   await click('닫기')
-  assert.equal(header(),'THE OCEAN 51디오션51 전용 예약 화면으로 이동 되었습니다.홈페이지')
+  assert.equal(header(),'THE OCEAN 51디오션51 강습 예약 · 일정 조회홈페이지')
   assert.doesNotMatch(text(),/@example.test|1 OP 사용/)
   assert.match(text(),/17:00 · 1 DP/)
   await click('로그북')
