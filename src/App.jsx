@@ -1975,6 +1975,8 @@ function OceanApp({authUser,googleError}) {
                 </div>
               )}
 
+              {roleView === 'admin' && renderAdminCoinBox()}
+
               {roleView === 'admin' && (
                 <div className="bg-slate-900/95 border border-amber-400/45 rounded-2xl p-3.5 space-y-2.5">
                   <div className="text-xs font-black text-amber-300">🛡️ 강습 신청자 승인</div>
@@ -2013,7 +2015,6 @@ function OceanApp({authUser,googleError}) {
                 </div>
               )}
 
-              {roleView === 'admin' && renderAdminCoinBox()}
 
               {roleView === 'admin' && (
                 <section className="rounded-2xl border border-emerald-400/40 bg-slate-900/95 p-3.5">
@@ -2196,6 +2197,9 @@ function OceanApp({authUser,googleError}) {
                   <span>🌊 정기 트레이닝 일정 ({trainings.length}건)</span>
                   <span className="text-[10px] text-slate-400">{openTrainingsBox ? '접기 ▲' : '펼치기 ▼'}</span>
                 </button>
+                <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-2 text-[11px] font-bold leading-relaxed text-amber-200 [word-break:keep-all]">
+                  ⚠️ 트레이닝 전날 낮 12시까지 참여 신청 인원이 없으면 해당 정기 트레이닝 일정은 취소됩니다.
+                </p>
                 {openTrainingsBox && (
                   <div className="space-y-2 pt-1">
                     {isLoggedInSession && (

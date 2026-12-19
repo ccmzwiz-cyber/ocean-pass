@@ -1,0 +1,13 @@
+.read-progress{position:fixed;top:var(--bar,68px);left:0;right:0;z-index:19;height:3px;background:linear-gradient(90deg,#0956fc,#66e4ff);transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
+.rv{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s cubic-bezier(.22,1,.36,1)}
+.rv.in{opacity:1;transform:none}
+#about p,#courses p,#faq p,#contact p{line-height:1.75}
+.nudge{position:fixed;z-index:16;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 140%;display:flex;align-items:center;gap:12px;width:min(92vw,520px);box-sizing:border-box;padding:14px 14px 14px 18px;border-radius:14px;background:#061631;color:#fff;box-shadow:0 12px 40px #0013375c;transition:translate .5s cubic-bezier(.22,1,.36,1);word-break:keep-all}
+.nudge.in{translate:-50% 0}
+.nudge p{margin:0;flex:1;font-size:14px;line-height:1.45}
+.nudge b{display:block;font-size:15px}
+.nudge span{color:#b5c7e6}
+.nudge a{flex:none;padding:10px 14px;border-radius:10px;background:#fee500;color:#301b12;font-weight:800;text-decoration:none;white-space:nowrap}
+.nudge button{flex:none;border:0;background:none;color:#b5c7e6;font-size:22px;cursor:pointer;padding:0 4px}
+@media (max-width:600px){.nudge{left:12px;translate:0 140%;width:calc(100vw - 84px)}.nudge.in{translate:0 0}.nudge span{display:none}}
+@media (prefers-reduced-motion:reduce){.nudge{transition:none}}

@@ -114,8 +114,8 @@ export function detailPages() {
   <link rel="icon" href="/dolphin-120.png">
   <link rel="stylesheet" href="/hub.css?v=shared-nav-1">
   <link rel="stylesheet" href="/detail.css">
-  <link rel="stylesheet" href="/site-header.css?v=account-4">
-  <script src="/site-header.js?v=account-4" defer></script>
+  <link rel="stylesheet" href="/site-header.css?v=nav-5">
+  <script src="/site-header.js?v=nav-5" defer></script>
   <script defer src="/_vercel/insights/script.js"></script>
   ${hub ? '<script src="/hub.js?v=quick-nav-2" defer></script>' : ''}
   ${motion ? ['flagship/gsap.min','flagship/ScrollTrigger.min','flagship/Draggable.min','ocean-motion'].map(src=>'<script defer src="/'+src+'.js"></script>').join('\n  ') : ''}

@@ -295,7 +295,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   w.history.replaceState({},'','/?view=admin-home&notice=old')
   await login('staff')
   assert.match(text(),/IN ACTION · 현장 소식 게시/)
-  assert.match(text(),/강습 신청자 승인.*회원 코인 지급.*정기 트레이닝 참여 인원/)
+  assert.match(text(),/회원 코인 지급.*강습 신청자 승인.*정기 트레이닝 참여 인원/)
   assert.match(text(),/확정 · HOST [(]개설자[)], GUEST대기 · WAIT/)
   assert.equal((text().match(/HOST/g)||[]).length,1)
   await click('회원 코인 지급')

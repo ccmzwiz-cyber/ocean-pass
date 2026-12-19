@@ -34,12 +34,12 @@
   letter-spacing:-.025em; word-break:keep-all;
 }
 .site-bar {
-  display:grid; grid-template-columns:minmax(max-content,1fr) auto minmax(44px,1fr);
+  display:grid; grid-template-columns:minmax(44px,1fr) auto minmax(max-content,1fr);
   align-items:center; gap:8px; height:var(--bar); width:min(92%,1680px); margin-inline:auto;
 }
 .site-header a { color:inherit; text-decoration:none }
 .site-header .portal {
-  display:flex; align-items:center; justify-self:start; gap:9px; padding:9px 15px;
+  display:flex; align-items:center; justify-self:end; gap:9px; padding:9px 15px;
   border-radius:4px; background:#0956fc; color:white; font-size:15px; font-weight:800;
   line-height:1.2; white-space:nowrap;
 }
@@ -47,23 +47,23 @@
 .site-header .portal small { display:block; margin-top:3px; font:700 9px/1.3 Arial; color:inherit; letter-spacing:.13em }
 .site-header .site-brand { font-size:22px; font-weight:900; letter-spacing:-.05em; white-space:nowrap }
 .site-header .menu {
-  justify-self:end; display:grid; place-content:center; gap:6px; width:44px; height:44px;
+  justify-self:start; display:grid; place-content:center; gap:6px; width:44px; height:44px;
   padding:0; border:0; background:none; color:white; cursor:pointer;
 }
 .site-header .menu i { width:23px; height:2px; background:currentColor }
 .site-header .menu[aria-expanded=true] i:first-child { transform:translateY(4px) rotate(45deg) }
 .site-header .menu[aria-expanded=true] i:last-child { transform:translateY(-4px) rotate(-45deg) }
 .site-header #sections {
-  display:none; position:absolute; top:100%; right:4%; box-sizing:border-box;
+  display:none; position:absolute; top:100%; left:4%; box-sizing:border-box;
   width:min(92vw,380px); max-height:calc(100dvh - var(--bar)); margin:0; padding:8px 20px 16px;
   overflow:auto; overscroll-behavior:contain; background:#030b18;
   border:1px solid #ffffff2e; border-radius:0 0 8px 8px; font-size:14px; font-weight:700;
 }
 .site-header #sections.open { display:block }
-.site-header #sections { text-align:right }
-.site-header .site-account { display:flex; justify-content:flex-end; align-items:center; gap:16px; border-top:1px solid #ffffff26 }
+.site-header #sections { text-align:left }
+.site-header .site-account { display:flex; justify-content:flex-start; align-items:center; gap:16px; border-top:1px solid #ffffff26 }
 .site-account button { cursor:pointer; background:none; font:inherit; color:inherit; border:0; padding:11px 0 }
-.site-account [data-nickname] { color:#92d9ff; overflow-wrap:anywhere; max-width:70%; text-align:right }
+.site-account [data-nickname] { color:#92d9ff; overflow-wrap:anywhere; max-width:70%; text-align:left }
 .site-account [hidden] { display:none }
 .site-header #sections a { display:block; padding:11px 0; border-block-start:1px solid #ffffff26 }
 .site-header #sections > a:first-child { border:0 }
@@ -78,8 +78,14 @@
 .site-header .why-menu[open] summary::after { content:"−" }
 .site-header .why-menu summary small { display:block; margin-top:3px; color:#8fbaff; font:700 11px/1.35 Arial }
 .site-header .why-menu > div { padding:0 0 10px 8px }
+/* 펼친 하위 메뉴를 다른 항목과 구분 */
+.site-header .why-menu[open] { margin-inline:-12px; padding-inline:12px; background:#0b1d3a; border-inline-start:3px solid #66e4ff; border-radius:0 6px 6px 0 }
+.site-header .why-menu[open] summary { color:#66e4ff }
+.site-header .why-menu[open] > div { margin-inline-start:24px; padding:2px 0 10px 12px; border-inline-start:1px solid #ffffff33 }
+.site-header #sections .why-menu[open] > div a { padding:9px 0; font-weight:600; color:#dfe9fb; border-block-start-color:#ffffff14 }
+.site-header .why-menu[open] + * { border-block-start:1px solid #ffffff40 }
 .site-header .why-menu a small { margin-inline-start:4px; color:#b5c7e6; font:700 11px/1.35 Arial }
-.site-header .agency-menu { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:12px; border-block-start:1px solid #ffffff26 }
+.site-header .agency-menu { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:12px; border-block-start:1px solid #ffffff26 }
 .site-header .agency-menu b { color:#66e4ff }
 .site-header #sections .agency-menu a { border:0 }
 @media (min-width:1200px) and (max-width:1350px) { .site-header .site-brand { font-size:19px } }

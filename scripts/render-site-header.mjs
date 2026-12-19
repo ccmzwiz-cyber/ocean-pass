@@ -15,8 +15,8 @@ for (const file of sitePages) {
   const html = readFileSync(file, 'utf8')
   if (!block.test(html)) throw new Error(`Missing site header markers in ${file}`)
   writeFileSync(file, html.replace(block, () => `${start}\n${header}\n${end}`)
-    .replace(/href="\/site-header\.css(?:\?[^"]*)?"/, 'href="/site-header.css?v=account-4"')
-    .replace(/src="\/site-header\.js(?:\?[^"]*)?"/, 'src="/site-header.js?v=account-4"')
+    .replace(/href="\/site-header\.css(?:\?[^"]*)?"/, 'href="/site-header.css?v=nav-5"')
+    .replace(/src="\/site-header\.js(?:\?[^"]*)?"/, 'src="/site-header.js?v=nav-5"')
     .replace('<body>', '<body id="top">'))
 }
 

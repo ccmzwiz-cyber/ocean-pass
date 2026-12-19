@@ -18,7 +18,7 @@ function youtube(value) {
 
 export default function ActionPublisher({onPublished}) {
   const [busy,lock] = useState(false)
-  const [type,select] = useState('투어')
+  const [type,select] = useState('사진')
   const [message,set] = useState('')
   const [preview,setPreview] = useState('')
   useEffect(()=>()=>{if(preview) URL.revokeObjectURL(preview)},[preview])
@@ -56,7 +56,7 @@ export default function ActionPublisher({onPublished}) {
       if (error) throw error
       form.reset()
       setPreview('')
-      select('투어')
+      select('사진')
       set('공식 홈페이지에 게시했습니다.')
       onPublished?.()
     } catch {
@@ -67,7 +67,7 @@ export default function ActionPublisher({onPublished}) {
     <form onSubmit={post}>
       <fieldset disabled={busy}>
         <select aria-label="미디어 종류" value={type} onChange={e=>{select(e.target.value);setPreview('');set('')}}>
-          <option value="투어">투어 사진</option><option value="강습">강습 사진</option><option value="영상">영상 파일</option><option>YouTube</option>
+          <option value="사진">사진</option><option value="영상">영상 파일</option><option>YouTube</option>
         </select>
         <input name="title" placeholder="게시물 제목" aria-label="게시물 제목" maxLength={90} required/>
         {type==='YouTube' ? <input type="url" name="url" required placeholder="YouTube 링크" aria-label="YouTube 링크"/> :

@@ -116,7 +116,7 @@ test('Consultation, updated review, brand and linked policies are available', ()
   const doc = window.document
   assert.ok(doc.querySelector('#review-track + .review-controls'))
   assert.match(doc.querySelectorAll('blockquote')[4].textContent,/치얼업해주시니 더 용기가 납니다/)
-  assert.ok(doc.querySelector('.site-header .portal + .site-brand + .menu'))
+  assert.ok(doc.querySelector('.site-header .menu + .site-brand + .portal'))
   assert.equal(doc.querySelector('.site-brand').textContent,'THE OCEAN 51')
   assert.equal(doc.querySelector('.site-brand img'),null)
   assert.ok(doc.querySelector('footer .logo img[src="/dolphin-white.png"]'))

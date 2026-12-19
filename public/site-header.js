@@ -7,7 +7,10 @@
   const account = sections.querySelector('[data-site-login]')
   const loadAccount = () => import('/site-auth.js')
   // Visitors who only browse a page do not need the authentication SDK.
-  if (document.querySelector('#action-publisher')) loadAccount().catch(() => {})
+  // 포털이나 홈페이지에서 로그인한 방문자는 첫 화면에서 바로 계정 상태를 불러온다.
+  const signedIn = /(?:^|; )o51_auth=1/.test(document.cookie)
+  if (signedIn) account.textContent = '계정 확인 중'
+  if (signedIn || document.querySelector('#action-publisher')) loadAccount().catch(() => {})
 
   function showMenu(open) {
     if (open) loadAccount().catch(() => {})

@@ -1,0 +1,63 @@
+// 홈페이지 몰입 효과: 읽기 진행 막대, 스크롤 등장, 1회성 상담 안내.
+(() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const bar = document.createElement('div')
+  bar.className = 'read-progress'
+  bar.setAttribute('aria-hidden', 'true')
+  document.body.append(bar)
+  let ticking = false
+  const paint = () => {
+    const max = document.documentElement.scrollHeight - innerHeight
+    bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(scrollY / max, 1) : 0) + ')'
+    ticking = false
+  }
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(paint) } }, {passive: true})
+  paint()
+
+  if (!calm && 'IntersectionObserver' in window) {
+    const targets = document.querySelectorAll(
+      '#about :is(h2,h3,p,.line,.button), #courses :is(h2,h3,p,article,.card,li), #fees :is(h2,h3,p,.fee-actions), ' +
+      '#explore :is(h2,h3,p,a), #faq :is(h2,h3,details), #contact :is(h2,h3,p,a,.button)')
+    const seen = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting) return
+      entry.target.classList.add('in')
+      seen.unobserve(entry.target)
+    }), {rootMargin: '0px 0px -8% 0px'})
+    targets.forEach((el, i) => {
+      if (el.getBoundingClientRect().top < innerHeight) return
+      el.classList.add('rv')
+      el.style.transitionDelay = (i % 4) * 70 + 'ms'
+      seen.observe(el)
+    })
+  }
+
+  // 요금을 본 뒤 머무르거나(모바일) 창을 떠나려 할 때(PC) 한 번만 상담 안내.
+  const KEY = 'o51-nudge'
+  let shown = false
+  try { shown = sessionStorage.getItem(KEY) === '1' } catch { /* storage off */ }
+  function nudge() {
+    if (shown) return
+    shown = true
+    try { sessionStorage.setItem(KEY, '1') } catch { /* storage off */ }
+    const box = document.createElement('aside')
+    box.className = 'nudge'
+    box.setAttribute('role', 'status')
+    box.innerHTML = '<p><b>첫 다이빙, 혼자 고민하지 마세요.</b><span>강사가 일정·비용·준비물을 바로 알려드립니다.</span></p>' +
+      '<a href="https://pf.kakao.com/_jPddn/chat" target="_blank" rel="noopener noreferrer">카카오톡 상담</a>' +
+      '<button type="button" aria-label="안내 닫기">×</button>'
+    box.querySelector('button').onclick = () => box.remove()
+    document.body.append(box)
+    requestAnimationFrame(() => box.classList.add('in'))
+  }
+  const fees = document.getElementById('fees')
+  if (fees && 'IntersectionObserver' in window) {
+    let timer
+    new IntersectionObserver(([entry]) => {
+      clearTimeout(timer)
+      if (entry.isIntersecting) timer = setTimeout(nudge, 6000)
+    }, {threshold: .3}).observe(fees)
+  }
+  document.addEventListener('mouseout', e => {
+    if (!e.relatedTarget && e.clientY <= 0 && scrollY > innerHeight) nudge()
+  })
+})()
