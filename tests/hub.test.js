@@ -15,7 +15,7 @@ test('Hub uses the supplied six review photos, the company contacts and a 120px 
   const pages = [...doc.querySelectorAll('#review-track > figure.review-page')]
   assert.deepEqual(pages.map(card => {
     const image = card.querySelector('img')
-    assert.ok(card.querySelector('img + blockquote').textContent.trim())
+    assert.ok(card.querySelector('.slide-photo + blockquote').textContent.trim())
     const bytes = readFileSync('public' + image.src)
     assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [400,250])
     return image.src
@@ -63,6 +63,8 @@ test('Hub prices, final registration amounts and destinations agree with Ocean P
   assert.equal(doc.querySelector('.hero .horizon a:last-child').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees .schedule').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees h2').textContent,'코스 요금')
+  assert.deepEqual([...doc.querySelectorAll('#fees .rates > details')].map(item=>item.id),['freediving','scuba','hybrid'])
+  assert.equal(doc.querySelector('#fees .split').nextElementSibling.id,'finder')
   assert.equal(doc.querySelectorAll('.rates details[open]').length,0)
   assert.deepEqual([...doc.querySelectorAll('#freediving .agency img')].map(i=>i.src),['/aida.png','/padi.png'])
   assert.doesNotMatch(html,/2인 동반|1인 단독|[+]35,000원/)
@@ -79,7 +81,10 @@ test('Consultation, updated review, brand and linked policies are available', ()
   const doc = window.document
   assert.ok(doc.querySelector('#review-track + .review-controls'))
   assert.match(doc.querySelectorAll('blockquote')[4].textContent,/치얼업해주시니 더 용기가 납니다/)
-  assert.equal(doc.querySelectorAll('.logo img[src="/dolphin-white.png"]').length,2)
+  assert.equal(doc.querySelector('.home-header .bar').firstElementChild.className,'menu')
+  assert.equal(doc.querySelector('.home-header .logo').textContent,'THE OCEAN 51')
+  assert.equal(doc.querySelector('.home-header .logo img'),null)
+  assert.ok(doc.querySelector('footer .logo img[src="/dolphin-white.png"]'))
   const dialog = doc.getElementById(doc.querySelector('.actions .ghost + .consult').getAttribute('aria-controls'))
   assert.equal(dialog.querySelector('img').src,'/4125.png')
   assert.equal(dialog.querySelector('a').href,'https://pf.kakao.com/_jPddn')

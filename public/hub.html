@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#080f22">
   <link rel="icon" type="image/png" sizes="120x120" href="/dolphin-120.png">
   <link rel="preload" as="image" href="/flagship/blue.webp" fetchpriority="high">
-  <link rel="stylesheet" href="/hub.css">
+  <link rel="stylesheet" href="/hub.css?v=fees-nav-1">
   <script src="/hub.js" defer></script>
   <link rel="preload" href="/flagship/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <script defer src="/flagship/gsap.min.js"></script>
@@ -73,9 +73,10 @@
 </head>
 <body id="top" class="ocean">
   <a class="skip" href="#courses">코스로 바로 가기</a>
-  <header>
+  <header class="home-header">
     <div class="wrap bar">
-      <a href="#top" class="logo"><img src="/dolphin-white.png" width="56" height="30" alt="">THE OCEAN 51</a>
+      <button class="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="메뉴 열기"><i></i><i></i></button>
+      <a href="#top" class="logo">THE OCEAN 51</a>
       <nav id="sections" aria-label="주 메뉴">
         <details class="why-menu">
           <summary>WHY THE OCEAN 51?<small>당신의 한계가 달라지는 순간</small></summary>
@@ -103,7 +104,6 @@
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>
         <span>수강생 포털<small>OCEAN PASS</small></span>
       </a>
-      <button class="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="메뉴 열기"><i></i><i></i></button>
     </div>
   </header>
   <main>
@@ -197,7 +197,7 @@
         <div class="pools" id="pool-track">
           <div class="pool-card">
             <a class="pool-preview" href="/deepstation.html" aria-label="용인 딥스테이션 3D로 둘러보기">
-              <img src="/deepstation-view.jpg" width="1440" height="960" loading="lazy" alt="용인 딥스테이션 수중 단면">
+              <div class="slide-photo"><img src="/deepstation-view.jpg" width="1440" height="960" loading="lazy" alt="용인 딥스테이션 수중 단면"></div>
               <div class="pool-copy">
                 <small>YONGIN</small>
                 <h3>용인 딥스테이션</h3>
@@ -209,7 +209,7 @@
           </div>
           <div class="pool-card">
             <a class="pool-preview" href="/deepstation.html#osan" aria-label="오산 테마잠수풀 3D로 둘러보기">
-              <img src="/osan-view.jpg" width="1440" height="960" loading="lazy" alt="오산 테마잠수풀 수중 단면">
+              <div class="slide-photo"><img src="/osan-view.jpg" width="1440" height="960" loading="lazy" alt="오산 테마잠수풀 수중 단면"></div>
               <div class="pool-copy">
                 <small>OSAN · TSN</small>
                 <h3>오산 테마잠수풀</h3>
@@ -221,7 +221,7 @@
           </div>
           <div class="pool-card">
             <a class="pool-preview" href="/deepstation.html#suwon" aria-label="수원 스포츠아일랜드 3D로 둘러보기">
-              <img src="/suwon-view.jpg" width="1440" height="960" loading="lazy" alt="수원 스포츠아일랜드 수중 단면">
+              <div class="slide-photo"><img src="/suwon-view.jpg" width="1440" height="960" loading="lazy" alt="수원 스포츠아일랜드 수중 단면"></div>
               <div class="pool-copy">
                 <small>SUWON</small>
                 <h3>수원 스포츠아일랜드</h3>
@@ -237,34 +237,6 @@
     </section>
 
     <section class="wrap section" id="fees">
-      <form id="finder" aria-label="강습비 미리 계산하기" hidden>
-        <label>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q2.5 3 5 0t5 0 5 0 5 0M2 13q2.5 3 5 0t5 0 5 0 5 0M2 18q2.5 3 5 0t5 0 5 0 5 0"/></svg>
-          <span>다이빙 종목</span>
-          <select name="discipline">
-            <option value="freediving" data-guide="/freediving.html">프리다이빙</option>
-            <option value="scuba" data-guide="/scuba.html">스쿠버다이빙</option>
-            <option value="hybrid" data-guide="/blue-hybrid.html">블루 하이브리드</option>
-          </select>
-        </label>
-        <label>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
-          <span>희망 과정</span>
-          <select name="course"></select>
-        </label>
-        <label>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 0 1 14 0M16 5a3 3 0 0 1 0 6m2 4q4 1 4 5"/></svg>
-          <span>등록 인원</span>
-          <select name="people">
-            <option value="2">2인 이상 등록</option>
-            <option value="1">1:1 개인 강습 등록</option>
-          </select>
-        </label>
-        <button type="submit" class="button" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          강습비 확인
-        </button>
-      </form>
       <div class="split">
       <div>
         <p class="eyebrow">COURSES &amp; PRICES</p>
@@ -320,6 +292,34 @@
         </details>
       </div>
       </div>
+      <form id="finder" aria-label="강습비 미리 계산하기" hidden>
+        <label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q2.5 3 5 0t5 0 5 0 5 0M2 13q2.5 3 5 0t5 0 5 0 5 0M2 18q2.5 3 5 0t5 0 5 0 5 0"/></svg>
+          <span>다이빙 종목</span>
+          <select name="discipline">
+            <option value="freediving" data-guide="/freediving.html">프리다이빙</option>
+            <option value="scuba" data-guide="/scuba.html">스쿠버다이빙</option>
+            <option value="hybrid" data-guide="/blue-hybrid.html">블루 하이브리드</option>
+          </select>
+        </label>
+        <label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+          <span>희망 과정</span>
+          <select name="course"></select>
+        </label>
+        <label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 0 1 14 0M16 5a3 3 0 0 1 0 6m2 4q4 1 4 5"/></svg>
+          <span>등록 인원</span>
+          <select name="people">
+            <option value="2">2인 이상 등록</option>
+            <option value="1">1:1 개인 강습 등록</option>
+          </select>
+        </label>
+        <button type="submit" class="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          강습비 확인
+        </button>
+      </form>
     </section>
     <section id="explore" aria-labelledby="explore-title">
       <div class="wrap course-head">
@@ -510,27 +510,27 @@
       </div>
       <div id="review-track" role="group" aria-label="수강 후기 좌우로 넘기기">
         <figure tabindex="0" class="review-page" aria-label="후기 1 / 6">
-          <img src="/reviews/6.png" width="400" height="250" alt="수영장 수심 표시 앞에서 팔을 든 다이버" loading="lazy">
+          <div class="slide-photo"><img src="/reviews/6.png" width="400" height="250" alt="수영장 수심 표시 앞에서 팔을 든 다이버" loading="lazy"></div>
           <blockquote>아이와 처음 접해보는 경험이었는데 친절하시고 차근차근 가르쳐주셔서 즐겁에 배울 수 있었습니다! 필리핀 여행을 앞두고 배웠는데, 안배우고 갔으면 여행의 깊이가 많이 달랐을 것 같아요:) 강습일정도 편한 때 맞춰주셔서 쾌적하게 배웠습니다~</blockquote>
         </figure>
         <figure tabindex="0" class="review-page" aria-label="후기 2 / 6">
-          <img src="/reviews/3.png" width="400" height="250" alt="팔을 앞으로 뻗고 나란히 잠영하는 두 사람" loading="lazy">
+          <div class="slide-photo"><img src="/reviews/3.png" width="400" height="250" alt="팔을 앞으로 뻗고 나란히 잠영하는 두 사람" loading="lazy"></div>
           <blockquote>풀장 3회 중 1회를 수업 받았습니다. 강사님이 굉장히 친절하십니다. 수업도 자세하고 재밌게 설명해주시는게 노련하시다 느꼈어요! 영상으로 찍어주시니 자세나 고쳐야 될 습관 같은게 잘 보입니다:) 앞으로 남은 2회 수업 잘 받아서 자격증 꼭 따겠습니다~!</blockquote>
         </figure>
         <figure tabindex="0" class="review-page" aria-label="후기 3 / 6">
-          <img src="/reviews/2.png" width="400" height="250" alt="흰색 핀을 착용하고 수면 아래를 헤엄치는 프리다이버" loading="lazy">
+          <div class="slide-photo"><img src="/reviews/2.png" width="400" height="250" alt="흰색 핀을 착용하고 수면 아래를 헤엄치는 프리다이버" loading="lazy"></div>
           <blockquote>친절하시고 차분히 설명해 주셔서 만족합니다. 아들이랑 같이 수업듣는데 고쳐야 할 부분 잘 짚어주세요. 영상찍어 설명해 주시니 이해가 쏙쏙 됩니다. 수업 첫날 영상인데 가족들이 오호~놀라네요.</blockquote>
         </figure>
         <figure tabindex="0" class="review-page" aria-label="후기 4 / 6">
-          <img src="/reviews/5.png" width="400" height="250" alt="수중에서 손으로 브이를 그리는 스쿠버다이버" loading="lazy">
+          <div class="slide-photo"><img src="/reviews/5.png" width="400" height="250" alt="수중에서 손으로 브이를 그리는 스쿠버다이버" loading="lazy"></div>
           <blockquote>1대1로 진행되었고 친절히 잘 알려주셨어요 추가비용 없어요. 설명도 자세히 해주셔서 넘 재미있는시간이였어요 물에대한 공포는 싹 날아갔어요 ㅎ</blockquote>
         </figure>
         <figure tabindex="0" class="review-page" aria-label="후기 5 / 6">
-          <img src="/reviews/7.png" width="400" height="250" alt="수직 잠수풀 위로 헤엄치는 프리다이버" loading="lazy">
+          <div class="slide-photo"><img src="/reviews/7.png" width="400" height="250" alt="수직 잠수풀 위로 헤엄치는 프리다이버" loading="lazy"></div>
           <blockquote>친절한 강사님과 함께 재밌는 다이빙! 비수가 풀장에 사람도 적어서 쾌적하게 수업하고 있어요~ 역시 다이빙은 비수기에 배우는게 😋👍 처음엔 좀 걱정되고 하면서 막막할때도 있지만 강사님이 가르쳐주시는대로만 하면 안되던 것도 되는 마법✨ 치얼업해주시니 더 용기가 납니다 감사해요^^ 남은 세션도 화이팅!!🔥💪🏻</blockquote>
         </figure>
         <figure tabindex="0" class="review-page" aria-label="후기 6 / 6">
-          <img src="/reviews/8.png" width="400" height="250" alt="잠수풀 벽화 앞에 떠 있는 다이버" loading="lazy">
+          <div class="slide-photo"><img src="/reviews/8.png" width="400" height="250" alt="잠수풀 벽화 앞에 떠 있는 다이버" loading="lazy"></div>
           <blockquote>강습 내용 설명 잘해주시고 친절하십니다 너무 재미있게 프리다이빙 즐기고 있습니다 ^^</blockquote>
         </figure>
       </div>
