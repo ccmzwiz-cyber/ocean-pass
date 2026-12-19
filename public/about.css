@@ -20,12 +20,6 @@ h3{margin-top:32px;font-size:clamp(20px,1.8vw,30px);line-height:1.4}
 footer strong{display:block;font:400 12vw/1.2 var(--display);margin:16px 0 30px}
 footer div{display:flex;justify-content:center;gap:12px}
 footer a:last-child{background:#183360}
-@media(max-width:1199px){
- header nav{display:flex;background:var(--sea);padding:0 4%;justify-content:space-evenly;font-size:12px}
- header nav a{padding:9px 0;border:none}
- main{padding-top:calc(var(--bar) + 40px)}
- :root{scroll-padding-top:calc(var(--bar) + 44px)}
-}
 @media(max-width:800px){
  .chapter{grid-template-columns:1fr;gap:34px}
  .story-cover .wrap{min-height:0;padding-block:62vw 52px}

@@ -1,36 +1,3 @@
-const header = document.querySelector('header')
-const menu = document.querySelector('.menu')
-const sections = document.querySelector('#sections')
-const menus = [...sections.querySelectorAll('details')]
-
-function updateHeader() {
-  header.classList.toggle('solid', window.scrollY > 24)
-}
-updateHeader()
-window.addEventListener('scroll', updateHeader, {passive:true})
-
-function showMenu(open) {
-  menu.setAttribute('aria-expanded', String(open))
-  menu.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기')
-  sections.classList.toggle('open', open)
-}
-menu.addEventListener('click', () => showMenu(!sections.classList.contains('open')))
-document.addEventListener('click', event => {
-  for (const entry of menus) if (!entry.contains(event.target) || event.target.closest('a')) entry.open = false
-  if (!menu.contains(event.target) && !event.target.closest('#sections summary')) showMenu(false)
-})
-document.addEventListener('keydown', event => {
-  const brand = menus.find(entry => entry.open)
-  if (event.key === 'Escape' && brand) {
-    brand.open = false
-    brand.querySelector('summary').focus()
-    return
-  }
-  if (event.key === 'Escape' && sections.classList.contains('open')) {
-    showMenu(false)
-    menu.focus()
-  }
-})
 function openRate() {
   const target = document.getElementById(location.hash.slice(1))
   if (target?.matches('.rates details')) target.open = true
@@ -107,9 +74,3 @@ function syncPoolDots() {
 poolTrack.addEventListener('scroll', syncPoolDots, {passive:true})
 window.addEventListener('resize', syncPoolDots)
 syncPoolDots()
-
-const login = document.querySelector('#login-choice')
-sections.querySelector('[aria-controls="login-choice"]').addEventListener('click', e=>{
-  if (login.showModal) {e.preventDefault();login.showModal()}
-})
-login.addEventListener('click', e=>{if (e.target===login) login.close()})

@@ -6,10 +6,40 @@ import {readFileSync} from 'node:fs'
 import {JSDOM} from 'jsdom'
 
 const html = readFileSync('public/hub.html', 'utf8')
+test('Site header and menu work from all public pages and direct detail links', () => {
+  const names = ['hub', 'about', 'freediving', 'scuba', 'blue-hybrid', 'kids-diving',
+    'aida', 'padi', 'dive-tours', 'privacy-policy', 'terms']
+  const paths = names.map(name => `public/${name}.html`).concat(['in-action.html', 'deepstation.html'])
+  const template = readFileSync('scripts/site-header.html', 'utf8').replaceAll('\r\n', '\n').trim()
+  for (const path of paths) {
+    const markup = readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+    assert.ok(markup.includes(`<!-- site-header:start -->\n${template}\n<!-- site-header:end -->`), path)
+    const {window} = new JSDOM(markup, {
+      url: 'https://ocean-51.com/' + path.replace('public/', '') + '#story',
+      runScripts: 'outside-only'
+    })
+    try {
+      window.eval(readFileSync('public/site-header.js','utf8'))
+      const doc = window.document
+      const menu = doc.querySelector('.site-header .menu')
+      const nav = doc.getElementById(menu.getAttribute('aria-controls'))
+      assert.equal(doc.querySelector('.site-brand').href, 'https://ocean-51.com/')
+      assert.equal(nav.querySelector('a[href="/#fees"]').href, 'https://ocean-51.com/#fees')
+      menu.click()
+      assert.equal(menu.getAttribute('aria-expanded'), 'true')
+      assert.ok(nav.classList.contains('open'))
+      window.document.dispatchEvent(new window.KeyboardEvent('keydown', {key:'Escape'}))
+      assert.equal(doc.activeElement, menu)
+      assert.ok(!nav.classList.contains('open'))
+    } finally { window.close() }
+  }
+})
+
 test('Hub uses the supplied six review photos, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
-  assert.equal(doc.querySelector('main section:nth-of-type(2)').id, 'courses')
-  assert.ok(doc.querySelector('#courses + #about'))
+  assert.ok(doc.querySelector('#about + #locations + #courses + #fees'))
+  assert.equal(doc.querySelector('.agency-heading h3').textContent, '디오션51 강습 협회')
+  assert.equal(doc.querySelector('.agency-heading p').textContent, '선호하시는 라이선스 취득이 가능합니다.')
   assert.ok(doc.querySelector('#reviews + #faq + #why + #contact'))
   assert.equal(doc.querySelector('#contact h2').textContent,'지금 다이빙을시작하세요.')
   const pages = [...doc.querySelectorAll('#review-track > figure.review-page')]
@@ -59,7 +89,7 @@ test('Hub prices, final registration amounts and destinations agree with Ocean P
   assert.equal(doc.querySelector('#fd-advanced td').textContent,'385,000원')
   for (const link of doc.querySelectorAll('a[href^="#"]')) assert.ok(doc.getElementById(link.hash.slice(1)))
   for (const link of doc.querySelectorAll('#contact nav a')) assert.ok(app.includes(link.href))
-  assert.equal(doc.querySelector('.book').href,'https://pass.ocean-51.com/')
+  assert.equal(doc.querySelector('.site-header .portal').href,'https://pass.ocean-51.com/')
   assert.equal(doc.querySelector('.hero .horizon a:last-child').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees .schedule').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees h2').textContent,'코스 요금')
@@ -81,9 +111,9 @@ test('Consultation, updated review, brand and linked policies are available', ()
   const doc = window.document
   assert.ok(doc.querySelector('#review-track + .review-controls'))
   assert.match(doc.querySelectorAll('blockquote')[4].textContent,/치얼업해주시니 더 용기가 납니다/)
-  assert.equal(doc.querySelector('.home-header .bar').firstElementChild.className,'menu')
-  assert.equal(doc.querySelector('.home-header .logo').textContent,'THE OCEAN 51')
-  assert.equal(doc.querySelector('.home-header .logo img'),null)
+  assert.ok(doc.querySelector('.site-header .portal + .site-brand + .menu'))
+  assert.equal(doc.querySelector('.site-brand').textContent,'THE OCEAN 51')
+  assert.equal(doc.querySelector('.site-brand img'),null)
   assert.ok(doc.querySelector('footer .logo img[src="/dolphin-white.png"]'))
   const dialog = doc.getElementById(doc.querySelector('.actions .ghost + .consult').getAttribute('aria-controls'))
   assert.equal(dialog.querySelector('img').src,'/4125.png')
@@ -140,6 +170,7 @@ test('Hub menu, course shortcuts and no-motion fallback', () => {
   const doc = window.document
   try {
     window.matchMedia = query => ({matches:query.includes("reduced-motion"),addEventListener(){}})
+    window.eval(readFileSync('public/site-header.js','utf8'))
     window.eval(readFileSync('public/hub.js','utf8'))
     window.eval(readFileSync('public/consult.js','utf8'))
     const dialog = doc.querySelector('#consult-dialog')
@@ -246,7 +277,7 @@ test('Reviews and journey panels share a horizontal rail, including wrap and key
 test('Brand anchors, master fees and tour destinations',()=>{
   const doc=new JSDOM(html).window.document
   const about=new JSDOM(readFileSync('public/about.html','utf8')).window.document
-  for(const a of doc.querySelectorAll('.why-menu:not(.course-menu) a')) assert.ok(about.getElementById(a.href.split('#')[1]))
+  for(const a of doc.querySelectorAll('#sections a[href^="/about.html#"]')) assert.ok(about.getElementById(a.href.split('#')[1]))
   assert.ok(!doc.getElementById('tours'))
   assert.ok(doc.querySelector('header a[href="/dive-tours.html"]'))
   assert.match(readFileSync('public/dive-tours.html','utf8'), /pass.ocean-51.com\/tours/)
@@ -269,7 +300,7 @@ test('Training pools link to the independent 3D view and back',()=>{
   }
   assert.ok(!html.includes('.glb'))
   const viewer=new JSDOM(readFileSync('deepstation.html','utf8')).window.document
-  assert.equal(viewer.querySelector('header a').href,'/#locations')
+  assert.equal(viewer.querySelector('main header a').href,'/#locations')
 })
 
 test('All three facilities have valid independent GLBs and depth metadata',async()=>{

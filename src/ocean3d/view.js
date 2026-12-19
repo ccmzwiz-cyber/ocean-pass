@@ -139,13 +139,13 @@ async function build(){
  const pool=facilities[id]
  picker.value=id
  document.title=id==='deepstation'?defaultTitle:pool.city+' '+pool.name+' 3D 보기 | 디오션51'
- document.querySelector('h1').textContent=pool.name
- document.querySelector('header p').textContent='경기도 '+pool.city+'시 · '+(id==='osan'?'TSN':'실내 다이빙풀')
- document.querySelector('aside').textContent=id==='osan'?'모형 수심':'최대 수심'
+ box.querySelector('h1').textContent=pool.name
+ box.querySelector('header p').textContent='경기도 '+pool.city+'시 · '+(id==='osan'?'TSN':'실내 다이빙풀')
+ box.querySelector('aside').textContent=id==='osan'?'모형 수심':'최대 수심'
  const value=document.createElement('b')
  value.textContent=pool.depth+' m'
- document.querySelector('aside').append(value)
- document.querySelector('footer small').textContent=pool.note
+ box.querySelector('aside').append(value)
+ box.querySelector('footer small').textContent=pool.note
  box.classList.remove('static')
  status.hidden=false
  status.textContent='수중 공간을 불러오는 중…'
@@ -213,13 +213,13 @@ async function build(){
  orbit.addEventListener('change',()=>dirty=true)
  orbit.addEventListener('start',()=>{held=true;tween=null;orbit.autoRotate=false})
  orbit.addEventListener('end',()=>{held=false;until=performance.now()+4800})
- document.querySelector('button').onclick=()=>reset()
+ box.querySelector('button').onclick=()=>reset()
  const labels=pool.labels
- const svg=document.querySelector('svg')
+ const svg=box.querySelector('svg')
  const items=labels.map(([depth,x,z,title],i)=>{
    let label=document.createElement('div')
    label.innerHTML=depth+' <i>m</i><small>'+title+'</small>'
-   document.querySelector('article').append(label)
+   box.querySelector('article').append(label)
    let path=document.createElementNS(svg.namespaceURI,'path')
    path.setAttribute('stroke','#81dfff99');path.setAttribute('fill','none')
    svg.append(path)
@@ -275,13 +275,13 @@ async function build(){
    removeEventListener('resize',resize)
    cancelAnimationFrame(raf)
    orbit.dispose()
-   document.querySelector('button').onclick=null
+   box.querySelector('button').onclick=null
    disposeScene(scene)
    gpu.renderLists.dispose()
    gpu.clear()
    canvas.remove()
    svg.replaceChildren()
-   document.querySelector('article').replaceChildren()
+   box.querySelector('article').replaceChildren()
    release=null
  }
  resize();status.hidden=true;sync()
