@@ -2,10 +2,11 @@ import {disconnectDevice} from './lib/push'
 import PushSettings from './PushSettings'
 import ActionPublisher from './ActionPublisher'
 import AuthPanel from './AuthPanel'
+import {finishGoogleRedirect} from './lib/googleIdentity'
 import {courses,levelPairs,comparisonNote} from './courseCatalog';
 import {TourPhoto, TourPhotoField} from './TourPhoto';
 import {formatTourOpenRange} from './utils/ocean51Helpers';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { restoreSpecialties } from './utils/specialties';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import {
@@ -292,6 +293,7 @@ if (expired) window.history.replaceState(null,'',window.location.pathname)
 
 export default function App() {
   const [recover,setRecover]=useState(false)
+  const [googleError,setGoogleError]=useState(false)
 
   const [user, setUser] = useState(isSupabaseConfigured ? undefined : null);
   useEffect(() => {
@@ -301,10 +303,14 @@ export default function App() {
       if (event==='SIGNED_OUT') setRecover(false)
       setUser(session?.user?.email_confirmed_at ? session.user : null);
     });
+    finishGoogleRedirect().catch(() => {
+      try { sessionStorage.removeItem(lessonReturnKey) } catch { /* Storage disabled. */ }
+      setGoogleError(true)
+    })
     return () => data.subscription.unsubscribe();
   }, []);
   if (recover && user) return <main className="reset-shell"><AuthPanel initial="reset" finish={()=>setRecover(false)}/></main>
-  return <OceanApp key={user?.id ?? 'guest'} authUser={user} />;
+  return <OceanApp key={user?.id ?? 'guest'} authUser={user} googleError={googleError} />;
 }
 
 const navPaths = {
@@ -314,7 +320,7 @@ const navPaths = {
   tours:'M3 11 12 8 21 11 18 18H6ZM7 9V4H17V9M3 21H21',
   logbook:'M5 3H20V21H5ZM2 7H8M2 12H8M2 17H8M12 8H17M12 12H17'
 }
-function OceanApp({authUser}) {
+function OceanApp({authUser,googleError}) {
   const [ocean,setOcean]=useState(()=>{
     try {return localStorage.getItem('o51-theme')==='ocean'} catch {return false}
   })
@@ -747,22 +753,30 @@ function OceanApp({authUser}) {
     }
   },[notice])
   const detail=notice && allBookings.find(b=>b.id===notice.id && b.authUserId===userId)
+  const prepareGoogleSignIn = useCallback(() => {
+    try {
+      if (tab === 'pass') sessionStorage.setItem(lessonReturnKey, String(Date.now() + 600000))
+      else sessionStorage.removeItem(lessonReturnKey)
+    } catch { /* Login still works if storage is blocked. */ }
+    return () => {
+      try { sessionStorage.removeItem(lessonReturnKey) } catch { /* Storage disabled. */ }
+    }
+  }, [tab])
   const handleGoogleAuthClick = action(async (e) => {
     popBbyong('bbyong', e, 'google-auth-btn');
     if (!isSupabaseConfigured || !supabase) {
       setGuestNotice('Supabase 환경 변수를 확인해 주세요.');
       return;
     }
-    // Keep the approved OAuth callback at / and resume sign-up in this tab.
-    try {
-      if (tab === 'pass') window.sessionStorage.setItem(lessonReturnKey, String(Date.now() + 600000));
-      else window.sessionStorage.removeItem(lessonReturnKey);
-    } catch { /* Login still works if storage is blocked. */ }
+    const clearReturn = prepareGoogleSignIn()
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin + '/' }
     });
-    if (error) setGuestNotice(`Google 로그인 오류: ${error.message}`);
+    if (error) {
+      clearReturn()
+      setGuestNotice('Google 로그인에 실패했습니다. 다시 시도해 주세요.')
+    }
   }, false);
 
   const handleLogoutClick = action(async (e) => {
@@ -1931,7 +1945,7 @@ function OceanApp({authUser}) {
                   ) : authLoading ? (
                     <div className="text-[11px] text-slate-400 text-center py-1">인증 상태 확인 중...</div>
                   ) : (
-                    <AuthPanel initial={loginAction.has('signup')?'signup':'login'} google={handleGoogleAuthClick} expired={expired}/>
+                    modal !== 'loginRequired' && <AuthPanel initial={loginAction.has('signup')?'signup':'login'} google={handleGoogleAuthClick} prepareGoogle={prepareGoogleSignIn} expired={expired} googleError={googleError}/>
                   )}
                   <button
                     type="button"
@@ -3180,7 +3194,7 @@ function OceanApp({authUser}) {
                   <p className="text-xs text-slate-200 leading-relaxed">
                     회원 가입 후 이용이 가능합니다.
                   </p>
-                  <AuthPanel google={handleGoogleAuthClick}/>
+                  <AuthPanel google={handleGoogleAuthClick} prepareGoogle={prepareGoogleSignIn}/>
                   <button type="button" onClick={() => setModal(null)} className="w-full py-1.5 text-xs text-slate-400">
                     닫기
                   </button>

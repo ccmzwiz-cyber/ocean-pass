@@ -14,7 +14,11 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; img-src 'self' data: https:; media-src 'self' https://*.supabase.co; connect-src 'self' https://accounts.google.com/gsi/ https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin-allow-popups"
         }
       ]
     }
@@ -67,7 +71,7 @@
       "destination": "/hub.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/google-redirect$).*)",
       "missing": [{ "type": "host", "value": "ocean-51.com" }],
       "destination": "/pass.html"
     }

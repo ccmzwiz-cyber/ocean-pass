@@ -1,5 +1,7 @@
 import {useState} from 'react'
 import {supabase} from './lib/supabase'
+import {useGoogleIdentity} from './lib/googleIdentity'
+import GoogleSignIn from './GoogleSignIn'
 
 const returnTo='https://pass.ocean-51.com/'
 const labels={login:'로그인',signup:'회원가입',forgot:'재설정 메일 받기',reset:'비밀번호 변경',resend:'인증 메일 재발송'}
@@ -16,9 +18,10 @@ function failure(error) {
   return '요청을 처리하지 못했습니다. 네트워크와 입력 내용을 확인하고 다시 시도하세요.'
 }
 
-export default function AuthPanel({google,initial='login',finish,expired}) {
+export default function AuthPanel({google,prepareGoogle,initial='login',finish,expired,googleError}) {
   const [mode,setMode]=useState(initial)
   const [busy,setBusy]=useState(false)
+  const [googlePending,setGooglePending]=useState(false)
   const [show,toggle]=useState(false)
   const [email,setEmail]=useState('')
   const [message,setMessage]=useState(expired?'링크가 만료되었거나 이미 사용되었습니다. 인증 또는 비밀번호 재설정 메일을 다시 요청하세요.':'')
@@ -31,7 +34,7 @@ export default function AuthPanel({google,initial='login',finish,expired}) {
   }
   async function submit(e){
     e.preventDefault()
-    if (busy) return
+    if (busy || googlePending) return
     const values=new FormData(e.currentTarget)
     const address=email.trim()
     const secret=values.get('password')
@@ -70,7 +73,7 @@ export default function AuthPanel({google,initial='login',finish,expired}) {
       <div><strong>OCEAN PASS</strong><p>THE OCEAN 51</p></div>
     </div>
     <form onSubmit={submit}>
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || googlePending}>
         {!reset && <label>이메일<input type="email" autoComplete="username" required maxLength={254} placeholder="name@example.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
         {password && <div key={mode}>
           <label>{reset?'새 비밀번호':'비밀번호'}
@@ -86,8 +89,10 @@ export default function AuthPanel({google,initial='login',finish,expired}) {
           {Object.entries({login:'로그인',signup:'회원가입',forgot:'비밀번호 찾기',resend:'인증 메일 재발송'}).filter(([k])=>k!==mode).map(([k,title])=>
             <button key={k} type="button" onClick={()=>change(k)}>{title}</button>)}
         </div>
-        <button className="auth-google" type="button" onClick={google}><span aria-hidden="true">G</span> Google로 계속하기</button></>}
+        {!useGoogleIdentity && <button className="auth-google" type="button" onClick={google}><span aria-hidden="true">G</span> Google로 계속하기</button>}</>}
       </fieldset>
     </form>
+    {!reset && googleError && <p role="status">Google 로그인에 실패했습니다. 다시 시도해 주세요.</p>}
+    {!reset && useGoogleIdentity && <GoogleSignIn disabled={busy || googlePending} prepare={prepareGoogle} onPending={setGooglePending}/>}
   </section>
 }

@@ -76,6 +76,9 @@
 .auth-submit{background:#155bf5;color:white}
 .auth-panel .auth-google{background:white;color:#081932}
 .auth-google span{color:#155bf5;margin-right:8px}
+.google-sign-in{margin-top:12px;min-height:44px}
+.google-sign-in [role=status]{margin-bottom:8px}
+.google-retry{border:1px solid #435c7b;border-radius:8px;padding:8px 12px}
 .auth-actions{display:flex;justify-content:space-between;gap:3px 6px;flex-wrap:wrap;font-size:12px;color:#d5e7ff}
 .auth-actions button{padding:5px 0}
 .auth-panel .agree{grid-template-columns:auto 1fr;align-items:start;gap:10px;font-size:13px}

@@ -111,7 +111,10 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
     name:'test-client',enforce:'pre',
     resolveId(id){if(id.endsWith('/supabase'))return '\0fakeClient'},
     load(id){if(id==='\0fakeClient')return 'export const isSupabaseConfigured=true;export const supabase=window.mockClient'}
-  }],define:{'process.env.NODE_ENV':'"production"'},build:{write:false,minify:false,lib:{entry:'src/main.jsx',formats:['iife'],name:'Ocean'}}})
+  }],define:{
+    'process.env.NODE_ENV':'"production"',
+    'import.meta.env.VITE_GOOGLE_AUTH_MODE':'"legacy"'
+  },build:{write:false,minify:false,lib:{entry:'src/main.jsx',formats:['iife'],name:'Ocean'}}})
   w.eval(bundle[0].output.find(f=>f.type==='chunk').code)
   const tick=()=>new Promise(r=>setTimeout(r,60))
   const text=()=>d.body.textContent
