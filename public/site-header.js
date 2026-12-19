@@ -39,6 +39,13 @@
     }
   })
 
+  sections.querySelector('[data-nickname]').addEventListener('click', async () => {
+    showMenu(false)
+    menu.focus()
+    const auth = await loadAccount()
+    await auth.editNickname()
+  })
+
   account.addEventListener('click', async () => {
     const logout = account.hasAttribute('data-logout')
     showMenu(false)

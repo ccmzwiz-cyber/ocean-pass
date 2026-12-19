@@ -33,13 +33,19 @@ test('Site login stays in place and IN ACTION checks staff permissions before sh
     },
     rpc:async name=>{assert.equal(name,'is_ocean51_admin');return {data:staff}},
     storage:{from(bucket){assert.equal(bucket,'o51-action');return {upload:async path=>{uploaded=path;return {}}}}},
-    from(table){assert.equal(table,'o51_action');return {insert:async row=>{posted=row;return {}}}}
+    from(table){
+      if(table==='members') return {
+        select(){return this},
+        eq(key,id){assert.equal(key,'auth_user_id');assert.ok(id);return this},
+        maybeSingle:async()=>({data:{nickname:'테스트 다이버'}})
+      }
+      assert.equal(table,'o51_action');return {insert:async row=>{posted=row;return {}}}}
   }
   const [bundle]=await build({
     configFile:false,logLevel:'silent',plugins:[react(),{
       name:'fake-public-client', enforce:'pre',
       resolveId(id){if(id.endsWith('/supabase'))return '\0fake'},
-      load(id){if(id==='\0fake')return 'export const supabase=window.mock'}
+      load(id){if(id==='\0fake')return 'export const isSupabaseConfigured=true; export const supabase=window.mock'}
     }],
     define:{'import.meta.env.VITE_GOOGLE_AUTH_MODE':'"gis"','process.env.NODE_ENV':'"production"'},
     build:{write:false,lib:{entry:'site-auth.js',name:'SiteAccount',formats:['iife']}}
@@ -65,6 +71,11 @@ test('Site login stays in place and IN ACTION checks staff permissions before sh
   assert.equal(d.querySelector('[data-site-login]').textContent,'로그아웃')
   await pause(20)
   assert.equal(publisher.childElementCount,0)
+  assert.equal(d.querySelector('[data-nickname]').textContent,'테스트 다이버')
+  await site.editNickname()
+  await until(()=>d.querySelector('[name=nickname]'))
+  assert.equal(d.querySelector('[name=nickname]').value,'테스트 다이버')
+  d.querySelector('dialog').close()
   await site.handleAccount(true)
   google=null
   await site.handleAccount(false)

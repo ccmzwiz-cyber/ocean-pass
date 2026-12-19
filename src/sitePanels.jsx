@@ -1,3 +1,4 @@
+import Nickname from './SiteNickname'
 import {createRoot} from 'react-dom/client'
 import AuthPanel from './AuthPanel'
 import ActionPublisher from './ActionPublisher'
@@ -7,15 +8,15 @@ import './sitePanels.css'
 // The public site uses the GIS popup callback and stays on this document.
 const prepareGoogle = () => () => {}
 
-export function openLogin() {
+function openDialog(label, content) {
   const dialog = document.createElement('dialog')
   dialog.className = 'site-auth'
-  dialog.setAttribute('aria-label','디오션51 로그인 및 회원가입')
+  dialog.setAttribute('aria-label',label)
   document.body.append(dialog)
   const root = createRoot(dialog)
   root.render(<>
-    <button type="button" className="site-close" aria-label="로그인 창 닫기" onClick={()=>dialog.close()}>×</button>
-    <AuthPanel site prepareGoogle={prepareGoogle}/>
+    <button type="button" className="site-close" aria-label={label + " 닫기"} onClick={()=>dialog.close()}>×</button>
+    {content}
   </>)
   dialog.onclick = event => {
     if (event.target !== dialog) return
@@ -27,6 +28,16 @@ export function openLogin() {
     dialog.remove()
   }
   dialog.showModal()
+  return dialog
+}
+
+export function openLogin() {
+  return openDialog('디오션51 로그인 및 회원가입', <AuthPanel site prepareGoogle={prepareGoogle}/>)
+}
+
+export function openNickname(user,name,onSaved) {
+  const done = value => { onSaved(value); dialog.close() }
+  const dialog = openDialog('닉네임 설정', <Nickname user={user} name={name} done={done}/>)
   return dialog
 }
 

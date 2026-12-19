@@ -1,6 +1,7 @@
 import {supabase} from './src/lib/supabase'
 
 const button = document.querySelector('[data-site-login]')
+const nickname = document.querySelector('[data-nickname]')
 const publisher = document.getElementById('action-publisher')
 let dialog, unmountPublisher, generation = 0
 const panels = () => import('./src/sitePanels.jsx')
@@ -40,7 +41,31 @@ function clearPublisher() {
   publisher.replaceChildren()
 }
 
-let currentId
+let currentId, currentUser, nicknameDialog, currentName
+
+function showNickname(name) {
+  currentName = name || ''
+  nickname.textContent = currentName || '닉네임 설정'
+  nickname.title = name ? '닉네임 변경' : '닉네임 설정'
+}
+
+async function refreshNickname(id) {
+  try {
+    const {data,error} = await supabase.from('members').select('nickname').eq('auth_user_id',id).maybeSingle()
+    if (!error && currentId === id) showNickname(data?.nickname)
+  } catch { /* Keep nickname settings accessible if the read fails. */ }
+}
+
+export async function editNickname() {
+  const id = currentId
+  if (!id || nicknameDialog?.open) return
+  const {openNickname} = await panels()
+  if (id !== currentId) return
+  nicknameDialog = openNickname(currentUser, currentName, name=>{
+    if (currentId===id) showNickname(name)
+  })
+}
+
 supabase?.auth.onAuthStateChange((event, session) => {
   const userId = session?.user?.email_confirmed_at ? session.user.id : null
   button.textContent = userId ? '로그아웃' : '로그인'
@@ -49,9 +74,16 @@ supabase?.auth.onAuthStateChange((event, session) => {
     button.removeAttribute('aria-haspopup')
     dialog?.close()
   } else button.setAttribute('aria-haspopup','dialog')
+  currentUser = session?.user
+  if (userId !== currentId) {
+    currentId = userId
+    nicknameDialog?.close()
+    nickname.hidden = !userId
+    showNickname('')
+    if (userId) setTimeout(()=>{ if (currentId===userId) refreshNickname(userId) },0)
+    if (publisher) clearPublisher()
+  }
   if (!publisher) return
-  if (userId !== currentId) clearPublisher()
-  currentId = userId
   const version = ++generation
   // Leave the Auth callback before starting an authenticated RPC.
   if (userId) setTimeout(() => {

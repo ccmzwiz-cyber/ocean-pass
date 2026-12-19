@@ -35,7 +35,7 @@ export default defineConfig(({command, mode}) => {
     }],
     build: {
       rolldownOptions: {
-        input: ['index.html', 'deepstation.html', 'in-action.html', 'site-auth.js'],
+        input: ['index.html', 'deepstation.html', 'in-action.html', 'portal-session.html', 'site-auth.js'],
         preserveEntrySignatures: 'exports-only',
         output: {
           entryFileNames: chunk => chunk.name === 'site-auth' ? 'site-auth.js' : 'assets/[name]-[hash].js',

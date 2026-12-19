@@ -59,25 +59,27 @@
   border:1px solid #ffffff2e; border-radius:0 0 8px 8px; font-size:14px; font-weight:700;
 }
 .site-header #sections.open { display:block }
-.site-header #sections [data-site-login] {
-  width:100%; text-align:left; cursor:pointer; background:none; font:inherit; color:inherit; border-inline:none; border-bottom:none;
-}
-.site-header #sections :is(a,[data-site-login]) { display:block; padding:11px 0; border-block-start:1px solid #ffffff26 }
+.site-header #sections { text-align:right }
+.site-header .site-account { display:flex; justify-content:flex-end; align-items:center; gap:16px; border-top:1px solid #ffffff26 }
+.site-account button { cursor:pointer; background:none; font:inherit; color:inherit; border:0; padding:11px 0 }
+.site-account [data-nickname] { color:#92d9ff; overflow-wrap:anywhere; max-width:70%; text-align:right }
+.site-account [hidden] { display:none }
+.site-header #sections a { display:block; padding:11px 0; border-block-start:1px solid #ffffff26 }
 .site-header #sections > a:first-child { border:0 }
-.site-header #sections :is(a,[data-site-login]):hover { color:#66e4ff }
+.site-header #sections :is(a,button):hover { color:#66e4ff }
 .site-header .why-menu { border-block:1px solid #ffffff26; border-block-end:0 }
 .site-header .why-menu summary {
-  display:block; position:relative; padding:11px 24px 11px 0; color:white;
+  display:block; position:relative; padding:11px 0 11px 24px; color:white;
   font:900 15px/1.35 Arial,sans-serif; list-style:none; cursor:pointer;
 }
 .site-header .why-menu summary::-webkit-details-marker { display:none }
-.site-header .why-menu summary::after { content:"+"; position:absolute; top:9px; right:0; color:#92d9ff; font:20px Arial }
+.site-header .why-menu summary::after { content:"+"; position:absolute; top:9px; left:0; color:#92d9ff; font:20px Arial }
 .site-header .why-menu[open] summary::after { content:"−" }
 .site-header .why-menu summary small { display:block; margin-top:3px; color:#8fbaff; font:700 11px/1.35 Arial }
-.site-header .why-menu > div { padding:0 8px 10px }
+.site-header .why-menu > div { padding:0 0 10px 8px }
 .site-header .why-menu a small { margin-inline-start:4px; color:#b5c7e6; font:700 11px/1.35 Arial }
-.site-header .agency-menu { display:flex; align-items:center; gap:16px; border-block-start:1px solid #ffffff26 }
-.site-header .agency-menu b { margin-right:auto; color:#66e4ff }
+.site-header .agency-menu { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:12px; border-block-start:1px solid #ffffff26 }
+.site-header .agency-menu b { color:#66e4ff }
 .site-header #sections .agency-menu a { border:0 }
 @media (min-width:1200px) and (max-width:1350px) { .site-header .site-brand { font-size:19px } }
 @media (max-width:780px) { .site-header .site-brand { font-size:19px } }
