@@ -35,18 +35,36 @@ if (finder && estimate?.showModal) {
     }
     frame = requestAnimationFrame(tick)
   }
+  const chat = document.createElement('a')
+  chat.href = 'https://pf.kakao.com/_jPddn/chat'
+  chat.className = 'button'
+  chat.target = '_blank'
+  chat.rel = 'noopener noreferrer'
+  chat.textContent = '카카오톡으로 상담하기'
+  estimate.querySelector('.button').before(chat)
+
+  let preferredCount = people.value
+  people.addEventListener('change', () => { preferredCount = people.value })
+  function syncPeople() {
+    const solo = document.getElementById(course.value).hasAttribute('data-solo')
+    people.value = solo ? '1' : preferredCount
+    people.disabled = solo
+  }
+  course.addEventListener('change', syncPeople)
   function listCourses() {
     const rows = document.getElementById(discipline.value).querySelectorAll('tbody tr[id]')
     course.replaceChildren(...Array.from(rows, row => {
       const label = row.cells[0].firstChild.textContent
       return new Option(label, row.id)
     }))
+    syncPeople()
   }
   discipline.addEventListener('change', listCourses)
   listCourses()
   finder.addEventListener('submit', event => {
     event.preventDefault()
     const row = document.getElementById(course.value)
+    syncPeople()
     const count = Number(people.value)
     const single = row.hasAttribute('data-solo')
     const unit = row.cells[count===1 ? 2 : 1].textContent
@@ -55,9 +73,10 @@ if (finder && estimate?.showModal) {
     estimate.querySelector('.selection').textContent =
       [discipline, course, people].map(field => field.selectedOptions[0].text).join(' / ')
     estimate.querySelector('.base').textContent = unit
-    estimate.querySelector('.estimate-count').textContent = count+'인'
+    estimate.querySelector('.estimate-count').textContent = count === 2 ? '2인 기준' : '1인'
     showTotal(unit, count)
-    estimate.querySelector('.estimate-note').textContent = single ? '1인 개인 등록 전용 과정입니다.' : ''
+    estimate.querySelector('.estimate-note').textContent = single ? '1인 개인 등록 전용 과정입니다.' :
+      count === 2 ? '3인 이상은 카카오톡으로 단체 혜택을 문의해 주세요.' : ''
     estimate.querySelector('.includes').textContent = ['이론 강습','장비 대여(오산·용인)',!trial && '라이선스 발급 비용',scuba && !trial && 'PADI 스쿠버 e러닝'].filter(Boolean).join(' · ')
     estimate.querySelector('.excludes').textContent = ['다이빙 풀 입장료','수원·성남 장비 대여료',scuba && !trial && '스쿠버 해양 실습 실비'].filter(Boolean).join(' · ')
     estimate.querySelector('.line').href = discipline.selectedOptions[0].dataset.guide
