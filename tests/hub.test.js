@@ -415,3 +415,21 @@ test('tour dates retain both years when crossing New Year',()=>{
   assert.equal(formatTourOpenRange('2027.02.10 ~ 2027.02.14'),'2월 10일(수) ~ 2월 14일(일)')
   assert.equal(formatTourOpenRange('2026.12.30 ~ 2027.01.02'),'2026년 12월 30일(수) ~ 2027년 1월 2일(토)')
 })
+
+test('Booking and consultation clicks are counted with their position', t => {
+  const {window} = new JSDOM(`<header class="site-header"><button class="menu"></button><div id="sections"><a data-site-login href="#"></a></div></header>
+    <section id="fees"><a id="a" href="https://pass.ocean-51.com/courses">일정</a></section>
+    <dialog class="lightbox film" data-item="투어"><a id="b" href="https://pass.ocean-51.com/courses">일정</a></dialog>
+    <footer><a id="c" href="tel:050713978328">전화</a><a id="d" href="/faq.html">안내</a></footer>`, {url:'https://ocean-51.com/', runScripts:'outside-only'})
+  t.after(() => window.close())
+  const source = readFileSync('public/site-header.js','utf8')
+  window.eval(source.slice(source.indexOf('// 어떤 버튼과 위치가')))
+  const sent = []
+  window.va = (type, event) => sent.push([type, event.name, event.data.from, event.data.item])
+  for (const id of ['a','b','c','d']) {
+    const link = window.document.getElementById(id)
+    link.addEventListener('click', event => event.preventDefault())
+    link.click()
+  }
+  assert.deepEqual(sent, [['event','강습 일정','코스 요금',undefined], ['event','강습 일정','영상 팝업','투어'], ['event','전화 상담','하단 정보',undefined]])
+})

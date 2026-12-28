@@ -93,3 +93,33 @@
     } finally { account.disabled = false }
   })
 })()
+
+// 어떤 버튼과 위치가 예약·상담으로 이어지는지 센다(Vercel Web Analytics). 이름·연락처 등 개인 정보는 보내지 않는다.
+;(() => {
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments) }
+  const kinds = [
+    ['강습 일정', /pass\.ocean-51\.com\/courses/], ['포털', /pass\.ocean-51\.com/],
+    ['카카오 상담', /pf\.kakao\.com/], ['상담 창', /\/4125\.png$/], ['전화 상담', /^tel:/], ['사진첩', /\/in-action\.html/]
+  ]
+  const places = {about:'소개', courses:'종목 선택', 'open-slots':'남은 자리', system:'특징', 'action-photos':'사진 슬라이드',
+    'action-strip':'영상 슬라이드', locations:'다이빙 풀', fees:'코스 요금', explore:'COURSES', reviews:'후기', faq:'가이드', why:'WHY',
+    'consult-dialog':'상담 창', 'fee-dialog':'요금 창'}
+  function place(link) {
+    const box = link.closest('.lightbox')
+    if (box) return box.classList.contains('film') ? '영상 팝업' : '사진 팝업'
+    if (link.closest('.hero')) return '첫 화면'
+    const area = link.closest('section[id],dialog[id]')
+    if (area) return places[area.id] || area.id
+    return link.closest('.site-header') ? '메뉴' : link.closest('footer') ? '하단 정보' : link.closest('nav') ? '빠른 버튼' : '본문'
+  }
+  // 창이 닫히거나 페이지가 넘어가기 전에 위치를 읽도록 가장 먼저 받는다.
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href]')
+    if (!link) return
+    const kind = kinds.find(([, pattern]) => pattern.test(link.href))?.[0]
+    const from = place(link)
+    // 슬라이드 카드는 페이지를 떠나지 않고 팝업만 연다.
+    if (link.closest('.strip-track')) window.va('event', {name:'팝업 열기', data:{from}})
+    else if (kind) window.va('event', {name:kind, data:{from, page:location.pathname, ...(link.closest('.lightbox')?.dataset.item && {item:link.closest('.lightbox').dataset.item})}})
+  }, true)
+})()

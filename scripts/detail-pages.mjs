@@ -128,8 +128,8 @@ export function detailPages() {
   <link rel="icon" href="/dolphin-120.png">
   <link rel="stylesheet" href="/hub.css?v=renewal-11">
   <link rel="stylesheet" href="/detail.css?v=renewal-3">
-  <link rel="stylesheet" href="/site-header.css?v=nav-7">
-  <script src="/site-header.js?v=nav-7" defer></script>
+  <link rel="stylesheet" href="/site-header.css?v=nav-8">
+  <script src="/site-header.js?v=nav-8" defer></script>
   <script defer src="/_vercel/insights/script.js"></script>
   ${hub ? '<script src="/hub.js?v=renewal-3" defer></script>' : ''}
   ${motion ? ['flagship/gsap.min','flagship/ScrollTrigger.min','flagship/Draggable.min','ocean-motion'].map(src=>'<script defer src="/'+src+'.js'+(src==='ocean-motion' ? '?v=renewal-2' : '')+'"></script>').join('\n  ') : ''}

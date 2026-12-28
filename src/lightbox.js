@@ -44,6 +44,8 @@ function show(next) {
   if (!id) media.src = src
   const film = Boolean(id || video)
   dialog.classList.toggle('film', film)
+  // 어떤 사진·영상에서 예약으로 넘어갔는지 세기 위한 이름
+  dialog.dataset.item = (title || String(src).split('/').pop()).slice(0,80)
   if (film) dialog.classList.remove('full')
   dialog.querySelector('.light-close').setAttribute('aria-label', film ? '영상 닫기' : '사진 닫기')
   dialog.querySelector('figure').replaceChildren(media)
