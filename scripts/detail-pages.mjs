@@ -126,7 +126,7 @@ export function detailPages() {
   <meta property="og:description" content="${page.intro}">
   <meta property="og:image" content="https://ocean-51.com${image}">
   <link rel="icon" href="/dolphin-120.png">
-  <link rel="stylesheet" href="/hub.css?v=renewal-9">
+  <link rel="stylesheet" href="/hub.css?v=renewal-10">
   <link rel="stylesheet" href="/detail.css?v=renewal-3">
   <link rel="stylesheet" href="/site-header.css?v=nav-7">
   <script src="/site-header.js?v=nav-7" defer></script>

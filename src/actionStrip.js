@@ -1,4 +1,5 @@
 import {openLightbox} from './lightbox.js'
+import {shuffle} from './mix.js'
 import {render, week, worthShowing} from './openSlots.js'
 
 // 홈페이지의 IN ACTION. 사진은 위쪽, 영상은 리뷰 아래에 같은 슬라이드로 나눈다. 인증 SDK 없이 공개 게시물만 읽는다.
@@ -47,20 +48,23 @@ function fill(track, items, card) {
   }
 }
 
+// 카드를 누르면 페이지를 떠나지 않고 바로 크게 연다.
+function popup(event, list, src) {
+  if (event.defaultPrevented) return
+  event.preventDefault()
+  openLightbox(list, src, '/in-action.html')
+}
+
 async function loadPhotos(track) {
-  const rows = url ? await posts('category=in.('+['사진','투어','강습'].map(encodeURIComponent).join()+')&youtube_id=is.null', 12).catch(() => []) : []
-  const list = rows.filter(row => /\.(webp|jpg|png)$/.test(row.object_path)).map(row => ({src:media(row.object_path), title:row.title}))
+  const rows = url ? await posts('category=in.('+['사진','투어','강습'].map(encodeURIComponent).join()+')&youtube_id=is.null', 1000).catch(() => []) : []
+  const list = shuffle(rows.filter(row => /\.(webp|jpg|png)$/.test(row.object_path))).slice(0,12).map(row => ({src:media(row.object_path), title:row.title}))
   while (list.length < 5) list.push({src:spare[list.length], title:''})
   fill(track, list, item => {
     const card = document.createElement('a')
     const image = new Image()
     card.href = '/in-action.html#photo'
     card.setAttribute('aria-label', (item.title || '디오션51 현장 사진')+' 크게 보기')
-    card.onclick = event => {
-      if (event.defaultPrevented) return
-      event.preventDefault()
-      openLightbox(list, item.src)
-    }
+    card.onclick = event => popup(event, list, item.src)
     image.alt = ''
     image.draggable = false
     image.src = item.src
@@ -81,10 +85,12 @@ async function loadVideos(section) {
   const rows = await posts('category=eq.'+encodeURIComponent('영상'), 12)
   if (!rows.length) return
   const track = section.querySelector('.strip-track')
+  const list = rows.map(row => ({src:row.youtube_id || media(row.object_path), youtube:row.youtube_id, video:true, title:row.title}))
   fill(track, rows, row => {
     const card = document.createElement('a')
     card.href = '/in-action.html#video'
     card.className = row.youtube_id ? 'video' : 'video file'
+    card.onclick = event => popup(event, list, row.youtube_id || media(row.object_path))
     const preview = document.createElement(row.youtube_id ? 'img' : 'video')
     if (row.youtube_id) {
       preview.loading = 'lazy'

@@ -1,4 +1,4 @@
-// 사진첩 크게 보기. 화살표 키, 버튼, 좌우로 밀기로 넘기고 아래로 밀거나 뒤로 가기로 닫는다.
+// 사진·영상·YouTube 크게 보기. 화살표 키, 버튼, 좌우로 밀기로 넘기고 아래로 밀거나 뒤로 가기로 닫는다.
 let dialog, items = [], index = 0, fading
 
 function button(name, label, sign, run) {
@@ -11,19 +11,50 @@ function button(name, label, sign, run) {
   return el
 }
 
+const touch = () => matchMedia('(hover: none), (pointer: coarse)').matches
+
+// YouTube는 페이지를 떠나지 않고 연다(개인정보 강화 모드). 휴대전화는 소리가 켜진 자동 재생을 막아 음소거로 시작한다.
+function youtube(id, title) {
+  const frame = document.createElement('iframe')
+  frame.referrerPolicy = 'strict-origin-when-cross-origin'
+  frame.title = title || '디오션51 현장 영상'
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+  frame.allowFullscreen = true
+  frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=' +
+    encodeURIComponent(location.origin) + (touch() ? '&mute=1' : '')
+  return frame
+}
+function soundButton(frame) {
+  const sound = button('light-sound', '소리 켜기', '소리 켜기', () => {
+    for (const func of ['unMute','playVideo']) {
+      frame.contentWindow.postMessage(JSON.stringify({event:'command',func,args:[]}), 'https://www.youtube-nocookie.com')
+    }
+    sound.remove()
+  })
+  return sound
+}
+
 function show(next) {
   index = (next + items.length) % items.length
-  const {src, video, title} = items[index]
-  const media = document.createElement(video ? 'video' : 'img')
-  if (video) media.controls = media.playsInline = media.autoplay = true
+  const {src, video, youtube:id, title} = items[index]
+  const media = id ? youtube(id, title) : document.createElement(video ? 'video' : 'img')
+  if (id) media.className = 'light-tube'
+  else if (video) media.controls = media.playsInline = media.autoplay = true
   else media.alt = title || '디오션51 현장 사진'
-  media.src = src
+  if (!id) media.src = src
+  const film = Boolean(id || video)
+  dialog.classList.toggle('film', film)
+  if (film) dialog.classList.remove('full')
+  const close = dialog.querySelector('.light-close')
+  close.textContent = film ? '✕ 영상 닫기' : '✕ 사진 닫기'
+  close.setAttribute('aria-label', film ? '영상 닫기' : '사진 닫기')
   dialog.querySelector('figure').replaceChildren(media)
   if (title) {
     const caption = document.createElement('figcaption')
     caption.textContent = title
     media.after(caption)
   }
+  if (id && touch()) dialog.querySelector('figure').append(soundButton(media))
   for (const arrow of dialog.querySelectorAll('.light-prev,.light-next')) arrow.hidden = items.length < 2
 }
 
@@ -48,7 +79,8 @@ function leave() {
   setTimeout(finish, 60)
 }
 
-export function openLightbox(list, src) {
+// more를 주면 창 안에 '더 많은 사진과 영상' 링크를 보인다.
+export function openLightbox(list, src, more) {
   if (!dialog) {
     dialog = document.createElement('dialog')
     dialog.className = 'lightbox'
@@ -58,6 +90,19 @@ export function openLightbox(list, src) {
       button('light-prev','이전 사진','‹',() => slide(-1)),
       button('light-next','다음 사진','›',() => slide(1)),
       button('light-close','사진 닫기','✕ 사진 닫기',leave))
+    const link = document.createElement('a')
+    link.className = 'light-more'
+    link.textContent = '더 많은 사진과 영상 보러 가기 →'
+    // 창을 닫고 옮겨 가며, 뒤로 가기를 누르면 닫힌 홈 화면으로 돌아온다.
+    link.onclick = event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return
+      event.preventDefault()
+      dialog.close()
+      document.documentElement.style.overflow = ''
+      if (history.state?.lightbox) location.replace(link.href)
+      else location.assign(link.href)
+    }
+    dialog.append(link)
     const figure = dialog.querySelector('figure')
     dialog.addEventListener('click', event => {
       if (event.target === dialog || event.target === figure) leave()
@@ -72,7 +117,7 @@ export function openLightbox(list, src) {
     dialog.addEventListener('cancel', event => { event.preventDefault(); leave() })
     window.addEventListener('popstate', finish)
     dialog.addEventListener('close', () => {
-      dialog.classList.remove('closing','full','quiet')
+      dialog.classList.remove('closing','full','quiet','film')
       clearTimeout(fading)
       figure.replaceChildren()
       figure.removeAttribute('style')
@@ -107,6 +152,10 @@ export function openLightbox(list, src) {
     document.body.append(dialog)
   }
   items = list
+  const link = dialog.querySelector('.light-more')
+  link.hidden = !more
+  if (more) link.href = more
+  dialog.classList.toggle('has-more', Boolean(more))
   if (!history.state?.lightbox) history.pushState({...history.state,lightbox:true}, '')
   dialog.showModal()
   dialog.focus()

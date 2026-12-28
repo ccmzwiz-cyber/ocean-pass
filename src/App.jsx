@@ -1909,7 +1909,7 @@ function OceanApp({authUser,googleError}) {
   const pickCourseSlot = (slot, closed, e) => {
     setPickedSlot(closed ? '' : selectedDateKey + slot.id);
     const when = formatMonthDayWeekday(selectedDateKey) + ' ' + slot.partLabel;
-    setGuestNotice(closed ? when + '는 마감되었습니다. 다른 시간대를 눌러 보세요.' : '✨ ' + when + ' · 지금 바로 신청 가능합니다!');
+    setGuestNotice(closed ? when + '는 마감되었습니다. 다른 시간대를 눌러 보세요.' : slot.consult ? '✨ ' + when + ' · 상담 후 시간이 확정됩니다.' : '✨ ' + when + ' · 지금 바로 신청 가능합니다!');
     if (closed) return;
     popBbyong('request', e);
     // 이어서 누를 신청 버튼이 알림에 가리지 않게 화면 가운데로 옮긴다.
@@ -2025,7 +2025,7 @@ function OceanApp({authUser,googleError}) {
         {uploading && <p role="status" className="text-center text-white">투어 사진 저장 중…</p>}
         {loadError && <button className="p-2 bg-rose-950 text-white" onClick={() => reload.current()}>{loadError}</button>}
         {guestNotice && (
-          <div role="status" key={guestNotice} className={'toast' + (/(완료|접수|신청 가능합니다|참여 \(|무료 참여|저장했)/.test(guestNotice) ? ' done' : /(실패|부족|불가|없습니다|확인해|마감되)/.test(guestNotice) ? ' warn' : '')}>
+          <div role="status" key={guestNotice} className={'toast' + (/(완료|접수|신청 가능합니다|상담 후 시간|참여 \(|무료 참여|저장했)/.test(guestNotice) ? ' done' : /(실패|부족|불가|없습니다|확인해|마감되)/.test(guestNotice) ? ' warn' : '')}>
             <i aria-hidden="true"/><span>{guestNotice}</span>
             <button type="button" aria-label="알림 닫기" onClick={() => setGuestNotice('')}>×</button>
           </div>
@@ -2403,7 +2403,7 @@ function OceanApp({authUser,googleError}) {
                         aria-pressed={pickedCourseSlot?.id === slot.id} className={'course-slot' + (closed ? ' closed' : '')}>
                         <span>{slot.label}</span>
                         {loading ? <small>일정 확인 중…</small> : closed ? <SlotBadge state={slotStates[slot.id] || 'closed'} /> :
-                          <em key={String(pickedCourseSlot?.id === slot.id)}>{pickedCourseSlot?.id === slot.id ? '✓ 지금 바로 신청 가능!' : '강습 신청 가능'}</em>}
+                          <em key={String(pickedCourseSlot?.id === slot.id)}>{pickedCourseSlot?.id === slot.id ? (slot.consult ? '✓ 상담 후 확정' : '✓ 지금 바로 신청 가능!') : slot.consult ? '상담 후 확정' : '강습 신청 가능'}</em>}
                       </button>
                     );
                   })}
