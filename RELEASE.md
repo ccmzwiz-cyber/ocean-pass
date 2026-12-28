@@ -47,7 +47,7 @@ Vercel에서 기존 정상 배포를 확인하고 필요 시 되돌린다. 구�
 - 홈의 "이번 주 남은 자리"는 내일부터 7일 중 3개 이상 시간대가 찼을 때만 보인다(src/openSlots.js).
 - PC는 1340px 고정 배치(site-header.css 맨 아래), 휴대전화·태블릿은 반응형이다. 새 max-width 규칙에는 기존처럼 max-device-width·hover·pointer 조건을 함께 쓴다.
 - public/real/은 센터에서 촬영한 사진이다. AI 생성 이미지는 새로 추가하지 않는다.
-- 회원 분류는 준회원·정회원(members.grade)과 매니저·부운영자(o51_managers.role), 관리자(o51_original_admin)로 나뉜다. is_ocean51_admin()은 매니저 이상, o51_can_grant()는 부운영자 이상이다. 패스 지급·충전 승인·회원 등급·강습 종료일은 부운영자부터, 매니저·부운영자 지정은 관리자만 한다(20261228190000_staff_roles_training_edits.sql).
+- 회원 분류는 준회원·정회원(members.grade)과 매니저·부운영자(o51_managers.role), 관리자(o51_original_admin)로 나뉜다. is_ocean51_admin()은 매니저 이상, o51_can_grant()는 부운영자 이상이다. 패스 지급·충전 승인·회원 등급·강습 종료일은 부운영자부터, 매니저·부운영자 지정은 관리자만 한다. 20261228190000_staff_roles_training_edits.sql은 2026-12-28 운영 DB에 적용했다. 다시 실행하지 않는다.
 - 정기 트레이닝을 수정하면 DB 트리거가 참가 예약의 날짜·장소·제목·시작 시간을 함께 바꾼다.
 - 사진첩은 src/bento.js가 사진 비율로 칸 크기를 정하고 빈칸이 없는 조합을 고른다. 올리기 전 미리보기 때문에 CSP img-src에 blob:이 필요하다.
 - 강습 24시간·6시간 전 푸시는 회원이 계정 관리에서 알림을 켠 기기에만 간다. 카카오 알림톡은 연결하지 않았고, 관리자 화면에서 내일 강습 안내문을 복사해 보낸다.
