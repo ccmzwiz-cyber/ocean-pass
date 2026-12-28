@@ -35,10 +35,6 @@ export default function PortalHeader({name, onLogin, onLogout, onNickname}) {
     <div className="site-bar">
       <button className="menu" type="button" aria-expanded={open} aria-controls="sections" aria-label={open ? '메뉴 닫기' : '메뉴 열기'} onClick={toggle}><i/><i/></button>
       <a href={site+'/'} className="site-brand" aria-label="디오션51 홈페이지">THE OCEAN 51</a>
-      <a className="portal" href={site+'/'}>
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8v10h-6v-7H9v7H3Z"/></svg>
-        <span>홈페이지<small>OFFICIAL SITE</small></span>
-      </a>
       <nav id="sections" className={open ? 'open' : ''} aria-label="주 메뉴">
         <a href={site+'/'}>홈</a>
         {groups.map((item,index) => <details key={item.title} open className={'why-menu' + (group===index ? ' expanded' : '')}>

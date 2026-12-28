@@ -75,6 +75,7 @@ export function mapTourRow(row) {
     totalFeeLabel: row.total_fee_label,
     description: row.description || '',
     status: row.status || 'published',
+    isOpen: row.is_open !== false,
     unlimited: Boolean(row.unlimited),
     capacity: row.capacity,
     enrolled: row.enrolled ?? 0
@@ -287,7 +288,7 @@ export async function deleteTrainingCloud(trainingId) {
 }
 
 // --- tours ---
-const tourFields = 'id,title,updated_at,period,recruitment_notice,deposit_label,total_fee_label,description,status,unlimited,capacity,enrolled,has_photo';
+const tourFields = 'id,title,updated_at,period,recruitment_notice,deposit_label,total_fee_label,description,status,unlimited,capacity,enrolled,has_photo,is_open';
 export async function fetchTourPhoto(id) {
   const {data,error} = await supabase.from('tours').select('photo_webp').eq('id',id).single();
   if (error) throw error;
@@ -328,6 +329,7 @@ export async function updateTourCloud(tourId, patch) {
   if (!isSupabaseConfigured || !supabase || !tourId) throw new Error('로그인 및 서버 연결을 확인해 주세요.');
   const dbPatch = {};
   if (patch.title !== undefined) dbPatch.title = patch.title;
+  if (patch.isOpen !== undefined) dbPatch.is_open = patch.isOpen;
   dbPatch.recruitment_notice = patch.recruitmentNotice;
   dbPatch.deposit_label = patch.depositLabel;
   dbPatch.total_fee_label = patch.totalFeeLabel;

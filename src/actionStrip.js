@@ -20,10 +20,13 @@ async function load() {
     image.draggable = false
     image.src = row.youtube_id ? 'https://i.ytimg.com/vi/'+row.youtube_id+'/hqdefault.jpg'
       : url+'/storage/v1/object/public/o51-action/'+row.object_path
-    const title = document.createElement('span')
-    title.textContent = row.title
+    card.append(image)
     if (row.youtube_id) card.className = 'video'
-    card.append(image,title)
+    if (row.title) {
+      const title = document.createElement('span')
+      title.textContent = row.title
+      card.append(title)
+    } else card.setAttribute('aria-label','디오션51 현장 소식 보기')
     return card
   })
   const track = section.querySelector('.strip-track')

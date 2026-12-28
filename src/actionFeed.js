@@ -1,4 +1,6 @@
 import {supabase} from './lib/supabase'
+import {cell, plan} from './bento'
+import {openLightbox} from './lightbox'
 
 const gallery = document.querySelector('#media-grid')
 const status = document.querySelector('[data-feed-status]')
@@ -47,13 +49,14 @@ function playYoutube(id, title) {
 }
 
 async function remove(row, item, button) {
-  if (!window.confirm('"' + row.title + '" 게시물을 삭제할까요? 되돌릴 수 없습니다.')) return
+  if (!window.confirm((row.title ? '"' + row.title + '" ' : '이 ') + '게시물을 삭제할까요? 되돌릴 수 없습니다.')) return
   button.disabled = true
   try {
     const {error} = await supabase.from('o51_action').delete().eq('id', row.id)
     if (error) throw error
     if (row.object_path) await supabase.storage.from('o51-action').remove([row.object_path])
     item.remove()
+    arrange()
     if (!gallery.childElementCount) status.textContent = empty
   } catch {
     button.disabled = false
@@ -61,45 +64,88 @@ async function remove(row, item, button) {
   }
 }
 
+// 화면 폭에 맞는 열 수와 칸 높이를 정하고 사진 비율대로 다시 배치한다.
+function arrange() {
+  const items = [...gallery.children]
+  const width = gallery.clientWidth
+  if (!items.length || !width) return
+  const cols = width < 640 ? 2 : width < 900 ? 3 : 4
+  const gap = parseFloat(getComputedStyle(gallery).columnGap) || 0
+  gallery.style.setProperty('--cols', cols)
+  gallery.style.setProperty('--row', (width - gap*(cols-1)) / cols / cell + 'px')
+  plan(items.map(item => item._ratio), cols).forEach(([w,h], index) => {
+    const item = items[index]
+    item.style.gridColumn = 'span ' + w
+    item.style.gridRow = 'span ' + h
+    item.classList.toggle('big', w*h >= 4)
+    // 위아래가 잘리는 사진은 얼굴이 있는 위쪽을 남긴다.
+    item.style.setProperty('--focus', item._ratio < w*cell/h ? '50% 22%' : '50% 50%')
+  })
+}
+let queued
+function arrangeSoon() {
+  cancelAnimationFrame(queued)
+  queued = requestAnimationFrame(arrange)
+}
+if (window.ResizeObserver) new ResizeObserver(arrangeSoon).observe(gallery)
+
+function measure(item, media, event, size) {
+  item._ready = new Promise(resolve => {
+    media.addEventListener(event, () => {
+      const [width,height] = size()
+      if (width && height) item._ratio = width/height
+      if (item.classList.contains('in')) arrangeSoon()
+      resolve()
+    }, {once:true})
+    media.addEventListener('error', resolve, {once:true})
+  })
+}
+
+const viewable = () => [...gallery.children].filter(item => !item._row.youtube_id).map(item => ({
+  src:item._file, video:isVideo(item._row.object_path), title:item._row.title
+}))
+
 function figure(row) {
   const item = document.createElement('figure')
+  const name = row.title || (label(row) === '영상' ? '디오션51 현장 영상' : '디오션51 현장 사진')
+  const file = item._file = row.object_path && supabase.storage.from('o51-action').getPublicUrl(row.object_path).data.publicUrl
   item._row = row
-  const caption = document.createElement('figcaption')
-  const tag = document.createElement('small')
-  tag.textContent = label(row) + (row.youtube_id ? ' · YouTube' : '')
-  caption.append(tag, row.title)
-  const file = row.object_path && supabase.storage.from('o51-action').getPublicUrl(row.object_path).data.publicUrl
-  if (file && isVideo(row.object_path)) {
-    const video = document.createElement('video')
-    video.controls = video.playsInline = true
-    video.preload = 'none'
-    video.setAttribute('aria-label', row.title)
-    video.src = file
-    item.append(video, caption)
-  } else if (row.youtube_id) {
-    const play = document.createElement('button')
-    play.type = 'button'
-    play.className = 'yt-thumb'
-    play.setAttribute('aria-label', row.title + ' · 영상 재생')
+  item._ratio = 4/3
+  const open = document.createElement('button')
+  open.type = 'button'
+  open.className = 'tile-open'
+  if (row.youtube_id) {
     const img = new Image()
-    img.loading = 'lazy'
     img.alt = ''
     img.src = 'https://i.ytimg.com/vi/' + row.youtube_id + '/hqdefault.jpg'
-    play.append(img)
-    play.onclick = () => playYoutube(row.youtube_id, row.title)
-    item.append(play, caption)
+    item._ratio = 16/9
+    item.classList.add('youtube','video')
+    open.setAttribute('aria-label', name + ' · 영상 재생')
+    open.append(img)
+    open.onclick = () => playYoutube(row.youtube_id, name)
   } else {
-    const link = document.createElement('a')
-    link.target = '_blank'
-    link.rel = 'noopener noreferrer'
-    link.href = file
-    const img = new Image()
-    img.loading = 'lazy'
-    img.alt = row.title
-    img.src = file
-    link.append(img)
-    link.setAttribute('aria-label', row.title + ' · 사진 열기')
-    item.append(link, caption)
+    const video = isVideo(row.object_path)
+    const media = document.createElement(video ? 'video' : 'img')
+    if (video) {
+      media.muted = media.playsInline = true
+      media.preload = 'metadata'
+      media.src = file + '#t=0.1'
+      item.classList.add('video')
+      measure(item, media, 'loadedmetadata', () => [media.videoWidth,media.videoHeight])
+    } else {
+      media.alt = name
+      measure(item, media, 'load', () => [media.naturalWidth,media.naturalHeight])
+      media.src = file
+    }
+    open.setAttribute('aria-label', name + (video ? ' · 영상 크게 보기' : ' · 사진 크게 보기'))
+    open.append(media)
+    open.onclick = () => openLightbox(viewable(), file)
+  }
+  item.append(open)
+  if (row.title) {
+    const caption = document.createElement('figcaption')
+    caption.textContent = row.title
+    item.append(caption)
   }
   if (staff) addDelete(item)
   return item
@@ -128,7 +174,17 @@ async function load() {
     const {data, error} = await request
     if (id !== version) return
     if (error) throw error
-    gallery.append(...data.slice(0, 12).map(figure))
+    const added = data.slice(0, 12).map(figure)
+    gallery.append(...added)
+    arrange()
+    // 실제 비율을 읽은 뒤 한 번에 보여줘 배치가 튀지 않게 한다. 느린 사진은 도착하는 대로 다시 맞춘다.
+    Promise.race([Promise.all(added.map(item => item._ready)), new Promise(resolve => setTimeout(resolve,1500))]).then(() => {
+      arrange()
+      added.forEach((item,index) => {
+        item.style.setProperty('--order', index)
+        item.classList.add('in')
+      })
+    })
     more.hidden = data.length <= 12
     status.textContent = gallery.childElementCount ? '' : empty
     gallery.dispatchEvent(new Event('loaded'))

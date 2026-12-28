@@ -412,6 +412,6 @@ test('All three facilities have valid independent GLBs and depth metadata',async
 })
 
 test('tour dates retain both years when crossing New Year',()=>{
-  assert.equal(formatTourOpenRange('2027.02.10 ~ 2027.02.14'),'2월 10일 ~ 2월 14일')
-  assert.equal(formatTourOpenRange('2026.12.30 ~ 2027.01.02'),'2026년 12월 30일 ~ 2027년 1월 2일')
+  assert.equal(formatTourOpenRange('2027.02.10 ~ 2027.02.14'),'2월 10일(수) ~ 2월 14일(일)')
+  assert.equal(formatTourOpenRange('2026.12.30 ~ 2027.01.02'),'2026년 12월 30일(수) ~ 2027년 1월 2일(토)')
 })

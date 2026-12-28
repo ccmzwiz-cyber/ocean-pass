@@ -31,7 +31,8 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   const errors=[]
   w.addEventListener('error',e=>errors.push(e.message))
   let auth, user, failed=false
-  const writes=[], closures=[]
+  const writes=[], closures=[], ranks=[]
+  let role='admin'
   w.localStorage.setItem('ocean51_v2_members',JSON.stringify([{nickname:'cachedSecret'}]))
   w.localStorage.setItem('ocean51_v2_freediving_logs',JSON.stringify([{note:'cachedNote'}]))
   w.localStorage.setItem('ocean51_v3_DiverA_specialties',JSON.stringify([{id:'sp-1',cleared:true}]))
@@ -67,6 +68,8 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
       onAuthStateChange(fn){auth=fn;queueMicrotask(()=>fn('INITIAL_SESSION',null));return {data:{subscription:{unsubscribe(){}}}}}},
     channel:()=>channel,removeChannel(){},
     rpc:async (name,args)=>{
+      if(name==='o51_set_rank'){ranks.push(args);return {data:null}}
+      if(name==='o51_staff_roles')return {data:{'GUEST-id':'manager'}}
       if(name==='o51_set_slots_closed'){closures.push(args);return {data:null}}
       if(name==='approve_charge_request_atomic'){
         assert.equal(user.id,'staff')
@@ -76,17 +79,17 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
         payment.status='approved'
         return {data:{charge_request:payment,member:{id:payment.member_id,auth_user_id:payment.auth_user_id,service_pass:3}}}
       }
-      return {data:name==='is_ocean51_admin'?user?.id==='staff':name==='o51_lesson_slots'?[
+      return {data:name==='o51_staff_role'?(user?.id==='staff'?role:null):name==='o51_lesson_slots'?[
       {day:todayInSeoul(),slot:'slot-1',state:'pending'},{day:todayInSeoul(),slot:'slot-2',state:'approved'}
     ]:[]}},
     from(table){
       let payload,owner
       const get=()=>{
-        if(table==='members')return [member()]
-        if(table==='trainings')return [{id:'session',training_date:'2099-02-01',enrolled:2,capacity:8,is_open:true}]
+        if(table==='members')return user.id==='staff' ? [member(),{id:'GUEST-id',auth_user_id:'GUEST',nickname:'GUEST',grade:'regular'}] : [member()]
+        if(table==='trainings')return [{id:'session',training_date:'2099-02-01',enrolled:2,capacity:8,is_open:true,time_label:'18:00',venue_id:'osan',title:'스쿠버 정기 트레이닝'}]
         if(table==='training_hosts'){assert.equal(user.id,'staff');return [{training_id:'session',user_id:'staff',host_name:'HOST'}]}
         if(table==='bookings' && user.id==='staff')return ['HOST','GUEST','WAIT'].map((name,i)=>({
-          id:name,training_id:'session',category:'training',status:'approved',is_waitlist:i===2,applicant_name:name,auth_user_id:i?name:'staff'
+          id:name,booking_date:'2099-02-01',training_id:'session',category:'training',status:'approved',is_waitlist:i===2,applicant_name:name,auth_user_id:i?name:'staff'
         }))
         if(table==='bookings' && user.id==='DiverA')return [{
           id:'old',auth_user_id:'DiverA',booking_date:todayInSeoul(),category:'freediving',slot_id:'slot-2',
@@ -104,6 +107,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
         limit:async()=>({data:[]}),range:async()=>({data:get()}),
         upsert:async row=>{assert.equal(row.ocean_pass,undefined);return {}},
         insert(row){payload=row;writes.push(row);if(table==='charge_requests')payment={...row,id:'created'};return this},
+        update(row){payload=row;writes.push(row);return this},
         single:async()=>failed?{error:{code:'FAIL'}}:{data:{...payload,id:'created'}}
       }
     }
@@ -186,7 +190,8 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   // 상단은 홈페이지와 같은 메뉴·로고 구성이며 첫 카테고리가 펼쳐진 채 열린다.
   const menu=()=>d.querySelector('.site-header .menu')
   assert.equal(d.querySelector('.site-header .site-brand').textContent,'THE OCEAN 51')
-  assert.equal(d.querySelector('.site-header .portal').href,'https://ocean-51.com/')
+  assert.equal(d.querySelector('.site-header .portal'),null)
+  assert.ok(d.querySelector('#sections>a[href="https://ocean-51.com/"]'))
   menu().click()
   await tick()
   assert.equal(menu().getAttribute('aria-expanded'),'true')
@@ -195,16 +200,30 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   menu().click()
   await tick()
   assert.doesNotMatch(text(),/성장의 속도를 바꿔드립니다|스마트 스토어|다이빙 커뮤니티/)
-  await click('코스 등록')
+  await tab('신규 등록')
   assert.equal(d.querySelectorAll('.portal-rates details:not([open])').length,3)
   assert.match(text(),/AIDA 4.*이론 1회 . 다이빙 풀 강습 4회.*590,000원/)
   assert.match(text(),/PADI Master Freediver.*이론 1회 . 다이빙 풀 강습 4회.*625,000원/)
-  assert.match(text(),/가능한 일정과 코스 둘러 보기🌊/)
+  assert.doesNotMatch(text(),/가능한 일정과 코스 둘러|예약 홈|코스 등록/)
+  assert.match(text(),/강습 가능 다이빙 풀.*함께할수록, 더 큰 혜택/)
+  const slots=()=>[...d.querySelectorAll('.course-slot')]
+  slots()[0].click()
+  await tick()
+  assert.match(d.querySelector('.toast').textContent,/마감되었습니다/)
+  assert.equal(d.querySelector('.slot-cta'),null)
+  slots()[2].click()
+  await tick()
+  assert.match(d.querySelector('.toast.done').textContent,/지금 바로 신청 가능합니다/)
+  assert.match(slots()[2].textContent,/지금 바로 신청 가능!/)
+  await click('이 시간으로 등록 상담하기')
+  assert.match(d.querySelector('textarea').value,/희망 일정: .*3부/)
+  await click('닫기')
   assert.doesNotMatch(text(),/1:1 프라이빗으로 안전하게|개인 등록 전용/)
   assert.match(text(),/스쿠버 체험.*1인 개인 등록 [+]30,000원/)
   assert.match(text(),/AIDA 1[+]2.*패키지 할인! 60,000원2인 등록 추가 할인! 50,000원/)
-  await click('예약 홈')
-  assert.match(text(),/정기 트레이닝 시작 24시간 전인원 미달 시[(]최소 2인[)] 일정은 취소됩니다/)
+  await tab('강습 신청')
+  assert.doesNotMatch(text(),/최소 2인|평생 무료/)
+  assert.match(text(),/2월 1일[(]일[)] 오후 6시테마잠수풀 · 스쿠버 정기 트레이닝/)
   assert.doesNotMatch(text(),/강습 신청하기|콤보/)
   await click('정기 트레이닝 일정')
   assert.match(text(),/펼치기 ▼/)
@@ -223,7 +242,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   d.querySelector('[aria-label^="오늘 "]').click()
   await tick()
   assert.ok(text().includes(year+'년'))
-  for(const label of ['투어','로그북','예약 홈'])await tab(label)
+  for(const label of ['투어','로그북','강습 신청'])await tab(label)
   assert.doesNotMatch(text(),/cachedSecret|cachedNote/)
   await click('Google로 계속하기')
   assert.equal(oauth.provider,'google')
@@ -235,6 +254,8 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   d.querySelector('[aria-label="예약 알림"] button').click()
   await tick()
   assert.doesNotMatch(text(),/현장 소식 게시/)
+  assert.equal(d.querySelector('main details.pass-settings'),null)
+  await click('계정 관리')
   d.querySelector('details.pass-settings summary').click()
   await tick()
   await click('이 기기 알림 켜기')
@@ -243,13 +264,26 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   await tick()
   await click('이 기기 알림 끄기')
   assert.deepEqual(pushes,['status','enable','test','reminders','disable'])
-  await click('계정 관리')
   await click('탈퇴')
   assert.match(text(),/모두 사라집니다/)
   await click('취소')
   await click('닫기')
   assert.doesNotMatch(text(),/@example.test|1 OP 사용/)
   assert.match(text(),/17:00 · 1 DP/)
+  // 남은 일정이 있으면 펼치고 강조한다.
+  assert.equal(d.querySelectorAll('.has-upcoming').length,2)
+  assert.match(text(),/나의 예약 현황 [(]1건[)] 예정 1건/)
+  // 정기 트레이닝을 고르면 안내와 참가 신청 버튼으로 바뀐다.
+  d.querySelector('.training-row>button').click()
+  await tick()
+  d.querySelector('.training-choice').click()
+  await tick()
+  assert.match(d.querySelector('.training-choice').textContent,/2월 1일[(]일[)] 오후 6시 테마잠수풀스쿠버 정기 트레이닝/)
+  assert.match(d.querySelector('.training-apply').textContent,/최소 2인.*정기 트레이닝 참가 신청 [(]1BP · 정회원 무료[)]/)
+  assert.doesNotMatch(d.querySelector('.lesson-card').textContent,/강습 신청 [(]1 DP[)]/)
+  d.querySelector('[aria-label^="오늘 "]').click()
+  await tick()
+  assert.equal(d.querySelector('.training-apply'),null)
   await tab('로그북')
   await click('스쿠버')
   assert.equal(d.querySelectorAll('[lang=en]').length,26)
@@ -274,7 +308,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   failed=false
   await click('기록 저장 및 반영')
   assert.match(text(),/최고 200/)
-  await tab('예약 홈')
+  await tab('강습 신청')
   assert.equal(d.querySelector('[inert]:not(.fold)'),null)
   assert.doesNotMatch(text(),/회원 가입 후 신청 가능합니다|1 OP 사용/)
   for(const label of ['강습 신청 중','예약 마감']){
@@ -310,12 +344,34 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.match(text(),/확정 · HOST [(]개설자[)], GUEST대기 · WAIT/)
   assert.equal((text().match(/HOST/g)||[]).length,1)
   assert.match(d.querySelector('.slot-manager').textContent,/강습 신청 중.*강습 확정.*예약 마감/)
+  // 종목을 고르면 제목이 바뀌고, 게시된 일정도 고칠 수 있다.
+  await click('스쿠버')
+  assert.equal(d.querySelector('.training-form input').value,'스쿠버 정기 트레이닝')
+  await click('트레이닝 등록')
+  assert.equal(writes.at(-1).title,'스쿠버 정기 트레이닝')
+  assert.equal(writes.at(-1).training_date,todayInSeoul())
+  const lastRow=[...d.querySelectorAll('.training-row')].at(-1)
+  lastRow.querySelector(':scope>div button').click()
+  await tick()
+  await click('수정 저장')
+  assert.deepEqual([writes.at(-1).training_date,writes.at(-1).time_label,writes.at(-1).capacity],['2099-02-01','18:00',8])
   await click('이 날짜 전체 마감')
   assert.equal(JSON.stringify(closures.at(-1)),JSON.stringify({p_day:todayInSeoul(),p_slots:['slot-3'],p_closed:true}))
   assert.match(text(),/3부 예약 마감 완료/)
   await click('회원 코인 지급')
   assert.deepEqual([...d.querySelectorAll('.grid-cols-3 button')].slice(0,3).map(b=>b.textContent),['+1','+5','+10'])
   assert.ok(![...d.querySelectorAll('button')].some(b=>/^-\d+$/.test(b.textContent)))
+  const picker=()=>d.querySelector('.rank-picker')
+  assert.equal(picker().querySelectorAll('button').length,2)
+  const people=d.querySelector('.portal-column select')
+  Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype,'value').set.call(people,'GUEST-id')
+  people.dispatchEvent(new w.Event('change',{bubbles:true}))
+  await tick()
+  assert.equal(picker().querySelector('[aria-pressed=true]').firstChild.data,'매니저')
+  w.confirm=message=>/부운영자/.test(message)
+  await click('부운영자')
+  assert.equal(JSON.stringify(ranks),JSON.stringify([{p_id:'GUEST-id',p_rank:'deputy'}]))
+  w.confirm=message=>confirmed && message.includes('10,000원')
   assert.match(text(),/다이브 마스터 [(]수량 직접 입력[)]/)
   assert.match(text(),/AIDA 1[+]2[+]3 .*[(]6 DP · 2 BP[)]/)
   await click('회원 코인 지급')
@@ -326,6 +382,14 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   await click('충전 수락')
   assert.equal(credited,true)
   assert.doesNotMatch(text(),/충전 수락/)
+  // 매니저는 차감만 할 수 있고 지급·충전 승인·회원 분류는 보이지 않는다.
+  await login(null)
+  role='manager'
+  await login('staff')
+  await click('관리자 화면으로 전환')
+  await click('회원 코인 차감')
+  assert.match(text(),/차감 DP/)
+  assert.doesNotMatch(text(),/지급 DP|회원 분류|종료 등록|충전 수락/)
   await click('로그아웃')
   assert.match(text(),/Google로 계속하기/)
   await login('DiverA')

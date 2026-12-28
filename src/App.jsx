@@ -3,8 +3,10 @@ import PushSettings from './PushSettings'
 import ActionPublisher from './ActionPublisher'
 import PortalHeader from './PortalHeader'
 import Paged from './Paged'
+import TrainingForm from './TrainingForm'
+import LessonReminders from './LessonReminders'
 import AuthPanel from './AuthPanel'
-import {finishGoogleRedirect} from './lib/googleIdentity'
+import {finishGoogleRedirect, returningFromGoogle} from './lib/googleIdentity'
 import {won,courses,levelPairs,comparisonNote} from './courseCatalog';
 import {TourPhoto, TourPhotoField} from './TourPhoto';
 import {formatTourOpenRange} from './utils/ocean51Helpers';
@@ -56,7 +58,7 @@ import {
   writeStorageJson,
   isPastDateKey,
   formatMonthDayWeekday,
-  formatTrainingDateTime12h,
+  formatTrainingDateTime12h, toTwelveHourKorean,
   getTourDatesInPeriod
 } from './utils/ocean51Helpers';
 
@@ -108,6 +110,10 @@ function PassInput({label, value, onChange}) {
 }
 
 const gradeLabel = grade => grade === 'regular' ? '정회원' : grade === 'associate' ? '준회원' : '등급 미지정';
+const rankLabels = {associate:'준회원', regular:'정회원', manager:'매니저', deputy:'부운영자', admin:'관리자'};
+const rankNotes = {associate:'가입 시 2 BP · 트레이닝 1 BP', regular:'정기 트레이닝 무료',
+  manager:'패스 차감 · 사진 · 투어 · 예약 관리', deputy:'매니저 권한 + 패스 지급', admin:'모든 권한'};
+const staffRank = rank => ['manager','deputy'].includes(rank) ? rank : undefined;
 const accountKey = (id, field) => 'ocean51_v3_' + id + '_' + field;
 
 const SP_CHARGE_UNIT_PRICE = 10000;
@@ -281,6 +287,8 @@ if (expired) window.history.replaceState(null,'',window.location.pathname)
 export default function App() {
   const [recover,setRecover]=useState(false)
   const [googleError,setGoogleError]=useState(false)
+  // Google에서 돌아온 직후에는 계정 확인이 끝날 때까지 로그인 창 대신 대기 화면을 보인다.
+  const [returning,setReturning]=useState(returningFromGoogle)
 
   const [user, setUser] = useState(isSupabaseConfigured ? undefined : null);
   useEffect(() => {
@@ -290,13 +298,20 @@ export default function App() {
       if (event==='SIGNED_OUT') setRecover(false)
       setUser(session?.user?.email_confirmed_at ? session.user : null);
     });
+    const limit = setTimeout(() => setReturning(false), 12000)
     finishGoogleRedirect().catch(() => {
       setGoogleError(true)
+    }).finally(() => {
+      clearTimeout(limit)
+      setReturning(false)
     })
-    return () => data.subscription.unsubscribe();
+    return () => {
+      clearTimeout(limit)
+      data.subscription.unsubscribe()
+    };
   }, []);
   if (recover && user) return <main className="reset-shell"><AuthPanel initial="reset" finish={()=>setRecover(false)}/></main>
-  return <OceanApp key={user?.id ?? 'guest'} authUser={user} googleError={googleError} />;
+  return <OceanApp key={user?.id ?? 'guest'} authUser={returning && !user ? undefined : user} googleError={googleError} />;
 }
 
 const navPaths = {
@@ -320,9 +335,12 @@ function OceanApp({authUser,googleError}) {
   const TODAY_DATE_KEY = today;
   const userId = authUser?.id;
   const [ready, setReady] = useState(false);
-  const [managerIds, setManagerIds] = useState(null);
+  const [staffRoles, setStaffRoles] = useState(null);
+  const [staffRole, setStaffRole] = useState(null);
   const [showPastLessons, setShowPastLessons] = useState(false);
-  const [isDesignatedAdminAccount, setAdmin] = useState(false);
+  // 운영진(매니저 이상)은 관리자 화면을 쓰고, 패스 지급은 부운영자부터 한다. 실제 권한은 DB가 검사한다.
+  const isDesignatedAdminAccount = Boolean(staffRole);
+  const canGrant = ['deputy','admin'].includes(staffRole);
   const authLoading = authUser === undefined || Boolean(userId && !ready);
   const isLoggedInSession = Boolean(userId && ready);
   const isGuest = !isLoggedInSession;
@@ -421,13 +439,11 @@ function OceanApp({authUser,googleError}) {
   const [openCreditHistoryBox, setOpenCreditHistoryBox] = useState(false);
   const [openConsultationsBox, setOpenConsultationsBox] = useState(false);
 
-  const [trainingPage, setTrainingPage] = useState(1);
-
-  const [trTitle, setTrTitle] = useState('정기 트레이닝 세션');
-  const [trTimeLabel, setTrTimeLabel] = useState('20:00');
-  const [trVenueId, setTrVenueId] = useState('suwon');
-  const [trUnlimited, setTrUnlimited] = useState(false);
-  const [trCapacity, setTrCapacity] = useState(8);
+  const [trainingId, setTrainingId] = useState(null);
+  const [editingTrainingId, setEditingTrainingId] = useState(null);
+  const [pickedSlot, setPickedSlot] = useState('');
+  const lessonCard = useRef(null);
+  const slotCta = useRef(null);
 
   const [consultCourse, setConsultCourse] = useState(null);
   const [analogConsultText, setAnalogConsultText] = useState('');
@@ -470,7 +486,9 @@ function OceanApp({authUser,googleError}) {
 
   const [allBookings, setBookings] = useState([]);
   const bookings = roleView === 'admin' ? allBookings : allBookings.filter(b => b.authUserId === userId);
-  const [openHomeBookingsBox, setOpenHomeBookingsBox] = useState(true);
+  // null: 다가오는 일정이 있을 때만 펼친다.
+  const [openHomeBookingsBox, setOpenHomeBookingsBox] = useState(null);
+  const [openLessonsBox, setOpenLessonsBox] = useState(null);
 
   const [modal, setModal] = useState(null);
   const [moveDay, setMoveDay] = useState('');
@@ -598,17 +616,18 @@ function OceanApp({authUser,googleError}) {
         if (!active || request !== version) return;
         if (closures.error) throw closures.error;
         let admin = false;
-        let delegated = null;
+        let role = null;
+        let roles = null;
         if (userId) {
-          const { data, error } = await supabase.rpc('is_ocean51_admin');
+          const { data, error } = await supabase.rpc('o51_staff_role');
           if (error) throw error;
-          admin = data === true;
+          role = data;
+          admin = Boolean(role);
           if (!active || request !== version) return;
-          if (admin) {
-            const result = await supabase.rpc('o51_manager_ids');
-            // Older installations support admin access before delegation is enabled.
-            if (result.error && result.error.code !== 'PGRST202') throw result.error;
-            if (Array.isArray(result.data)) delegated = result.data;
+          if (['deputy','admin'].includes(role)) {
+            const result = await supabase.rpc('o51_staff_roles');
+            if (result.error) throw result.error;
+            roles = result.data;
           }
           if (initial) await ensureMemberCloud(authUser);
         }
@@ -634,10 +653,10 @@ function OceanApp({authUser,googleError}) {
             id:row.id,
             label: (row.op_delta>0 ? '+' : '') + row.op_delta + ' DP · ' + (row.sp_delta>0 ? '+' : '') + row.sp_delta + ' BP',
             detail: '잔여 ' + row.op_balance + ' DP / ' + row.sp_balance + ' BP',
-            time: new Date(row.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
+            time: new Date(row.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'})
           })));
-          setManagerIds(delegated);
-          setAdmin(admin);
+          setStaffRoles(roles);
+          setStaffRole(role);
           if (!admin) setRoleView('student');
           setMembers(list.filter(visible));
           setSelectedMemberId(previous => list.some(m => m.id === previous) ? previous : me.id);
@@ -830,10 +849,25 @@ function OceanApp({authUser,googleError}) {
       return acc;
     }, {});
 
+  const dayTrainings = upcomingTrainings.filter(tr => tr.date === selectedDateKey);
+  const selectedTraining = dayTrainings.find(tr => tr.id === trainingId);
+
   const lessonBookings = bookings.filter((b) => b.category !== 'training' && b.category !== 'tour' && ['approved','pending'].includes(b.status));
   const activeBookings = bookings.filter((b) => ['approved','pending'].includes(b.status));
   // 지난 트레이닝은 기록을 지우지 않고 화면에서만 감춘다.
-  const myHomeBookings = bookings.filter((b) => b.status !== 'declined' && !(b.category === 'training' && b.date < today));
+  // 다가오는 일정은 가까운 순서로 먼저, 지난 내역은 최근 순서로 뒤에 둔다.
+  const isUpcoming = b => b.date >= today && ['approved','pending'].includes(b.status);
+  const byUpcoming = (a, b) => isUpcoming(b) - isUpcoming(a) || (isUpcoming(a) ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
+  const myHomeBookings = bookings.filter((b) => b.status !== 'declined' && !(b.category === 'training' && b.date < today)).sort(byUpcoming);
+  const upcomingCount = myHomeBookings.filter(isUpcoming).length;
+  const showHomeBookings = openHomeBookingsBox ?? upcomingCount > 0;
+  const upcomingLessons = lessonBookings.filter(isUpcoming).length;
+  const showLessons = openLessonsBox ?? (roleView === 'admin' ? lessonBookings.length > 0 : upcomingLessons > 0);
+  const tomorrow = todayInSeoul(new Date(lessonClock + 86400000));
+  const bookingTitle = b => {
+    const tr = b.category === 'training' && trainings.find(item => item.id === b.trainingId);
+    return tr ? tr.title + ' · ' + toTwelveHourKorean(tr.timeLabel) : b.customTitle || CATEGORY_LABELS[b.category];
+  };
 
   const consecutiveDiscountPct = Math.min(10, servicePass * 5);
 
@@ -969,7 +1003,7 @@ function OceanApp({authUser,googleError}) {
     const warning = result === 'no_show'
       ? '노쇼를 확정하면 2 BP를 차감하고 1 DP를 반환합니다. 2 BP 미만이면 BP를 보존하고 예약한 1 DP만 사용합니다.'
       : '출석을 확정합니다. 과정 전체 종료일은 회원 관리에서 별도 등록합니다.';
-    if (!window.confirm([bk.applicantName, bk.date, getSlotObj(bk.slotId).label, warning].join('\\n'))) return;
+    if (!window.confirm([bk.applicantName, bk.date, getSlotObj(bk.slotId).label, warning].join('\n'))) return;
     const saved = await finishLessonCloud(bk.id,result);
     setBookings(prev => mergeById(prev,saved));
     setGuestNotice(result === 'no_show' ? '노쇼 처리가 완료됐습니다.' : '출석을 기록했습니다.');
@@ -978,7 +1012,7 @@ function OceanApp({authUser,googleError}) {
   const handleEndCourse = action(async () => {
     if (!endDay || endDay > today || !activeAdminMember || activeAdminMember.id !== selectedMemberId) return;
     const name = activeAdminMember.nickname || activeAdminMember.name || activeAdminMember.email;
-    if (!window.confirm(name + ' · 강습 종료일 ' + endDay + '\\n이날까지 지급된 무료 BP에 3개월 유효기간을 설정합니다. 이미 기간이 지났다면 즉시 만료됩니다. 등록할까요?')) return;
+    if (!window.confirm(name + ' · 강습 종료일 ' + endDay + '\n이날까지 지급된 무료 BP에 3개월 유효기간을 설정합니다. 이미 기간이 지났다면 즉시 만료됩니다. 등록할까요?')) return;
     applyMember(await endCourseCloud(selectedMemberId,endDay));
     setEndDay('');
     setGuestNotice('강습 종료일을 등록했습니다.');
@@ -1038,11 +1072,6 @@ function OceanApp({authUser,googleError}) {
     popBbyong('approve', e, reqId);
   });
 
-  const handleChangeSelectedMemberGrade = action(async (grade, e) => {
-    applyMember(await setGradeCloud(selectedMemberId, grade));
-    popBbyong('approve', e, 'grade');
-  });
-
   const handleGrantCourseCoins = action(async (e) => {
     const addOp = Math.max(0, Number(grantOpInput) || 0);
     const addSp = Math.max(0, Number(grantSpInput) || 0);
@@ -1062,27 +1091,35 @@ function OceanApp({authUser,googleError}) {
     notifyPassChange('패스 차감', subOp + ' DP / ' + subSp + ' BP');
     popBbyong('change', e, 'deduct');
   });
-  const handleCreateTraining = action(async (e) => {
-    e.preventDefault();
-    if (!trTimeLabel) return setGuestNotice('트레이닝 시간을 설정하세요.')
-    const draftTr = {
-      date: selectedDateKey,
-      timeLabel: trTimeLabel,
-      venueId: trVenueId,
-      title: trTitle.trim() || '정기 트레이닝 세션',
-      unlimited: trUnlimited,
-      capacity: trUnlimited ? null : Math.max(1, Number(trCapacity) || 1),
-      enrolled: 1,
-      participants: [],
-      isOpen: true
-    };
-    const saved = await insertTrainingCloud(draftTr, authUser);
+  const handleCreateTraining = action(async (draft, e) => {
+    if (draft.date < today) return setGuestNotice('오늘 이후 날짜를 선택해 주세요.');
+    const saved = await insertTrainingCloud({...draft, enrolled:1, participants:[], isOpen:true}, authUser);
     const createdTraining = {...saved,host:{user_id:userId,host_name:currentParticipantName}};
     setTrainings(prev => mergeById(prev, createdTraining));
-    setTrainingPage(1);
+    setTrainingId(createdTraining.id);
     setOpenTrainingsBox(true);
+    setGuestNotice(formatMonthDayWeekday(createdTraining.date) + ' ' + createdTraining.title + ' 등록 완료');
     popBbyong('approve', e, createdTraining.id);
   });
+
+  const handleEditTraining = action(async (tr, draft, e) => {
+    if (draft.date < today) return setGuestNotice('오늘 이후 날짜를 선택해 주세요.');
+    if (!draft.unlimited && draft.capacity < tr.enrolled) return setGuestNotice('현재 참여 인원 ' + tr.enrolled + '명보다 적은 정원은 저장할 수 없습니다. 확인해 주세요.');
+    const saved = await updateTrainingCloud(tr.id, draft);
+    setTrainings(prev => mergeById(prev, {...saved,host:tr.host}));
+    setEditingTrainingId(null);
+    setGuestNotice('정기 트레이닝 일정 수정 완료');
+    popBbyong('approve', e, tr.id);
+  });
+
+  const goToDay = dateKey => {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    setSelectedYear(year);
+    setSelectedMonth(month);
+    setSelectedDay(day);
+  };
+  // 탭을 옮긴 뒤에도 강습 신청 카드가 보이도록 한 박자 늦춘다.
+  const showLessonCard = () => setTimeout(() => lessonCard.current?.scrollIntoView?.({block:'start', behavior:'smooth'}), 80);
 
   const toggleTrainingOpen = action(async (id, e) => {
     popBbyong('bbyong', e, `tr-open-${id}`);
@@ -1120,7 +1157,7 @@ function OceanApp({authUser,googleError}) {
       return;
     }
     const title = trItem.title + ' · ' + formatTrainingDateTime12h(trItem.date, trItem.timeLabel);
-    const result = await joinTrainingAtomicCloud(trItem.id, currentParticipantName, title);
+    const result = await joinTrainingAtomicCloud(trItem.id, currentParticipantName, trItem.title);
     applyMember(result.member);
     setTrainings(prev => mergeById(prev, result.training));
     setBookings(prev => mergeById(prev, result.booking));
@@ -1152,13 +1189,13 @@ function OceanApp({authUser,googleError}) {
     setGuestNotice(formatMonthDayWeekday(selectedDateKey) + ' ' + slots.map(id => getSlotObj(id).partLabel).join(' · ') + (closed ? ' 예약 마감 완료' : ' 예약 다시 열기 완료'));
   });
 
-  const openConsultForCourse = (courseObj, e) => {
+  const openConsultForCourse = (courseObj, e, when = '') => {
     const targetCourse = courseObj || selectedCourseObj;
     popBbyong('request', e, `consult-${targetCourse.id}`);
     setSelectedCourseId(targetCourse.id);
     setConsultCourse(targetCourse);
     setConsultSubmitted(false);
-    setAnalogConsultText(`성명:\n연락처:\n등록 상담 코스: ${targetCourse.name} (${targetCourse.base2Price})`);
+    setAnalogConsultText(`성명:\n연락처:\n등록 상담 코스: ${targetCourse.name} (${targetCourse.base2Price})${when && '\n희망 일정: ' + when}`);
     setModal('consult');
   };
 
@@ -1266,6 +1303,13 @@ function OceanApp({authUser,googleError}) {
     popBbyong('approve', e, `tour-edit-save-${tourId}`);
   });
 
+  const toggleTourOpen = action(async (tour, e) => {
+    const saved = await updateTourCloud(tour.id, {version:tour.version, isOpen:!tour.isOpen});
+    setTours(prev => prev.map(item => item.id === saved.id ? saved : item));
+    setGuestNotice(tour.title + (saved.isOpen ? ' 모집 다시 열기 완료' : ' 모집 마감 완료'));
+    popBbyong('change', e, tour.id);
+  });
+
   const handleDeleteTour = action(async (tourId, e) => {
     popBbyong('change', e, `tour-del-${tourId}`);
     await deleteTourCloud(tourId);
@@ -1284,7 +1328,7 @@ function OceanApp({authUser,googleError}) {
     );
     if (existing) return;
 
-    const isFull = !trItem.unlimited && (trItem.enrolled || 0) >= (trItem.capacity || 0);
+    const isFull = !trItem.isOpen || (!trItem.unlimited && (trItem.enrolled || 0) >= (trItem.capacity || 0));
     if (isFull) {
       openConsultForCourse(
         {
@@ -1420,17 +1464,19 @@ function OceanApp({authUser,googleError}) {
   };
 
   const renderLessonApplicationsCard = () => (
-    <div className="bg-slate-950/85 border border-slate-800 rounded-2xl p-3 space-y-2">
-      <div className="text-xs font-black text-slate-200">
-        {roleView === 'admin' ? '🛡️ 강습 신청 현황 (관리자 승인)' : '📋 강습 신청 현황'}
-      </div>
-      <div className="space-y-2">
+    <div className={'bg-slate-950/85 border border-slate-800 rounded-2xl p-3 space-y-2' + (upcomingLessons ? ' has-upcoming' : '')}>
+      <button type="button" aria-expanded={showLessons} onClick={() => setOpenLessonsBox(!showLessons)}
+        className="w-full flex items-center justify-between text-left text-xs font-black text-slate-200">
+        <span>{roleView === 'admin' ? '🛡️ 강습 신청 현황 (관리자 승인)' : '📋 강습 신청 현황'} {upcomingLessons > 0 && <b className="soon">예정 {upcomingLessons}건</b>}</span>
+        <span className="shrink-0 text-[10px] text-slate-400">{showLessons ? '접기 ▲' : '펼치기 ▼'}</span>
+      </button>
+      {showLessons && <div className="space-y-2">
         {lessonBookings.length === 0 ? (
           <div className="text-[11px] text-slate-400 px-2.5 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80">
             진행 중인 강습 신청이 없습니다.
           </div>
         ) : (
-          <Paged items={lessonBookings} size={3} label="강습 신청 현황">{(bk) => (
+          <Paged items={[...lessonBookings].sort(byUpcoming)} size={3} label="강습 신청 현황">{(bk) => (
             <div
               key={bk.id}
               className={`p-2.5 rounded-xl border space-y-1.5 transition-all duration-300 ${bbyongId === bk.id ? 'bbyong-pop' : ''} ${
@@ -1494,38 +1540,39 @@ function OceanApp({authUser,googleError}) {
             </div>
           )}</Paged>
         )}
-      </div>
+      </div>}
     </div>
   );
 
   const renderHomeMyBookingsCard = () => {
     if (!isLoggedInSession || roleView !== 'student') return null;
     return (
-      <div className="bg-slate-900/95 border border-amber-300/40 rounded-2xl p-3 space-y-2">
+      <div className={'bg-slate-900/95 border border-amber-300/40 rounded-2xl p-3 space-y-2' + (upcomingCount ? ' has-upcoming' : '')}>
         <button
           type="button"
-          onClick={() => setOpenHomeBookingsBox((v) => !v)}
+          aria-expanded={showHomeBookings}
+          onClick={() => setOpenHomeBookingsBox(!showHomeBookings)}
           className="w-full flex items-center justify-between text-left text-xs font-black text-amber-300"
         >
-          <span>📋 나의 예약 현황 ({myHomeBookings.length}건)</span>
-          <span className="text-[10px] text-slate-400">{openHomeBookingsBox ? '접기 ▲' : '펼치기 ▼'}</span>
+          <span>📋 나의 예약 현황 ({myHomeBookings.length}건) {upcomingCount > 0 && <b className="soon">예정 {upcomingCount}건</b>}</span>
+          <span className="text-[10px] text-slate-400">{showHomeBookings ? '접기 ▲' : '펼치기 ▼'}</span>
         </button>
 
-        {openHomeBookingsBox && (
+        {showHomeBookings && (
           <div className="space-y-1.5 pt-0.5">
             {myHomeBookings.length === 0 ? (
               <div className="text-[11px] text-slate-400 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800">
                 현재 예약 내역이 없습니다.
               </div>
             ) : (
-              <Paged items={myHomeBookings} size={5} label="나의 예약 현황">{(bk) => (
+              <Paged items={myHomeBookings} size={3} label="나의 예약 현황">{(bk) => (
                 <div
                   key={bk.id}
-                  className="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1 text-[11px]"
+                  className={'p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1 text-[11px]' + (isUpcoming(bk) ? ' soon-row' : '')}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="font-extrabold text-white leading-snug">
-                      {bk.customTitle || CATEGORY_LABELS[bk.category]}
+                      {bookingTitle(bk)}
                     </div>
                     {renderStatusBadge(bk.status, bk.category === 'training', Boolean(bk.isWaitlist))}
                   </div>
@@ -1624,15 +1671,24 @@ function OceanApp({authUser,googleError}) {
   );
 
   const activeAdminMember = members.find((m) => m.id === selectedMemberId) || members[0];
-  const activeAdminMemberGrade = activeAdminMember?.grade;
 
-  const isManager = managerIds?.includes(activeAdminMember?.id);
-  const toggleManager = action(async () => {
-    if (!activeAdminMember || !managerIds || activeAdminMember.authUserId === userId) return;
-    const name = activeAdminMember.nickname || activeAdminMember.email;
-    if (!window.confirm(name + ' 계정의 메니져 권한을 ' + (isManager ? '해제' : '위임') + '하시겠습니까?')) return;
-    const {error} = await supabase.rpc('o51_set_manager', {p_id:activeAdminMember.id, p_enabled:!isManager});
-    if (error) throw error;
+  const rankOf = m => m?.authUserId === userId ? (staffRole || m?.grade) : staffRoles?.[m?.id] || m?.grade;
+  const activeRank = rankOf(activeAdminMember);
+  const ownAccount = activeAdminMember?.authUserId === userId;
+  const canAppoint = staffRole === 'admin' && !ownAccount;
+  const changeRank = action(async (rank, e) => {
+    if (!activeAdminMember || rank === (ownAccount ? activeAdminMember.grade : activeRank)) return;
+    const staffChange = [rank, activeRank].some(value => ['manager','deputy'].includes(value));
+    const name = activeAdminMember.nickname || activeAdminMember.name || activeAdminMember.email;
+    if (staffChange && !window.confirm(name + ' 회원을 ' + rankLabels[rank] + '(으)로 바꿀까요?\n' + rankNotes[rank])) return;
+    if (canAppoint) {
+      const {error} = await supabase.rpc('o51_set_rank', {p_id:activeAdminMember.id, p_rank:rank});
+      if (error) throw error;
+      setStaffRoles(prev => ({...prev, [activeAdminMember.id]:staffRank(rank)}));
+      setMembers(prev => prev.map(m => m.id === activeAdminMember.id ? {...m, grade:rank === 'associate' ? 'associate' : 'regular'} : m));
+    } else applyMember(await setGradeCloud(activeAdminMember.id, rank));
+    setGuestNotice(name + ' 회원 분류 변경 완료 · ' + rankLabels[rank]);
+    popBbyong('approve', e, 'grade');
   });
 
   const renderAdminCoinBox = () => (
@@ -1642,7 +1698,7 @@ function OceanApp({authUser,googleError}) {
         onClick={() => setOpenAdminCoinBox((v) => !v)}
         className="w-full flex items-center justify-between text-left text-xs font-black text-amber-300"
       >
-        <span>🪙 회원 코인 지급 / 차감 &amp; 등급 관리</span>
+        <span>🪙 {canGrant ? '회원 코인 지급 / 차감 & 등급 관리' : '회원 코인 차감'}</span>
         <span className="text-[10px] text-slate-400">{openAdminCoinBox ? '접기 ▲' : '펼치기 ▼'}</span>
       </button>
 
@@ -1655,58 +1711,26 @@ function OceanApp({authUser,googleError}) {
           >
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                [{managerIds?.includes(m.id) ? '메니져' : gradeLabel(m.grade)}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} DP / {m.servicePass ?? 0} BP
+                [{rankLabels[rankOf(m)] || '등급 미지정'}] {m.nickname || m.name || m.email} · {m.oceanPass ?? 0} DP / {m.servicePass ?? 0} BP
               </option>
             ))}
           </select>
 
-          {activeAdminMember && (
+          {activeAdminMember && canGrant && (
             <div className="p-2 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-slate-300 font-bold">회원 등급</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                    activeAdminMemberGrade === 'regular'
-                      ? 'bg-emerald-400 text-slate-950'
-                      : 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
-                  }`}
-                >
-                  {!activeAdminMemberGrade ? '등급 미지정' : activeAdminMemberGrade === 'regular' ? '정회원 (트레이닝 무료)' : '준회원 (최초 가입 2 BP · 1 BP/회)'}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => handleChangeSelectedMemberGrade('associate', e)}
-                  className={`py-1.5 rounded-lg text-[10px] font-black border transition ${
-                    activeAdminMemberGrade === 'associate'
-                      ? 'bg-sky-400 text-slate-950 border-sky-300'
-                      : 'bg-slate-900 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  준회원 전환
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => handleChangeSelectedMemberGrade('regular', e)}
-                  className={`py-1.5 rounded-lg text-[10px] font-black border transition ${
-                    activeAdminMemberGrade === 'regular'
-                      ? 'bg-emerald-400 text-slate-950 border-emerald-300'
-                      : 'bg-slate-900 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  정회원 전환
-                </button>
-                {managerIds && activeAdminMember.authUserId !== userId && (
-                  <button type="button" onClick={toggleManager}
-                    className="col-span-2 rounded-lg bg-cyan-900 text-cyan-100 py-2 text-xs font-bold">
-                    {isManager ? '메니져 해제' : '메니져 위임'}
+              <div className="rank-picker" role="group" aria-label="회원 분류">
+                <p>회원 분류 <b>{rankLabels[activeRank] || '등급 미지정'}</b></p>
+                {(canAppoint ? ['associate','regular','manager','deputy'] : ['associate','regular']).map(rank => (
+                  <button key={rank} type="button" aria-pressed={(ownAccount ? activeAdminMember.grade : activeRank) === rank}
+                    disabled={!canAppoint && !ownAccount && Boolean(staffRoles?.[activeAdminMember.id])}
+                    onClick={(e) => changeRank(rank, e)}>
+                    {rankLabels[rank]}<small>{rankNotes[rank]}</small>
                   </button>
-                )}
+                ))}
               </div>
               <div className="border-t border-slate-700 pt-2 text-[11px] text-slate-300">
                 <label htmlFor="course-end" className="font-bold text-white">강습 종료일 등록</label>
-                {activeAdminMember.courseEndedOn && <p>최근 종료일 {activeAdminMember.courseEndedOn}</p>}
+                {activeAdminMember.courseEndedOn && <p>최근 종료일 {formatMonthDayWeekday(activeAdminMember.courseEndedOn)}</p>}
                 <p className="my-1">종료일까지 지급된 무료 BP만 3개월 후 만료됩니다.</p>
                 <div className="flex gap-1">
                   <input id="course-end" type="date" value={endDay} max={today} onChange={e => setEndDay(e.target.value)}
@@ -1718,6 +1742,7 @@ function OceanApp({authUser,googleError}) {
             </div>
           )}
 
+          {canGrant && <>
           <select
             value={selectedPresetId}
             onChange={(e) => {
@@ -1741,6 +1766,7 @@ function OceanApp({authUser,googleError}) {
           <button type="button" onClick={handleGrantCourseCoins} className="w-full py-2 rounded-xl bg-amber-300 text-slate-950 font-black text-xs">
             코인 지급
           </button>
+          </>}
           <div className="grid grid-cols-2 gap-2 pt-1">
             <PassInput label="차감 DP" value={deductOpInput} onChange={setDeductOpInput} />
             <PassInput label="차감 BP" value={deductSpInput} onChange={setDeductSpInput} />
@@ -1827,6 +1853,49 @@ function OceanApp({authUser,googleError}) {
     </div>
   );
 
+  const trainingFull = tr => !tr.unlimited && tr.enrolled >= tr.capacity;
+  // 정기 트레이닝을 고르면 안내 사항과 참가 신청 버튼이 강습 신청 버튼을 대신한다.
+  const renderTrainingApply = () => {
+    const tr = selectedTraining;
+    const hosting = tr.host && tr.host.user_id === userId;
+    const joined = isAlreadyJoinedTraining(tr);
+    const closed = !tr.isOpen || trainingFull(tr);
+    return <div className="training-apply">
+      <div>
+        <h4>정기 트레이닝 안내</h4>
+        <p>참여 인원 {tr.enrolled}명{tr.unlimited ? '' : ' / 정원 ' + tr.capacity + '명'}</p>
+        <p>정회원(강습회원)은 <b>평생 무료</b>로 참여합니다.</p>
+        <p>준회원(비강습회원)은 최초 가입 시 2 BP를 받고, 참여할 때 1 BP를 사용합니다. 참가를 취소하면 돌려드립니다.</p>
+        <p className="notice">⚠️ 시작 24시간 전까지 최소 2인이 모이지 않으면 일정이 취소됩니다.</p>
+        {isLoggedInSession && !memberGrade && <p className="notice">참여 전 회원 등급 확인이 필요합니다.</p>}
+      </div>
+      {hosting ? <button type="button" disabled>내가 개설한 트레이닝입니다</button> :
+        joined ? <button type="button" className="leave" onClick={(e) => handleCancelTrainingJoin(tr, e)}>참가 신청 취소</button> :
+        <button type="button" disabled={closed} onClick={(e) => handleJoinTraining(tr, e)}>
+          {closed ? '모집이 마감되었습니다' : '정기 트레이닝 참가 신청 (1BP · 정회원 무료)'}</button>}
+    </div>;
+  };
+
+  // 신규 등록 탭의 시간대. 누르면 신청 가능 여부를 바로 알려주고 다음 단계로 이어준다.
+  const pickedCourseSlot = TIME_SLOTS.find(slot => pickedSlot === selectedDateKey + slot.id);
+  const pickCourseSlot = (slot, closed, e) => {
+    setPickedSlot(closed ? '' : selectedDateKey + slot.id);
+    const when = formatMonthDayWeekday(selectedDateKey) + ' ' + slot.partLabel;
+    setGuestNotice(closed ? when + '는 마감되었습니다. 다른 시간대를 눌러 보세요.' : '✨ ' + when + ' · 지금 바로 신청 가능합니다!');
+    if (closed) return;
+    popBbyong('request', e);
+    // 이어서 누를 신청 버튼이 알림에 가리지 않게 화면 가운데로 옮긴다.
+    setTimeout(() => slotCta.current?.scrollIntoView?.({block:'center', behavior:'smooth'}), 60);
+  };
+  const applyPickedSlot = e => {
+    if (isLoggedInSession && oceanPass > 0) {
+      setSelectedSlotId(pickedCourseSlot.id);
+      setTrainingId(null);
+      setTab('home');
+      showLessonCard();
+    } else openConsultForCourse(selectedCourseObj, e, formatMonthDayWeekday(selectedDateKey) + ' ' + pickedCourseSlot.label);
+  };
+
   // 관리자가 달력에서 고른 날짜의 시간대를 직접 마감한다.
   const renderSlotManager = () => {
     const open = TIME_SLOTS.filter(slot => !slotStates[slot.id]).map(slot => slot.id);
@@ -1851,11 +1920,6 @@ function OceanApp({authUser,googleError}) {
       </>}
     </section>;
   };
-
-  const pageSize = 3;
-  const totalTrainingPages = Math.max(1, Math.ceil(upcomingTrainings.length / pageSize));
-  const safeTrainingPage = Math.min(trainingPage, totalTrainingPages);
-  const pagedTrainings = upcomingTrainings.slice((safeTrainingPage - 1) * pageSize, safeTrainingPage * pageSize);
 
   const scubaPageSize = 5;
   const totalScubaPages = Math.max(1, Math.ceil(scubaLogs.length / scubaPageSize));
@@ -1920,14 +1984,14 @@ function OceanApp({authUser,googleError}) {
             <button className="float-right" onClick={()=>setNotice(null)}>닫기</button>
             {notice.admin ? <strong>{notice.destination==='consult'?<a href="#inquiries">접수된 상담 보기</a>:'예약 관리'}</strong> :
               detail ? <><strong>내 예약 상세 · {renderStatusBadge(detail.status)}</strong>
-                <p>{detail.customTitle}</p>
-                <p>{detail.date} {detail.lessonTime} {detail.category!=='tour' && getVenueObj(detail.venueId).name}</p></> :
+                <p>{bookingTitle(detail)}</p>
+                <p>{formatMonthDayWeekday(detail.date)} {detail.lessonTime} {detail.category!=='tour' && getVenueObj(detail.venueId).name}</p></> :
               <p>{notice.event==='cancel'?'취소된 예약입니다.':'현재 계정에서 확인할 수 없는 예약입니다.'}</p>}
           </section>}
         {uploading && <p role="status" className="text-center text-white">투어 사진 저장 중…</p>}
         {loadError && <button className="p-2 bg-rose-950 text-white" onClick={() => reload.current()}>{loadError}</button>}
         {guestNotice && (
-          <div role="status" key={guestNotice} className={'toast' + (/(완료|접수|참여 \(|무료 참여|저장했)/.test(guestNotice) ? ' done' : /(실패|부족|불가|없습니다|확인해|마감)/.test(guestNotice) ? ' warn' : '')}>
+          <div role="status" key={guestNotice} className={'toast' + (/(완료|접수|신청 가능합니다|참여 \(|무료 참여|저장했)/.test(guestNotice) ? ' done' : /(실패|부족|불가|없습니다|확인해|마감되)/.test(guestNotice) ? ' warn' : '')}>
             <i aria-hidden="true"/><span>{guestNotice}</span>
             <button type="button" aria-label="알림 닫기" onClick={() => setGuestNotice('')}>×</button>
           </div>
@@ -1952,14 +2016,14 @@ function OceanApp({authUser,googleError}) {
                     }}
                     className="w-full py-2 px-3 rounded-xl text-xs font-black bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/35 transition"
                   >
-                    📘 코스 등록 바로 보기
+                    📘 신규 등록 바로 보기
                   </button>
                 </div>
               ) : (
                 <div className="bg-slate-900/95 border border-emerald-500/35 rounded-2xl p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-black text-white">
-                      {nickname ? `${nickname}님` : '회원'} <small className="font-bold text-emerald-300">{gradeLabel(memberGrade)}</small>
+                      {nickname ? `${nickname}님` : '회원'} <small className="font-bold text-emerald-300">{rankLabels[staffRole] || gradeLabel(memberGrade)}</small>
                     </div>
                     <div className="mt-0.5 text-xs font-black">
                       <span className="text-amber-300">{oceanPass} DP</span> · <span className="text-sky-300">{servicePass} BP</span>
@@ -1977,7 +2041,6 @@ function OceanApp({authUser,googleError}) {
               )}
 
               {renderHomeMyBookingsCard()}
-              {isLoggedInSession && <PushSettings/>}
 
               {roleView === 'admin' && renderAdminCoinBox()}
 
@@ -1999,7 +2062,7 @@ function OceanApp({authUser,googleError}) {
                     <Paged key={String(showPastLessons)} items={visibleLessons} size={3} label="강습 신청자">{(item) => (
                       <div key={item.id} className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 text-[11px]">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-black text-white">{item.date} · {item.applicantName || '회원'} · {item.customTitle}</span>
+                          <span className="font-black text-white">{formatMonthDayWeekday(item.date)} · {item.applicantName || '회원'} · {item.customTitle}</span>
                           {renderStatusBadge(item.status)}
                         </div>
                         {eveningField(item)}
@@ -2019,6 +2082,8 @@ function OceanApp({authUser,googleError}) {
                 </div>
               )}
 
+
+              {roleView === 'admin' && <LessonReminders lessons={lessonBookings.filter(b => b.date === tomorrow && b.status === 'approved')}/>}
 
               {roleView === 'admin' && (
                 <section className="rounded-2xl border border-emerald-400/40 bg-slate-900/95 p-3.5">
@@ -2052,7 +2117,8 @@ function OceanApp({authUser,googleError}) {
                         </span>
                         {renderStatusBadge(req.status)}
                       </div>
-                      {req.status === 'pending' && (
+                      {req.status === 'pending' && !canGrant && <p className="text-slate-400">충전 승인은 부운영자 이상이 처리합니다.</p>}
+                      {req.status === 'pending' && canGrant && (
                         <div className="grid grid-cols-2 gap-1.5">
                           <button type="button" onClick={(e) => handleDecideChargeRequest(req.id, 'approved', e)} className="py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px]">
                             충전 수락
@@ -2084,114 +2150,33 @@ function OceanApp({authUser,googleError}) {
                   <span>🌊 정기 트레이닝 일정 ({upcomingTrainings.length}건)</span>
                   <span className="text-[10px] text-slate-400">{openTrainingsBox ? '접기 ▲' : '펼치기 ▼'}</span>
                 </button>
-                <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-2 text-[11px] font-bold leading-relaxed text-amber-200 [word-break:keep-all]">
-                  <span className="block">⚠️ 정기 트레이닝 시작 24시간 전</span>
-                  <span className="block">인원 미달 시(최소 2인) 일정은 취소됩니다.</span>
-                </p>
                 {openTrainingsBox && (
-                  <div className="space-y-2 pt-1">
-                    {isLoggedInSession && (
-                      <div className="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-[10px]">
-                        <span className="font-bold text-sky-200">
-                          {!memberGrade ? '참여 전 회원 등급 확인이 필요합니다.' : isRegularMember ? '정회원: BP 차감 없이 무료 참여' : `준회원(비강습회원): 참여 시 1 BP 차감 (보유 ${servicePass} BP)`}
-                        </span>
-                        {memberGrade === 'associate' && servicePass < 1 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setChargeMode('sp');
-                              setRequestChargeCount('1');
-                              setModal('spShortage');
-                            }}
-                            className="px-2 py-0.5 rounded bg-sky-400 text-slate-950 font-black"
-                          >
-                            BP 충전
-                          </button>
+                  <div className="training-list">
+                    {roleView === 'admin' && (isSelectedDatePast ? <p>오늘 이후 날짜를 달력에서 고르면 트레이닝을 개설할 수 있습니다.</p> :
+                      <TrainingForm day={selectedDateKey} dayLabel={formatMonthDayWeekday(selectedDateKey)} venues={VENUES} onSave={handleCreateTraining}/>)}
+                    {upcomingTrainings.length === 0 && <p>예정된 정기 트레이닝이 없습니다.</p>}
+                    <Paged items={upcomingTrainings} size={3} label="정기 트레이닝 일정">{(tr) => (
+                      <div key={tr.id} className="training-row">
+                        <button type="button" onClick={() => { goToDay(tr.date); setTrainingId(tr.id); showLessonCard(); }}>
+                          <b>{formatTrainingDateTime12h(tr.date, tr.timeLabel)}</b>
+                          <span>{getVenueObj(tr.venueId).shortName} · {tr.title}{!tr.isOpen && ' · 모집 마감'}</span>
+                        </button>
+                        {roleView === 'admin' && <div>
+                          <button type="button" aria-expanded={editingTrainingId === tr.id} onClick={() => setEditingTrainingId(editingTrainingId === tr.id ? null : tr.id)}>{editingTrainingId === tr.id ? '닫기' : '수정'}</button>
+                          <button type="button" onClick={(e) => toggleTrainingOpen(tr.id, e)}>{tr.isOpen ? '모집 마감' : '모집 열기'}</button>
+                          <button type="button" className="danger" onClick={(e) => handleDeleteTraining(tr, e)}>삭제</button>
+                        </div>}
+                        {roleView === 'admin' && editingTrainingId === tr.id && (
+                          <TrainingForm training={tr} today={today} venues={VENUES} onCancel={() => setEditingTrainingId(null)}
+                            onSave={(draft, e) => handleEditTraining(tr, draft, e)}/>
                         )}
                       </div>
-                    )}
-
-                    {roleView === 'admin' && (
-                      <form onSubmit={handleCreateTraining} className="p-2.5 rounded-xl bg-slate-950/85 border border-amber-400/35 space-y-1.5">
-                        <input type="text" value={trTitle} onChange={(e) => setTrTitle(e.target.value)} placeholder="트레이닝명" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <input type="time" aria-label="정기 트레이닝 시작 시간" required value={trTimeLabel} onChange={(e) => setTrTimeLabel(e.target.value)} placeholder="오후 8시" className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-cyan-200" />
-                          <select value={trVenueId} onChange={(e) => setTrVenueId(e.target.value)} className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-cyan-200">
-                            {VENUES.map((v) => <option key={v.id} value={v.id}>{v.shortName}</option>)}
-                          </select>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="flex items-center gap-1 text-[10px] text-slate-200">
-                            <input type="checkbox" checked={trUnlimited} onChange={(e) => setTrUnlimited(e.target.checked)} />
-                            무제한
-                          </label>
-                          {!trUnlimited && (
-                            <input type="number" min="1" max="50" value={trCapacity} onChange={(e) => setTrCapacity(e.target.value)} className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-center text-cyan-300" />
-                          )}
-                          <button type="submit" className="py-1 px-2.5 rounded-lg bg-amber-400 text-slate-950 font-black text-[10px]">등록</button>
-                        </div>
-                      </form>
-                    )}
-                    {pagedTrainings.map((tr) => {
-                      const isJoined = isAlreadyJoinedTraining(tr);
-                      const isFull = !tr.unlimited && tr.enrolled >= tr.capacity;
-                      return (
-                        <div key={tr.id} className="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-[11px] font-extrabold text-white truncate">
-                              {formatTrainingDateTime12h(tr.date, tr.timeLabel)} · {tr.title}
-                            </div>
-                            <div className="text-[10px] text-cyan-300">
-                              {getVenueObj(tr.venueId).shortName} · {tr.unlimited ? `무제한(${tr.enrolled}명)` : `${tr.enrolled}/${tr.capacity}명`}
-                            </div>
-                          </div>
-                          {roleView === 'admin' ? (
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button type="button" onClick={(e) => toggleTrainingOpen(tr.id, e)} className="px-2 py-1 rounded bg-slate-800 text-[10px] font-black text-emerald-300">
-                                {tr.isOpen ? '오픈중' : '마감'}
-                              </button>
-                              <button type="button" onClick={(e) => handleDeleteTraining(tr, e)} className="px-2 py-1 rounded bg-rose-500/20 text-[10px] font-black text-rose-200">
-                                삭제
-                              </button>
-                            </div>
-                          ) : tr.host && tr.host.user_id === userId ? <span className="text-xs text-cyan-200">개설자</span> : isJoined ? (
-                            <button type="button" disabled={tr.date<today} onClick={(e) => handleCancelTrainingJoin(tr, e)} className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 border border-rose-500/40 text-[10px] font-black shrink-0">
-                              {tr.date<today ? '종료' : '참여 취소'}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={!tr.isOpen || isFull}
-                              onClick={(e) => handleJoinTraining(tr, e)}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 ${!tr.isOpen || isFull ? 'bg-slate-800 text-slate-500' : 'bg-cyan-400 text-slate-950'}`}
-                            >
-                              {isFull ? '정원초과' : '참여하기'}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {totalTrainingPages > 1 && (
-                      <div className="flex items-center justify-end gap-1">
-                        <button type="button" disabled={safeTrainingPage <= 1} onClick={() => setTrainingPage((p) => Math.max(1, p - 1))} className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-cyan-300 disabled:opacity-40">‹</button>
-                        <span className="text-[10px] text-slate-300">{safeTrainingPage}/{totalTrainingPages}</span>
-                        <button type="button" disabled={safeTrainingPage >= totalTrainingPages} onClick={() => setTrainingPage((p) => Math.min(totalTrainingPages, p + 1))} className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-cyan-300 disabled:opacity-40">›</button>
-                      </div>
-                    )}
-
-                    <div className="text-center space-y-2 pt-2 border-t border-slate-800/90">
-                      <p className="text-[11px] font-bold text-slate-300 leading-relaxed [word-break:keep-all]">
-                        준회원(비강습회원)은 최초 가입 시 2 BP 지급 · 참여 시 1 BP 차감.
-                      </p>
-                      <p className="rounded-xl border border-amber-300/40 bg-gradient-to-r from-amber-400/10 to-amber-300/5 px-2 py-3 text-sm font-black text-amber-200 [word-break:keep-all]">
-                        정회원(강습회원) <strong className="text-amber-300">평생 무료 참여 가능.</strong>
-                      </p>
-                    </div>
+                    )}</Paged>
                   </div>
                 )}
               </div>
 
-              <div className="relative isolate bg-slate-900/95 border-2 border-emerald-400/65 rounded-2xl p-3.5 space-y-3 shadow-[0_0_24px_rgba(52,211,153,0.16)]">
+              <div ref={lessonCard} className="lesson-card relative isolate bg-slate-900/95 border-2 border-emerald-400/65 rounded-2xl p-3.5 space-y-3 shadow-[0_0_24px_rgba(52,211,153,0.16)]">
                   <div className={isGuest ? 'space-y-3 select-none opacity-50 blur-[3px] pointer-events-none' : 'space-y-3'} inert={isGuest}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-black text-emerald-300">🎟️ 강습 신청</span>
@@ -2203,13 +2188,13 @@ function OceanApp({authUser,googleError}) {
                     <div className="space-y-1">
                       {TIME_SLOTS.map((slot) => {
                         const closed = isFullClosed || closedSlotsForDay.includes(slot.id) || (roleView === 'student' && isSelectedDatePast);
-                        const active = selectedSlotId === slot.id && !closed;
+                        const active = !selectedTraining && selectedSlotId === slot.id && !closed;
                         return (
                           <button
                             key={slot.id}
                             type="button"
                             disabled={closed}
-                            onClick={() => setSelectedSlotId(slot.id)}
+                            onClick={() => { setSelectedSlotId(slot.id); setTrainingId(null); }}
                             className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between border ${
                               closed ? 'bg-slate-950/40 border-rose-500/25 text-slate-400 gap-1' : active ? 'bg-slate-800 border-amber-300 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-400'
                             }`}
@@ -2220,18 +2205,25 @@ function OceanApp({authUser,googleError}) {
                           </button>
                         );
                       })}
+                      {dayTrainings.map(tr => (
+                        <button key={tr.id} type="button" className="training-choice" aria-pressed={selectedTraining?.id === tr.id}
+                          onClick={() => setTrainingId(tr.id)}>
+                          <span><b>{formatTrainingDateTime12h(tr.date, tr.timeLabel)} {getVenueObj(tr.venueId).shortName}</b>{tr.title}</span>
+                          <em>{isAlreadyJoinedTraining(tr) ? '참여 중' : trainingFull(tr) ? '정원 마감' : !tr.isOpen ? '모집 마감' : selectedTraining?.id === tr.id ? '선택됨' : '참가 가능'}</em>
+                        </button>
+                      ))}
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={cannotBook}
-                      onClick={handleApplyLessonWithOp}
-                      className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
-                        cannotBook ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-300 hover:bg-amber-200 text-slate-950'
-                      }`}
-                    >
-                      ✨ 강습 신청 (1 DP)
-                    </button>
+                    {selectedTraining ? renderTrainingApply() : <button
+                        type="button"
+                        disabled={cannotBook}
+                        onClick={handleApplyLessonWithOp}
+                        className={`w-full py-2.5 px-3 rounded-xl font-black text-xs transition ${
+                          cannotBook ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-300 hover:bg-amber-200 text-slate-950'
+                        }`}
+                      >
+                        ✨ 강습 신청 (1 DP)
+                      </button>}
                   </div>
                   {isGuest && (
                     <div role="dialog" aria-labelledby="lesson-signup" className="absolute inset-0 flex items-center justify-center rounded-xl bg-slate-950/60 backdrop-blur-sm px-2">
@@ -2342,7 +2334,7 @@ function OceanApp({authUser,googleError}) {
                   </button>
                   {openCreditHistoryBox && (
                     <div className="space-y-1 pt-1">
-                      <Paged items={creditHistory} size={5} label="패스 이용 내역">{(item) => (
+                      <Paged items={creditHistory} size={3} label="패스 이용 내역">{(item) => (
                         <div key={item.id} className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800/80 text-[10px]">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-extrabold text-white">{item.label}</span>
@@ -2361,7 +2353,6 @@ function OceanApp({authUser,googleError}) {
             </div>
           ) : tab === 'courses' ? (
             <div className="space-y-3">
-              <h2 className="pt-1 text-center text-lg font-black text-white tracking-tight">가능한 일정과 코스 둘러 보기🌊</h2>
               {renderSharedCalendar('cal-course')}
 
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3.5 space-y-2.5">
@@ -2373,24 +2364,20 @@ function OceanApp({authUser,googleError}) {
                   {TIME_SLOTS.map((slot) => {
                     const closed = isSelectedDatePast || isFullClosed || closedSlotsForDay.includes(slot.id);
                     return (
-                      <div
-                        key={slot.id}
-                        className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
-                          closed ? 'bg-rose-950/35 border-rose-500/35 text-slate-400' : 'bg-cyan-950/35 border-cyan-400/40 text-white'
-                        }`}
-                      >
-                        <span className="font-bold">{slot.label}</span>
-                        {closed ? (
-                          <SlotBadge state={slotStates[slot.id] || 'approved'} />
-                        ) : (
-                          <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">강습 신청 가능</span>
-                        )}
-                      </div>
+                      <button key={slot.id} type="button" onClick={(e) => pickCourseSlot(slot, closed, e)}
+                        aria-pressed={pickedCourseSlot?.id === slot.id} className={'course-slot' + (closed ? ' closed' : '')}>
+                        <span>{slot.label}</span>
+                        {closed ? <SlotBadge state={slotStates[slot.id] || 'approved'} /> :
+                          <em key={String(pickedCourseSlot?.id === slot.id)}>{pickedCourseSlot?.id === slot.id ? '✓ 지금 바로 신청 가능!' : '강습 신청 가능'}</em>}
+                      </button>
                     );
                   })}
                 </div>
                 <div className="pt-2 border-t border-slate-800/90 text-center space-y-2">
-                  <p className="text-xs font-black text-cyan-200">{isSelectedDatePast || isFullClosed || closedSlotsForDay.length===TIME_SLOTS.length ? '다른 일정을 선택해 주세요.' : '✨ 신청 가능한 시간대를 확인해 주세요.'}</p>
+                  <p className="text-xs font-black text-cyan-200">{isSelectedDatePast || isFullClosed || closedSlotsForDay.length===TIME_SLOTS.length ? '다른 일정을 선택해 주세요.' : '✨ 원하는 시간대를 눌러 보세요.'}</p>
+                  {pickedCourseSlot && <button ref={slotCta} type="button" className="slot-cta" onClick={applyPickedSlot}>
+                    {pickedCourseSlot.partLabel} · {isLoggedInSession && oceanPass > 0 ? '이 시간으로 강습 신청하기' : '이 시간으로 등록 상담하기'}
+                  </button>}
                   <button
                     type="button"
                     onClick={(e) => openConsultForCourse(selectedCourseObj, e)}
@@ -2426,11 +2413,6 @@ function OceanApp({authUser,googleError}) {
                 </details>
               </div>
 
-              <section className="bg-blue-800 rounded-xl p-4 text-sm text-white">
-                <h3 className="font-bold text-lg">함께할수록, 더 큰 혜택.</h3>
-                <p>3인 이상 동반 등록 시 특별 혜택을 제공해 드립니다.</p>
-                <a className="inline-block mt-3 bg-white text-blue-900 font-bold rounded px-3 py-3" href="https://pf.kakao.com/_jPddn" aria-controls="consult-dialog" aria-haspopup="dialog">단체 등록 혜택 문의하기</a>
-              </section>
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-4 space-y-3 text-center">
                 <h3 className="text-base font-black text-amber-300">💰 가격에 포함된 사항</h3>
                 <div className="space-y-0.5 text-[11px]">
@@ -2456,6 +2438,11 @@ function OceanApp({authUser,googleError}) {
                   </div>
                 ))}
               </div>
+              <section className="bg-blue-800 rounded-xl p-4 text-sm text-white">
+                <h3 className="font-bold text-lg">함께할수록, 더 큰 혜택.</h3>
+                <p>3인 이상 동반 등록 시 특별 혜택을 제공해 드립니다.</p>
+                <a className="inline-block mt-3 bg-white text-blue-900 font-bold rounded px-3 py-3" href="https://pf.kakao.com/_jPddn" aria-controls="consult-dialog" aria-haspopup="dialog">단체 등록 혜택 문의하기</a>
+              </section>
             </div>
           ) : tab === 'tours' ? (
             <div className="space-y-3">
@@ -2505,7 +2492,7 @@ function OceanApp({authUser,googleError}) {
                 const myTourBooking = bookings.find(
                   (b) => b.authUserId === userId && b.category === 'tour' && b.tourId === tr.id && b.status !== 'declined'
                 );
-                const isTourFull = !tr.unlimited && (tr.enrolled || 0) >= (tr.capacity || 0);
+                const isTourFull = !tr.isOpen || (!tr.unlimited && (tr.enrolled || 0) >= (tr.capacity || 0));
 
                 return (
                   <div
@@ -2534,6 +2521,10 @@ function OceanApp({authUser,googleError}) {
                               className="px-2 py-0.5 rounded bg-sky-400/20 text-sky-200 border border-sky-400/40 text-[10px] font-black"
                             >
                               {isEditingThis ? '취소' : '수정'}
+                            </button>
+                            <button type="button" onClick={(e) => toggleTourOpen(tr, e)}
+                              className="px-2 py-0.5 rounded bg-emerald-400/20 text-emerald-200 border border-emerald-400/40 text-[10px] font-black">
+                              {tr.isOpen ? '모집 마감' : '모집 다시 열기'}
                             </button>
                             <button
                               type="button"
@@ -2953,8 +2944,8 @@ function OceanApp({authUser,googleError}) {
 
         <nav className="tabbar" aria-label="포털 메뉴">
           {[
-            { id: 'home', label: '예약 홈' },
-            { id: 'courses', label: '코스 등록' },
+            { id: 'home', label: '강습 신청' },
+            { id: 'courses', label: '신규 등록' },
             { id: 'tours', label: '투어' },
             { id: 'logbook', label: '로그북' }
           ].map((item) => (
@@ -2976,6 +2967,7 @@ function OceanApp({authUser,googleError}) {
                 <div role="dialog" aria-label="계정 관리" className="grid gap-3 text-center text-sm text-white">
                   <h3 className="font-bold">계정 관리</h3>
                   <button className="rounded-xl bg-sky-700 p-3" onClick={openNicknameModal}>닉네임 변경</button>
+                  <PushSettings/>
                   <a className="rounded-xl bg-slate-700 p-3" href="https://pf.kakao.com/_jPddn" target="_blank" rel="noopener noreferrer">관리자 문의</a>
                   <button className="p-2 text-rose-300" onClick={() => setModal('withdraw')}>탈퇴</button>
                   <button onClick={() => setModal(null)}>닫기</button>

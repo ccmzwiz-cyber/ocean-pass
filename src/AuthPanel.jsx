@@ -46,6 +46,7 @@ export default function AuthPanel({google,prepareGoogle,initial='login',finish,e
     if (!supabase) return setMessage('인증 서버를 사용할 수 없습니다.')
     setBusy(true)
     setMessage('')
+    let entering=false
     try {
       const auth=supabase.auth
       let result
@@ -56,7 +57,12 @@ export default function AuthPanel({google,prepareGoogle,initial='login',finish,e
       if(reset) result=await auth.updateUser({password:secret})
       if(result.error) throw result.error
       if(reset) return finish()
-      if(login) return
+      if(login) {
+        // 회원 화면으로 바뀌는 동안 로그인 양식이 다시 켜지지 않게 한다.
+        entering=true
+        setTimeout(()=>setBusy(false),4000)
+        return
+      }
       cooldown.set(key,now+60000)
       if(mode==='forgot') setMessage('가입된 이메일이면 재설정 링크를 보냈습니다. 스팸함도 확인하세요.')
       else {
@@ -66,7 +72,7 @@ export default function AuthPanel({google,prepareGoogle,initial='login',finish,e
     } catch(error) {
       cooldown.set(key,now+(error.status===429?60000:1800))
       setMessage(failure(error))
-    } finally {setBusy(false)}
+    } finally {if (!entering) setBusy(false)}
   }
   return <section className="auth-panel" aria-label="오션패스 계정">
     <div className="pass-brand"><img width="54" height="54" src="/pass-192.png" alt=""/>

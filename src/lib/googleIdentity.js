@@ -62,6 +62,8 @@ export async function signInWithGoogleCredential(credential, nonce) {
   if (error || !data.session) throw new Error('Google session unavailable')
 }
 
+export const returningFromGoogle = () => new URLSearchParams(window.location.search).has('google-result')
+
 export async function finishGoogleRedirect() {
   const query = new URLSearchParams(window.location.search)
   if (!query.has('google-result')) return
