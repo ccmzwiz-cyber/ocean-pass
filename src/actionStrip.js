@@ -1,3 +1,5 @@
+import {render, week, worthShowing} from './openSlots.js'
+
 // 홈페이지의 IN ACTION 슬라이드. 인증 SDK 없이 공개 게시물만 읽는다.
 const section = document.querySelector('#action-strip')
 const url = (import.meta.env.VITE_SUPABASE_URL || '').trim()
@@ -48,3 +50,14 @@ if (section && url) {
   // 숨은 구역은 관찰할 수 없으므로 바로 위의 리뷰가 가까워질 때 불러온다.
   new IntersectionObserver(start,{rootMargin:'600px'}).observe(document.querySelector('#reviews'))
 }
+
+async function loadSlots(target) {
+  const response = await fetch(url + '/rest/v1/rpc/o51_lesson_slots', {headers:{apikey:key}})
+  if (!response.ok) throw new Error('Schedule unavailable')
+  const days = week(await response.json())
+  if (!worthShowing(days)) return
+  render(target, days)
+  window.ScrollTrigger?.refresh()
+}
+const openSlots = document.querySelector('#open-slots')
+if (openSlots && url) loadSlots(openSlots).catch(() => {})

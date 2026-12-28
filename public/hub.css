@@ -632,3 +632,21 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 }
 .hero .actions .ghost{background:var(--accent);color:white}
 .hero .actions .ghost:hover{background:#2f74ff;color:white}
+/* 이번 주 남은 자리 */
+#open-slots{padding-block:clamp(48px,calc(5 * var(--vw)),80px)}
+.open-head{display:flex;align-items:end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.open-count{margin-top:10px;font-weight:700;color:var(--blue)}
+.open-days{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;list-style:none;margin:28px 0 0;padding:0}
+.open-days li{display:grid;gap:8px;padding:16px 12px;border:1px solid var(--line);border-radius:14px;background:white}
+.open-days b{font-size:17px}
+.open-days span{display:flex;justify-content:space-between;gap:6px;font-size:14px;white-space:nowrap}
+.open-days em{font-style:normal;font-weight:800;color:var(--blue)}
+.open-days .full{color:#5d6a7e}
+.open-days .full em{color:inherit}
+@media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) {
+ .open-days{grid-template-columns:1fr;gap:8px}
+ .open-days li{grid-template-columns:1.1fr repeat(3,1fr);align-items:center;gap:6px;padding:12px}
+ .open-days b{font-size:15px}
+ .open-days span{flex-direction:column;align-items:center;gap:0;font-size:13px;line-height:1.5}
+ .open-head .button{width:100%}
+}
