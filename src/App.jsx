@@ -284,6 +284,17 @@ function initialTab() {
   return 'home';
 }
 
+// 홈페이지의 '이번 주 남은 자리'에서 고른 날짜와 시간. 주소가 이상하거나 지난 날짜면 무시한다.
+function linkedSlot() {
+  const query = new URLSearchParams(window.location.search);
+  const day = query.get('day') || '';
+  const slot = TIME_SLOTS.find(item => item.id === query.get('slot'));
+  const date = new Date(day + 'T00:00:00Z');
+  if (initialTab() !== 'courses' || !slot || !/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0,10) !== day || isPastDateKey(day)) return null;
+  return {day, slot, parts:day.split('-').map(Number)};
+}
+
 const expired=new URLSearchParams(window.location.hash.slice(1)).has('error') || new URLSearchParams(window.location.search).has('error')
 if (expired) window.history.replaceState(null,'',window.location.pathname)
 
@@ -425,10 +436,12 @@ function OceanApp({authUser,googleError}) {
 
   const [specialties, setSpecialties] = useState(() => restoreSpecialties(readStorageJson(accountKey(userId,'specialties'), [])));
 
-  const [selectedYear, setSelectedYear] = useState(TODAY_YEAR);
-  const [selectedMonth, setSelectedMonth] = useState(TODAY_MONTH);
+  const [linked] = useState(linkedSlot);
+  const linkedOnce = useRef(false);
+  const [selectedYear, setSelectedYear] = useState(linked?.parts[0] ?? TODAY_YEAR);
+  const [selectedMonth, setSelectedMonth] = useState(linked?.parts[1] ?? TODAY_MONTH);
   const [turned, setTurned] = useState(null);
-  const [selectedDay, setSelectedDay] = useState(TODAY_DAY);
+  const [selectedDay, setSelectedDay] = useState(linked?.parts[2] ?? TODAY_DAY);
   const [selectedCourseId, setSelectedCourseId] = useState('fd-lv12');
   const [preferredSlot, setSelectedSlotId] = useState('slot-1');
   const [selectedVenueId] = useState('suwon');
@@ -1902,6 +1915,12 @@ function OceanApp({authUser,googleError}) {
     // 이어서 누를 신청 버튼이 알림에 가리지 않게 화면 가운데로 옮긴다.
     setTimeout(() => slotCta.current?.scrollIntoView?.({block:'center', behavior:'smooth'}), 60);
   };
+  // 홈페이지에서 고른 시간은 일정을 불러온 뒤 한 번만 눌러 준다. 그사이 마감됐으면 마감 안내가 나온다.
+  useEffect(() => {
+    if (!linked || !ready || linkedOnce.current) return;
+    linkedOnce.current = true;
+    pickCourseSlot(linked.slot, isFullClosed || closedSlotsForDay.includes(linked.slot.id));
+  });
   const applyPickedSlot = e => {
     if (isLoggedInSession && oceanPass > 0) {
       setSelectedSlotId(pickedCourseSlot.id);

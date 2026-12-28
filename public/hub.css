@@ -631,15 +631,18 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 .open-days{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;list-style:none;margin:28px 0 0;padding:0}
 .open-days li{display:grid;gap:8px;padding:16px 12px;border:1px solid var(--line);border-radius:14px;background:white}
 .open-days b{font-size:17px}
-.open-days span{display:flex;justify-content:space-between;gap:6px;font-size:14px;white-space:nowrap}
+.open-days :is(span,a){display:flex;justify-content:space-between;gap:6px;font-size:14px;white-space:nowrap}
 .open-days em{font-style:normal;font-weight:800;color:var(--blue)}
+.open-days a{border-radius:8px;color:inherit;text-decoration:none}
+.open-days a em{text-decoration:underline;text-underline-offset:3px}
+.open-days a:is(:hover,:focus-visible){background:#e8f0ff;box-shadow:0 0 0 6px #e8f0ff}
 .open-days .full{color:#5d6a7e}
 .open-days .full em{color:inherit}
 @media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) {
  .open-days{grid-template-columns:1fr;gap:8px}
  .open-days li{grid-template-columns:1.1fr repeat(3,1fr);align-items:center;gap:6px;padding:12px}
  .open-days b{font-size:15px}
- .open-days span{flex-direction:column;align-items:center;gap:0;font-size:13px;line-height:1.5}
+ .open-days :is(span,a){flex-direction:column;align-items:center;justify-content:center;min-height:44px;gap:0;font-size:13px;line-height:1.5}
  .open-head .button{width:100%}
 }
 /* 사진첩: 몬드리안식 구도. 자리와 크기는 src/bento.js가 사진 비율로 정한다. */
@@ -704,10 +707,12 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 .hero.scrub .manifest{will-change:transform;backface-visibility:hidden}
 #why .wrap>div{transform:translateZ(0)}
 /* 사진을 불러오는 동안에도 슬라이드 높이를 잡아 둔다. */
-#action-photos .strip-track{min-height:calc(clamp(230px,25 * var(--vw),400px) * 1.6 + 88px);padding:88px 0 0}
-/* 사진은 세로로 길게 구역 바닥까지 닿고, 뒤의 어두운 배경이 비치듯 완전히 사라진다. */
-#action-photos{padding-bottom:0}
-#action-photos .strip-track a{aspect-ratio:5/8;border-radius:12px 12px 0 0;background:none;transform-origin:50% 100%}
+/* 박스를 낮게 유지하려고 PC는 제목을 왼쪽, 사진을 오른쪽에 겹쳐 놓는다. 사진은 세로로 구역 바닥까지 닿고, 뒤의 어두운 배경이 비치듯 완전히 사라진다. */
+#action-photos{--photo:425px;display:grid;padding-block:0}
+#action-photos > *{grid-area:1/1;min-width:0}
+#action-photos .strip-heading{align-self:center}
+#action-photos .strip-track{margin-left:37%;min-height:calc(var(--photo) + 59px);padding:59px 0 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%);mask-image:linear-gradient(90deg,transparent,#000 14%)}
+#action-photos .strip-track a{width:auto;height:var(--photo);aspect-ratio:5/8;border-radius:12px 12px 0 0;background:none;transform-origin:50% 100%}
 #action-photos .strip-track a:is(:hover,:focus-visible){translate:0;box-shadow:none}
 #action-photos .strip-track a::before{content:none}
 #action-photos .strip-track img{-webkit-mask-image:linear-gradient(#000 30%,#000000a6 52%,#0000004d 72%,#00000014 88%,transparent);mask-image:linear-gradient(#000 30%,#000000a6 52%,#0000004d 72%,#00000014 88%,transparent)}
@@ -719,5 +724,7 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 #reviews .more-text{display:inline-flex;align-items:center;min-height:40px;margin-top:4px;color:var(--blue);font-size:15px;font-weight:800;text-decoration:underline;text-underline-offset:4px}
 #reviews .clamped .more-text{position:absolute;right:0;bottom:0;min-height:0;margin:0;padding:0 4px 0 44px;line-height:1.8;font-size:inherit;background:linear-gradient(90deg,transparent,white 34px);text-decoration:none}
 @media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) {
- #action-photos .strip-track{min-height:calc(min(74 * var(--vw),330px) * 1.6 + 66px);padding-top:66px}
+ #action-photos{--photo:min(calc(70 * var(--vw) - 29px),330px);display:block;padding-top:32px}
+ #action-photos .strip-track{margin-left:0;min-height:calc(var(--photo) + 34px);padding-top:34px;-webkit-mask-image:none;mask-image:none}
+ #action-photos .strip-track a{aspect-ratio:4/5}
 }
