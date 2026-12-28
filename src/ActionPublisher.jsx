@@ -2,9 +2,12 @@ import {useEffect,useState} from 'react'
 import {supabase} from './lib/supabase'
 import {compress} from './lib/compress'
 
-function webpBlob(url) {
-  const bytes=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
-  return new Blob([bytes],{type:'image/webp'})
+const videoTypes = ['video/mp4','video/webm']
+
+function toBlob(url) {
+  const [head,body] = url.split(',')
+  const bytes = Uint8Array.from(atob(body),c=>c.charCodeAt(0))
+  return new Blob([bytes],{type:head.slice(5,head.indexOf(';'))})
 }
 
 function youtube(value) {
@@ -16,7 +19,8 @@ function youtube(value) {
   return code
 }
 
-export default function ActionPublisher({onPublished}) {
+// review: 수강 후기 페이지. 모든 게시물을 '후기'로 분류한다.
+export default function ActionPublisher({onPublished,review=false}) {
   const [busy,lock] = useState(false)
   const [type,select] = useState('사진')
   const [message,set] = useState('')
@@ -27,9 +31,9 @@ export default function ActionPublisher({onPublished}) {
     setPreview('')
     set('')
     if (type!=='영상' || !file) return
-    if (file.size>20*1024*1024 || !['video/mp4','video/webm'].includes(file.type)) {
+    if (file.size>20*1024*1024 || !videoTypes.includes(file.type)) {
       e.target.value=''
-      return set('20MB 이하 MP4 또는 WebM을 선택하세요.')
+      return set('20MB 이하 MP4 또는 WebM을 선택하세요. 긴 영상은 YouTube 링크로 올려 주세요.')
     }
     setPreview(URL.createObjectURL(file))
   }
@@ -39,31 +43,38 @@ export default function ActionPublisher({onPublished}) {
     const form = e.currentTarget
     const {title,file,url} = Object.fromEntries(new FormData(form))
     if (!title.trim()) return set('제목을 입력하세요.')
-    const row = {title:title.trim(),category:type==='YouTube'?'영상':type}
+    const row = {title:title.trim(),category:review ? '후기' : type==='YouTube'?'영상':type}
     lock(true)
     set('게시 중…')
     try {
       if (url) row.youtube_id = youtube(url)
       else {
         const video = type==='영상'
-        if (video && (file.size>20*1024*1024 || !['video/mp4','video/webm'].includes(file.type))) return set('20MB 이하 MP4 또는 WebM을 선택하세요.')
-        const blob = video ? file : webpBlob(await compress(file))
-        row.object_path = crypto.randomUUID()+'.'+blob.type.split('/')[1]
-        const {error} = await supabase.storage.from('o51-action').upload(row.object_path,blob)
+        if (video && (file.size>20*1024*1024 || !videoTypes.includes(file.type))) return set('20MB 이하 MP4 또는 WebM을 선택하세요.')
+        let blob = file
+        if (!video) {
+          try { blob = toBlob(await compress(file,{max:2400000})) } catch (error) { return set(error.message) }
+        }
+        row.object_path = crypto.randomUUID()+'.'+blob.type.split('/')[1].replace('jpeg','jpg')
+        const {error} = await supabase.storage.from('o51-action').upload(row.object_path,blob,{contentType:blob.type})
         if (error) throw error
       }
       const {error} = await supabase.from('o51_action').insert(row)
-      if (error) throw error
+      if (error) {
+        // 게시되지 않은 파일은 저장소에 남기지 않는다.
+        if (row.object_path) await supabase.storage.from('o51-action').remove([row.object_path])
+        throw error
+      }
       form.reset()
       setPreview('')
       select('사진')
-      set('공식 홈페이지에 게시했습니다.')
+      set(review ? '수강 후기에 게시했습니다.' : '공식 홈페이지에 게시했습니다.')
       onPublished?.()
     } catch {
-      set(url ? 'YouTube 주소와 게시 권한을 확인하세요.' : '파일 형식, 크기와 게시 권한을 확인하세요.')
+      set(url ? 'YouTube 주소와 게시 권한을 확인하세요.' : '업로드하지 못했습니다. 게시 권한과 네트워크를 확인하세요.')
     } finally {lock(false)}
   }
-  return <details className="pass-settings"><summary>IN ACTION · 현장 소식 게시</summary>
+  return <details className="pass-settings"><summary>{review ? '수강 후기 사진 · 영상 올리기 (관리자)' : 'IN ACTION · 현장 소식 게시'}</summary>
     <form onSubmit={post}>
       <fieldset disabled={busy}>
         <select aria-label="미디어 종류" value={type} onChange={e=>{select(e.target.value);setPreview('');set('')}}>
@@ -71,8 +82,8 @@ export default function ActionPublisher({onPublished}) {
         </select>
         <input name="title" placeholder="게시물 제목" aria-label="게시물 제목" maxLength={90} required/>
         {type==='YouTube' ? <input type="url" name="url" required placeholder="YouTube 링크" aria-label="YouTube 링크"/> :
-        <label>{type==='영상'?'MP4 · WebM 20MB 이하':'JPG · PNG · WebP 8MB 이하'}
-          <input key={type} onChange={previewFile} type="file" name="file" required accept={type==='영상'?'video/mp4,video/webm':'image/jpeg,image/png,image/webp'}/></label>}
+        <label>{type==='영상'?'MP4 · WebM 20MB 이하':'JPG · PNG · HEIC 등 사진 60MB 이하 (자동 최적화)'}
+          <input key={type} onChange={previewFile} type="file" name="file" required accept={type==='영상'?videoTypes.join():'image/*'}/></label>}
         {preview && <div><video src={preview} controls playsInline muted aria-label="게시 전 영상 미리보기" style={{width:'100%',maxHeight:300}}/>
           <p>미리보기입니다. 공개 게시를 눌러야 업로드됩니다.</p></div>}
         <button>홈페이지에 공개 게시</button>

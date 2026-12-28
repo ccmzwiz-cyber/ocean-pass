@@ -1,13 +1,16 @@
 import {supabase} from './lib/supabase'
 
 const gallery = document.querySelector('#media-grid')
-const status = document.querySelector('.action-page [role=status]')
+const status = document.querySelector('[data-feed-status]')
 const more = document.querySelector('#more')
 const tabs = document.querySelectorAll('.action-filter button')
 const PHOTO = ['사진','투어','강습']
+const review = gallery.dataset.feed === 'review'
+const empty = review ? '' : '첫 번째 현장 소식을 준비하고 있습니다.'
+const isVideo = path => /\.(mp4|webm)$/.test(path)
 let category = '전체', version = 0, staff = false
 
-const label = row => row.category === '영상' ? '영상' : '사진'
+const label = row => row.youtube_id || isVideo(row.object_path) ? '영상' : '사진'
 
 // YouTube는 페이지 안 재생 창에서 연다(개인정보 강화 모드).
 let player
@@ -15,19 +18,32 @@ function playYoutube(id, title) {
   if (!player) {
     player = document.createElement('dialog')
     player.className = 'yt-player'
-    player.innerHTML = '<button type="button" class="yt-close" aria-label="영상 닫기">×</button><div class="yt-frame"></div>'
+    player.innerHTML = '<button type="button" class="yt-close" aria-label="영상 닫기">×</button><div class="yt-frame"></div><button type="button" class="yt-sound" hidden>소리 켜기</button>'
     player.querySelector('.yt-close').onclick = () => player.close()
     player.addEventListener('click', e => { if (e.target === player) player.close() })
     player.addEventListener('close', () => player.querySelector('.yt-frame').replaceChildren())
     document.body.append(player)
   }
+  // 휴대전화는 소리가 켜진 자동 재생을 막으므로 음소거로 시작하고 소리 버튼을 보인다.
+  const muted = matchMedia('(hover: none), (pointer: coarse)').matches
   const frame = document.createElement('iframe')
-  frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0'
+  frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=' +
+    encodeURIComponent(location.origin) + (muted ? '&mute=1' : '')
+  frame.referrerPolicy = 'strict-origin-when-cross-origin'
   frame.title = title
   frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
   frame.allowFullscreen = true
-  player.querySelector('.yt-frame').replaceChildren(frame)
+  // 닫힌 창에 넣으면 플레이어가 숨은 상태로 열려 자동 재생되지 않는다. 창을 먼저 연다.
   player.showModal()
+  player.querySelector('.yt-frame').replaceChildren(frame)
+  const sound = player.querySelector('.yt-sound')
+  sound.hidden = !muted
+  sound.onclick = () => {
+    for (const func of ['unMute','playVideo']) {
+      frame.contentWindow.postMessage(JSON.stringify({event:'command',func,args:[]}), 'https://www.youtube-nocookie.com')
+    }
+    sound.hidden = true
+  }
 }
 
 async function remove(row, item, button) {
@@ -38,7 +54,7 @@ async function remove(row, item, button) {
     if (error) throw error
     if (row.object_path) await supabase.storage.from('o51-action').remove([row.object_path])
     item.remove()
-    if (!gallery.childElementCount) status.textContent = '첫 번째 현장 소식을 준비하고 있습니다.'
+    if (!gallery.childElementCount) status.textContent = empty
   } catch {
     button.disabled = false
     window.alert('삭제하지 못했습니다. 권한을 확인하고 다시 시도하세요.')
@@ -53,7 +69,7 @@ function figure(row) {
   tag.textContent = label(row) + (row.youtube_id ? ' · YouTube' : '')
   caption.append(tag, row.title)
   const file = row.object_path && supabase.storage.from('o51-action').getPublicUrl(row.object_path).data.publicUrl
-  if (file && row.category === '영상') {
+  if (file && isVideo(row.object_path)) {
     const video = document.createElement('video')
     video.controls = video.playsInline = true
     video.preload = 'none'
@@ -102,10 +118,11 @@ function addDelete(item) {
 async function load() {
   const id = ++version
   more.hidden = true
-  status.textContent = '현장 소식을 불러오고 있습니다.'
+  status.textContent = review ? '' : '현장 소식을 불러오고 있습니다.'
   const offset = gallery.childElementCount
   try {
     let request = supabase.from('o51_action').select('*').order('created_at', {ascending: false}).order('id').range(offset, offset + 12)
+    request = review ? request.eq('category', '후기') : request.neq('category', '후기')
     if (category === '사진') request = request.in('category', PHOTO)
     else if (category === '영상') request = request.eq('category', '영상')
     const {data, error} = await request
@@ -113,7 +130,8 @@ async function load() {
     if (error) throw error
     gallery.append(...data.slice(0, 12).map(figure))
     more.hidden = data.length <= 12
-    status.textContent = gallery.childElementCount ? '' : '첫 번째 현장 소식을 준비하고 있습니다.'
+    status.textContent = gallery.childElementCount ? '' : empty
+    gallery.dispatchEvent(new Event('loaded'))
   } catch {
     if (id === version) status.textContent = '소식을 불러오지 못했습니다. 다시 선택해 주세요.'
   }
@@ -140,6 +158,10 @@ tabs.forEach(button => button.onclick = () => {
   gallery.replaceChildren()
   load()
 })
-document.querySelector('#action-publisher').addEventListener('published', () => tabs[0].click())
+document.querySelector('#action-publisher').addEventListener('published', () => {
+  if (tabs.length) return tabs[0].click()
+  gallery.replaceChildren()
+  load()
+})
 more.onclick = load
 load()

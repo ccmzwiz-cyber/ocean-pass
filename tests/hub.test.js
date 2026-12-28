@@ -42,11 +42,10 @@ test('Site header and menu work from all public pages and direct detail links', 
 
 test('Hub uses the supplied six review photos, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
-  assert.ok(doc.querySelector('#about + #locations + #courses + #fees'))
+  assert.ok(doc.querySelector('#about + #courses + #system + #locations + #fees'))
   assert.equal(doc.querySelector('.agency-heading h3').textContent, '디오션51 강습 협회')
   assert.equal(doc.querySelector('.agency-heading p').textContent, '선호하시는 라이선스 취득이 가능합니다.')
-  assert.ok(doc.querySelector('#reviews + #faq + #why + #contact'))
-  assert.equal(doc.querySelector('#contact h2').textContent,'지금 다이빙을시작하세요.')
+  assert.ok(doc.querySelector('#reviews + #action-strip + #faq + #why'))
   const pages = [...doc.querySelectorAll('#review-track > figure.review-page')]
   assert.deepEqual(pages.map(card => {
     const image = card.querySelector('img')
@@ -55,7 +54,6 @@ test('Hub uses the supplied six review photos, the company contacts and a 120px 
     assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [400,250])
     return image.src
   }), ['/reviews/6.png','/reviews/3.png','/reviews/2.png','/reviews/5.png','/reviews/7.png','/reviews/8.png'])
-  assert.equal(doc.querySelector('.review-controls span').textContent, '1 / ' + pages.length)
   const icon = doc.querySelector('link[rel="icon"][sizes="120x120"]')
   const png = readFileSync('public' + icon.href)
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)], [120,120])
@@ -68,7 +66,6 @@ test('Hub uses the supplied six review photos, the company contacts and a 120px 
 
 test('Hub prices, final registration amounts and destinations agree with Ocean Pass', () => {
   const doc = new JSDOM(html).window.document
-  const app = readFileSync('src/App.jsx','utf8')
   assert.equal(doc.querySelectorAll('tbody tr[id]').length, courses.length)
   assert.equal(doc.querySelectorAll('.catalog a').length,courses.length+2)
   const guides = new Map()
@@ -81,9 +78,13 @@ test('Hub prices, final registration amounts and destinations agree with Ocean P
     if (id.startsWith('kids-')) continue
     const c=courses.find(course=>course.id===id)
     assert.equal(target.outerHTML,doc.getElementById(id).outerHTML)
-    assert.equal(target.cells[0].textContent,c.name+c.detail)
-    assert.equal(target.cells[1].textContent,c.soloOnly ? '-' : c.base2Price)
-    assert.equal(target.cells[2].textContent,c.soloPrice)
+    assert.ok(target.cells[0].textContent.startsWith(c.name+c.detail))
+    assert.equal(target.cells[1].textContent,c.base2Price)
+    assert.equal(target.cells[2]?.textContent,c.soloOnly ? undefined : c.soloPrice)
+    // 패키지 할인은 1인 개별 등록 합계와의 차액이어야 한다.
+    const parts=c.parts?.map(part=>courses.find(item=>item.id===part).solo)
+    assert.equal(c.pack,parts ? parts.reduce((a,b)=>a+b)-c.solo : 0,id)
+    assert.equal(target.querySelectorAll('.deals em').length,c.pack ? 2 : 0)
   }
   assert.equal(doc.querySelectorAll('#freediving .level-map>div').length,4)
   assert.match(doc.getElementById('fd-padi-trial').textContent,/만 12세/)
@@ -93,20 +94,24 @@ test('Hub prices, final registration amounts and destinations agree with Ocean P
   assert.match(doc.querySelector('#fd-lv3 td:last-child').textContent,/390,000원/)
   assert.equal(doc.querySelector('#fd-advanced td').textContent,'385,000원')
   for (const link of doc.querySelectorAll('a[href^="#"]')) assert.ok(doc.getElementById(link.hash.slice(1)))
-  for (const link of doc.querySelectorAll('#contact nav a')) assert.ok(app.includes(link.href))
-  assert.equal(doc.querySelector('.site-header .portal').href,'https://pass.ocean-51.com/')
+  assert.equal(doc.querySelector('.site-header .portal').getAttribute('href'),'/#courses')
+  assert.equal(doc.querySelector('#sections .menu-portal').href,'https://pass.ocean-51.com/')
   assert.equal(doc.querySelector('.hero .horizon a:last-child').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees .schedule').href,'https://pass.ocean-51.com/courses')
   assert.equal(doc.querySelector('#fees h2').textContent,'코스 요금')
   assert.deepEqual([...doc.querySelectorAll('#fees .rates > details')].map(item=>item.id),['freediving','scuba','hybrid'])
-  assert.equal(doc.querySelector('#fees .split').nextElementSibling.id,'finder')
+  assert.equal(doc.querySelector('#fees .rates').nextElementSibling.id,'finder')
+  assert.ok(doc.querySelector('#finder + .fee-actions > .schedule + .consult-yellow'))
+  assert.ok(doc.querySelector('.fee-notes + .companions'))
+  assert.deepEqual(courses.filter(c=>c.agency==='AIDA').map(c=>c.name),['AIDA 체험 프리다이빙','AIDA 1','AIDA 2','AIDA 1+2','AIDA 3','AIDA 1+2+3','AIDA 4'])
+  assert.deepEqual(courses.filter(c=>c.agency==='PADI').map(c=>c.id),['fd-padi-trial','fd-basic','fd-freediver','fd-padi12','fd-advanced','fd-padi123','fd-master'])
+  assert.doesNotMatch(html,/개인 등록만 가능|개인 등록 전용/)
   assert.equal(doc.querySelectorAll('.rates details[open]').length,0)
   assert.deepEqual([...doc.querySelectorAll('#freediving .agency img')].map(i=>i.src),['/aida.png','/padi.png'])
   assert.doesNotMatch(html,/2인 동반|1인 단독|[+]35,000원/)
-  assert.equal(doc.querySelector('#hy-fw th').innerHTML,'프리다이빙 1+2 + 오픈 워터')
-  assert.equal(doc.querySelector('#hy-foad th').innerHTML,'프리다이빙 1+2 + 오픈 워터 + 어드밴스드')
+  assert.equal(doc.querySelector('#hy-fw th').firstChild.textContent,'프리다이빙 1+2 + 오픈 워터')
+  assert.equal(doc.querySelector('#hy-foad th').firstChild.textContent,'프리다이빙 1+2 + 오픈 워터 + 어드밴스드')
   assert.match(doc.querySelector('.fee-notes').textContent,/오산·용인[\s\S]*수원·성남/)
-  assert.equal(doc.querySelector('#contact .phone').href,'tel:050713978328')
   assert.doesNotMatch(doc.body.textContent,/[↘↗↑↓←→]/)
 })
 
@@ -114,7 +119,6 @@ test('Consultation, updated review, brand and linked policies are available', ()
   const {window} = new JSDOM(html,{runScripts:'outside-only'})
   window.eval(readFileSync('public/consult.js','utf8'))
   const doc = window.document
-  assert.ok(doc.querySelector('#review-track + .review-controls'))
   assert.match(doc.querySelectorAll('blockquote')[4].textContent,/치얼업해주시니 더 용기가 납니다/)
   assert.ok(doc.querySelector('.site-header .menu + .site-brand + .portal'))
   assert.equal(doc.querySelector('.site-brand').textContent,'THE OCEAN 51')
@@ -152,12 +156,19 @@ test('The fee finder covers each course and uses the final price for each regist
         course.value = item.value
         seen.push(item.value)
         const row = doc.getElementById(item.value)
-        const [base,solo] = Array.from(row.querySelectorAll('td'), cell => Number(cell.firstChild.textContent.replace(/[^0-9]/g,'')))
-        for (const [count,total] of [['1',solo],['2',base*2]]) {
+        const base = Number(row.dataset.base), solo = Number(row.dataset.solo)
+        for (const [count,total] of [['1',solo],['2',base]]) {
           people.value = count
+          people.dispatchEvent(new window.Event('change'))
           finder.querySelector('button').click()
           assert.ok(estimate.open)
-          assert.equal(estimate.querySelector('.total').textContent,row.hasAttribute('data-consult') ? '상담 후 확정' : row.hasAttribute('data-solo') && count==='2' ? '-' : total.toLocaleString('ko-KR')+'원',item.value)
+          assert.equal(estimate.querySelector('.total').textContent,total.toLocaleString('ko-KR')+'원',item.value)
+          assert.doesNotMatch(estimate.querySelector('dl').textContent,/2인 기준/)
+          if (row.dataset.pack) assert.match(estimate.querySelector('.estimate-deals').textContent,/패키지 할인!/)
+          if (count==='2' && solo>base) {
+            assert.ok(estimate.querySelector('.estimate-deals .duo b').textContent.includes((solo-base).toLocaleString('ko-KR')))
+            assert.ok(!estimate.querySelector('.estimate-deals').textContent.includes(solo.toLocaleString('ko-KR')+'원'))
+          }
           assert.equal(estimate.querySelector('.line').href,guides[option.index])
           assert.match(estimate.querySelector('.includes').textContent,/이론 강습/)
           assert.match(estimate.querySelector('.excludes').textContent,/풀 입장료/)
@@ -200,14 +211,14 @@ test('Animated estimate reaches the correct total and resets on repeat or unavai
       assert.equal(total.textContent,'0원')
       tick(window.performance.now()+280)
       const midway = Number(total.textContent.replace(/\D/g,''))
-      assert.ok(midway>0 && midway<140000)
+      assert.ok(midway>0 && midway<70000)
       tick(window.performance.now()+720)
-      assert.equal(total.textContent,'140,000원')
+      assert.equal(total.textContent,'70,000원')
       modal.open=false
       finder.elements.course.value='fd-aida4'
       finder.querySelector('button').click()
-      assert.equal(total.textContent,'-')
-      assert.equal(tick,null)
+      assert.equal(total.getAttribute('aria-label'),'590,000원')
+      assert.equal(finder.elements.people.disabled,true)
     } finally {window.close()}
   }
 })
@@ -224,7 +235,7 @@ test('Hub menu, course shortcuts and no-motion fallback', () => {
     const dialog = doc.querySelector('#consult-dialog')
     dialog.showModal = () => { dialog.open = true }
     dialog.close = () => { dialog.open = false }
-    for (const selector of ['.consult', '.companions a', '#about .line', '#fees .fee-actions .button']) {
+    for (const selector of ['.consult', '.companions a', '#fees .consult-yellow']) {
       const trigger = doc.querySelector(selector)
       assert.equal(trigger.getAttribute('aria-controls'),dialog.id)
       trigger.click()
@@ -234,9 +245,13 @@ test('Hub menu, course shortcuts and no-motion fallback', () => {
     }
     doc.querySelector('.menu').click()
     assert.equal(doc.querySelector('.menu').getAttribute('aria-expanded'),'true')
+    const [why,course] = doc.querySelectorAll('#sections details')
+    assert.deepEqual([why.open,course.open],[true,false])
+    course.querySelector('summary').click()
+    assert.deepEqual([why.open,course.open],[false,true])
     doc.querySelector('#sections a').click()
     assert.equal(doc.querySelector('.menu').getAttribute('aria-expanded'),'false')
-    assert.equal(doc.querySelector('.hero .button').hash,'#courses')
+    assert.equal(doc.querySelector('.hero .button').href,'https://pass.ocean-51.com/')
     assert.equal(doc.querySelectorAll('.mosaic img').length,5)
     assert.equal(doc.querySelectorAll('.course-guides a').length,4)
   } finally {
@@ -256,7 +271,8 @@ test('Pool controls follow swipes and jump directly to a selected facility', () 
     const dots = [...window.document.querySelectorAll('.pool-dots button')]
     const active = () => dots.filter(dot => dot.getAttribute('aria-current') === 'true')
     assert.equal(dots.length,3)
-    assert.deepEqual(active(),[dots[0]])
+    // 첫 화면의 가운데 카드는 오산 테마잠수풀이다.
+    assert.deepEqual(active(),[dots[1]])
     track.scrollLeft = 340
     track.dispatchEvent(new window.Event('scroll'))
     assert.deepEqual(active(),[dots[1]])
@@ -312,7 +328,10 @@ test('Reviews and journey panels share a horizontal rail, including wrap and key
       const track=doc.querySelector(selector)
       const active=()=>track.querySelector('[data-side=center]')
       assert.equal(active(),track.firstElementChild)
-      track.parentNode.querySelector('button').click()
+      const back = track.matches('.panel-stack') && track.parentNode.querySelector('button')
+      if (back) back.click()
+      else active().dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowLeft'}))
+      assert.equal(track.parentNode.querySelectorAll('.turn button').length, back ? 2 : 0)
       assert.equal(active(),track.lastElementChild)
       active().dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowRight'}))
       assert.equal(active(),track.firstElementChild)
@@ -331,10 +350,34 @@ test('Brand anchors, master fees and tour destinations',()=>{
   assert.match(readFileSync('public/dive-tours.html','utf8'), /pass.ocean-51.com\/tours/)
   for(const id of ['fd-aida4','fd-master']) {
     const row=doc.getElementById(id)
-    assert.equal(row.cells[1].textContent,'-')
-    assert.equal(row.cells[2].textContent,id==='fd-master'?'625,000원':'590,000원')
+    assert.equal(row.cells[1].colSpan,2)
+    assert.equal(row.cells[1].textContent,id==='fd-master'?'625,000원':'590,000원')
     assert.match(row.cells[0].textContent,/이론 1회 . 다이빙 풀 강습 4회/)
   }
+})
+
+test('Detail pages carry the new copy, open the fee popup in place and drop the home links',()=>{
+  const page=name=>new JSDOM(readFileSync('public/'+name+'.html','utf8')).window.document
+  for (const [name,copy] of [['story','BOLD. FLUID. PRECISE.'],['philosophy','진정한 다이버로'],['people','대표 강사 소개'],['vision','경계가 없습니다']]) {
+    const doc=page(name)
+    assert.ok(doc.querySelector('main').textContent.includes(copy),name)
+    for (const image of doc.querySelectorAll('main img')) assert.ok(readFileSync('public'+image.getAttribute('src')).length)
+  }
+  const contact=page('contact')
+  assert.deepEqual([...contact.querySelectorAll('.contact-actions a')].map(a=>a.textContent),['지금 바로 상담하기','예약 가능 스케줄 확인하기'])
+  assert.equal(contact.querySelector('.contact-actions a').getAttribute('aria-controls'),'consult-dialog')
+  assert.doesNotMatch(contact.querySelector('main').innerHTML,/cafe.naver|blog.naver|shopping.naver/)
+  for (const name of ['story','courses','fees','faq','reviews','contact','locations','training']) assert.equal(page(name).querySelector('main a[href="/"]'),null,name)
+  const {window}=new JSDOM(readFileSync('public/faq.html','utf8'),{runScripts:'outside-only'})
+  window.matchMedia=()=>({matches:true,addEventListener(){}})
+  const dialog=window.document.querySelector('#fee-dialog')
+  dialog.showModal=()=>{dialog.open=true}
+  window.document.querySelector('#estimate').showModal=()=>{}
+  window.eval(readFileSync('public/hub.js','utf8'))
+  window.document.querySelector('[data-fee-dialog]').click()
+  assert.ok(dialog.open && dialog.querySelector('.rates') && !dialog.querySelector('#finder').hidden)
+  window.close()
+  assert.equal(page('reviews').querySelector('#action-publisher').dataset.feed,'review')
 })
 
 test('Training pools link to the independent 3D view and back',()=>{

@@ -54,17 +54,7 @@ body {
   margin: 0;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
+#root { min-height:100svh; background:#030b18; }
 
 h1,
 h2 {
@@ -114,10 +104,6 @@ code {
 @tailwind components;
 @tailwind utilities;
 
-.course-intro {
-  background: radial-gradient(ellipse at top left, #14546988, transparent 72%),
-              linear-gradient(120deg, #0d293f, #101d35);
-}
 
 .calendar-tools {
   display: grid;
@@ -141,7 +127,6 @@ code {
   .specialty-list [lang=en] { font-size: 10px; }
 }
 
-nav.fixed { inset-inline: 0; margin-inline: auto; padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
 main.flex-1 { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .fixed.inset-0 > .bbyong-pop { max-height: calc(100dvh - 3rem); overflow-y: auto; }
 @media (max-width: 480px) {

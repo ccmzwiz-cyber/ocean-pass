@@ -43,6 +43,6 @@ export function openNickname(user,name,onSaved) {
 
 export function mountPublisher(container) {
   const root = createRoot(container)
-  root.render(<ActionPublisher onPublished={()=>container.dispatchEvent(new Event('published'))}/>)
+  root.render(<ActionPublisher review={container.dataset.feed==='review'} onPublished={()=>container.dispatchEvent(new Event('published'))}/>)
   return () => root.unmount()
 }

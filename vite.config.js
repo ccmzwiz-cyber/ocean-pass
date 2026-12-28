@@ -35,10 +35,11 @@ export default defineConfig(({command, mode}) => {
     }],
     build: {
       rolldownOptions: {
-        input: ['index.html', 'deepstation.html', 'in-action.html', 'portal-session.html', 'site-auth.js'],
+        input: ['index.html', 'deepstation.html', 'in-action.html', 'site-auth.js', 'src/actionFeed.js', 'src/actionStrip.js'],
         preserveEntrySignatures: 'exports-only',
         output: {
-          entryFileNames: chunk => chunk.name === 'site-auth' ? 'site-auth.js' : 'assets/[name]-[hash].js',
+          // public/의 정적 페이지가 고정 주소로 불러오는 모듈
+          entryFileNames: chunk => ['site-auth','actionFeed','actionStrip'].includes(chunk.name) ? '[name].js' : 'assets/[name]-[hash].js',
           codeSplitting: {
             groups: [
               {name: 'three-core', test: /three[\\/]build[\\/]three\.core\.js$/},

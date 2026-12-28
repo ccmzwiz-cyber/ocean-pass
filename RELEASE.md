@@ -38,3 +38,9 @@ Vercel에서 기존 정상 배포를 확인하고 필요 시 되돌린다. 구�
 - 교육 장소에서 /deepstation.html을 열면 독립된 Three.js 진입점과 GLB가 로드된다. 첫 페이지에는 직접 렌더링한 정적 미리보기만 사용한다. 수심과 평면 비율은 공식 단면도 기반 추정 모형이다.
 - 코스등록 링크는 /courses로 연결하며 /lessons의 예약 화면을 유지한다. 계정 관리의 탈퇴는 관리자가 처리하는 메일 요청이다. 운영 DB 변경 없음.
 - 빌드 후 허브 및 Pass의 루트 경로, 코스등록, 교육 장소와 3D 화면 간 왕복, 공개 일정을 확인한다.
+
+## 2026-12-28 홈페이지·포털 개편
+- 로그인은 `.ocean-51.com` 공용 쿠키(`sb-…-auth-token.*`)로 두 사이트가 함께 쓴다. iPhone 브라우저가 iframe 저장 공간을 분리해 portal-session.html 방식은 폐기했다. 로그아웃 표시는 `o51_auth=0`이다.
+- 브랜드·상담 문구는 scripts/brand/, 요금과 할인은 src/courseCatalog.js에서 고친 뒤 `node scripts/render-courses.mjs && node scripts/render-site-header.mjs`를 실행한다. 패키지 할인액은 1인 개별 등록 합계와의 차액으로 자동 계산한다.
+- 사진은 기기에서 변환해 올린다. WebP를 만들지 못하는 Safari는 JPEG로 올린다. 수강 후기 게시물은 o51_action의 '후기' 분류다. 운영 DB에 20261228160000_photo_formats_and_review_media.sql을 적용해야 Safari 사진과 후기 게시가 동작한다(적용 여부를 먼저 확인).
+- public/real/은 센터에서 촬영한 사진이다. AI 생성 이미지는 새로 추가하지 않는다.

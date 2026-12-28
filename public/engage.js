@@ -16,8 +16,9 @@
 
   if (!calm && 'IntersectionObserver' in window) {
     const targets = document.querySelectorAll(
-      '#about :is(h2,h3,p,.line,.button), #courses :is(h2,h3,p,article,.card,li), #fees :is(h2,h3,p,.fee-actions), ' +
-      '#explore :is(h2,h3,p,a), #faq :is(h2,h3,details), #contact :is(h2,h3,p,a,.button)')
+      '#about :is(h2,h3,p,.line,.button), #courses .course-head :is(h2,p), #fees :is(h2,.rates,.fee-actions), ' +
+      '#system :is(h3,p,a), #explore :is(h2,.course-head p,.shortcuts), #faq :is(h2,h3,details), .strip-heading, ' +
+      '.brand-lead p, .brand-row > div > *, .brand-close :is(h2,p), .lead-instructor > div > *, .duo')
     const seen = new IntersectionObserver(entries => entries.forEach(entry => {
       if (!entry.isIntersecting) return
       entry.target.classList.add('in')
@@ -49,7 +50,7 @@
     document.body.append(box)
     requestAnimationFrame(() => box.classList.add('in'))
   }
-  const fees = document.getElementById('fees')
+  const fees = document.querySelector('main > #fees')
   if (fees && 'IntersectionObserver' in window) {
     let timer
     new IntersectionObserver(([entry]) => {

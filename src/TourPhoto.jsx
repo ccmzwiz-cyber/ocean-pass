@@ -32,12 +32,12 @@ export function TourPhotoField({tour, draft, change}) {
       const src = await compress(file)
       finish({src})
     } catch (error) {
-      finish({src:draft.src,error:error instanceof DOMException ? '사진 파일을 확인하세요.' : error.message})
+      finish({src:draft.src,error:error.message})
     }
   }
   return <div className="space-y-2 text-xs text-white">
-    <label className="block">모집 사진 · JPG, PNG, WebP 최대 8MB
-      <input className="block w-full my-1" type="file" accept="image/jpeg,image/png,image/webp" disabled={draft.busy} onChange={select}/>
+    <label className="block">모집 사진 · JPG, PNG, HEIC 등 최대 60MB (자동 최적화)
+      <input className="block w-full my-1" type="file" accept="image/*" disabled={draft.busy} onChange={select}/>
     </label>
     <TourPhoto tour={tour} preview={draft.src}/>
     {(draft.src || (draft.src===undefined && tour?.hasPhoto)) &&

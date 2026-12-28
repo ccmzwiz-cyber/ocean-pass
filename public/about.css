@@ -13,10 +13,10 @@ main{padding-top:var(--bar)}
 h3{margin-top:32px;font-size:clamp(20px,1.8vw,30px);line-height:1.4}
 .method h3:first-child{margin-top:0}
 .line{margin-top:30px;color:white}
-.field img{display:block;width:92%;height:auto}
+.field img{display:block;width:min(92%,460px);height:auto}
 .field img+img{width:67%;margin:-7% 0 0 auto;border:8px solid var(--sea)}
 #people p.credentials{font-size:15px;border-left:2px solid #357cff;padding-left:14px}
-#vision{background:linear-gradient(90deg,#030b18fa,#03193966),url(/flagship/reef.webp) center/cover}
+#vision{background:linear-gradient(90deg,#030b18fa,#03193966),url(/real/reef-sun.webp) center/cover}
 footer strong{display:block;font:400 12vw/1.2 var(--display);margin:16px 0 30px}
 footer div{display:flex;justify-content:center;gap:12px}
 footer a:last-child{background:#183360}

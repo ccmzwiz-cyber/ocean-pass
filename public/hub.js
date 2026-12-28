@@ -16,13 +16,11 @@ if (finder && estimate?.showModal) {
   const won = amount => number.format(amount) + '원'
   const total = estimate.querySelector('.total')
   let frame
-  function showTotal(unit, count) {
+  function showTotal(amount) {
     if (frame) cancelAnimationFrame(frame)
-    const amount = Number(unit.replace(/[,원]/g, '')) * count
-    const final = Number.isFinite(amount) ? won(amount) : unit
-    total.setAttribute('aria-label', final)
-    if (!amount || reduced.matches) {
-      total.textContent = final
+    total.setAttribute('aria-label', won(amount))
+    if (reduced.matches) {
+      total.textContent = won(amount)
       return
     }
     total.textContent = won(0)
@@ -35,6 +33,27 @@ if (finder && estimate?.showModal) {
     }
     frame = requestAnimationFrame(tick)
   }
+  // 할인 금액만 보여준다. 합산 요금이나 1인 등록 요금은 함께 적지 않는다.
+  function showDeals(row, duo) {
+    const pack = Number(row.dataset.pack || 0)
+    const extra = row.dataset.solo - row.dataset.base
+    const deals = []
+    if (pack) deals.push(['패키지 할인!', won(pack), ''])
+    if (duo && extra) deals.push([pack ? '2인 등록 추가 할인!!' : '2인 등록 할인!', '1인당 ' + won(extra), 'duo'])
+    if (!duo && extra) deals.push(['2인이 함께 등록하면', '1인당 ' + won(extra) + (pack ? ' 추가 할인' : ' 할인'), 'tip'])
+    estimate.querySelector('.estimate-deals').replaceChildren(...deals.map(([label, text, kind]) => {
+      const item = document.createElement('li')
+      const amount = document.createElement('b')
+      item.className = kind
+      amount.textContent = text
+      item.append(label + ' ', amount)
+      return item
+    }))
+    estimate.querySelector('.estimate-note').textContent = [
+      pack && '패키지 할인은 같은 과정을 1인으로 각각 등록할 때의 합계 기준입니다.',
+      duo && '3인 이상은 카카오톡으로 단체 혜택을 문의해 주세요.'
+    ].filter(Boolean).join(' ')
+  }
   const chat = document.createElement('a')
   chat.href = 'https://pf.kakao.com/_jPddn/chat'
   chat.className = 'button'
@@ -46,7 +65,7 @@ if (finder && estimate?.showModal) {
   let preferredCount = people.value
   people.addEventListener('change', () => { preferredCount = people.value })
   function syncPeople() {
-    const solo = document.getElementById(course.value).hasAttribute('data-solo')
+    const solo = document.getElementById(course.value).hasAttribute('data-single')
     people.value = solo ? '1' : preferredCount
     people.disabled = solo
   }
@@ -65,22 +84,17 @@ if (finder && estimate?.showModal) {
     event.preventDefault()
     const row = document.getElementById(course.value)
     syncPeople()
-    const count = Number(people.value)
-    const single = row.hasAttribute('data-solo')
-    const unit = row.cells[count===1 ? 2 : 1].textContent
+    const duo = people.value === '2'
     const scuba = discipline.value !== 'freediving'
     const trial = row.id.endsWith('-trial')
     estimate.querySelector('.selection').textContent =
-      [discipline, course, people].map(field => field.selectedOptions[0].text).join(' / ')
-    estimate.querySelector('.base').textContent = unit
-    estimate.querySelector('.estimate-count').textContent = count === 2 ? '2인 기준' : '1인'
-    showTotal(unit, count)
-    estimate.querySelector('.estimate-note').textContent = single ? '1인 개인 등록 전용 과정입니다.' :
-      count === 2 ? '3인 이상은 카카오톡으로 단체 혜택을 문의해 주세요.' : ''
+      [discipline, course, ...(row.hasAttribute('data-single') ? [] : [people])].map(field => field.selectedOptions[0].text).join(' / ')
+    showDeals(row, duo)
     estimate.querySelector('.includes').textContent = ['이론 강습','장비 대여(오산·용인)',!trial && '라이선스 발급 비용',scuba && !trial && 'PADI 스쿠버 e러닝'].filter(Boolean).join(' · ')
     estimate.querySelector('.excludes').textContent = ['다이빙 풀 입장료','수원·성남 장비 대여료',scuba && !trial && '스쿠버 해양 실습 실비'].filter(Boolean).join(' · ')
     estimate.querySelector('.line').href = discipline.selectedOptions[0].dataset.guide
     estimate.showModal()
+    showTotal(Number(duo ? row.dataset.base : row.dataset.solo))
   })
   estimate.addEventListener('click', event => {
     if (event.target === estimate) estimate.close()
@@ -115,6 +129,21 @@ function setupPools(poolTrack) {
   }
   poolTrack.addEventListener('scroll', syncPoolDots, {passive:true})
   window.addEventListener('resize', syncPoolDots)
+  // 휴대전화에서는 가운데 카드(오산 테마잠수풀)부터 보여 양옆 카드가 고르게 보인다.
+  const main = Math.floor(poolCards.length / 2)
+  poolTrack.scrollLeft = poolCards[main].offsetLeft - poolCards[0].offsetLeft
   syncPoolDots()
 }
 setupPools(document.querySelector('#pool-track'))
+
+// 첫 다이빙 가이드: 요금표와 계산기를 팝업으로 연다.
+const feeDialog = document.querySelector('#fee-dialog')
+if (feeDialog?.showModal) {
+  document.querySelectorAll('[data-fee-dialog]').forEach(link => link.addEventListener('click', event => {
+    event.preventDefault()
+    feeDialog.showModal()
+  }))
+  feeDialog.addEventListener('click', event => {
+    if (event.target === feeDialog || event.target.closest('[data-close]')) feeDialog.close()
+  })
+}

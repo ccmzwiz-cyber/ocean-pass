@@ -1,58 +1,68 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {JSDOM} from 'jsdom'
+import {CookieJar,JSDOM} from 'jsdom'
 
 const source = readFileSync('src/lib/siteSession.js','utf8').replaceAll('export ','')
-const site = 'https://ocean-51.com'
-const pass = 'https://pass.ocean-51.com'
+const site = 'https://ocean-51.com/'
+const pass = 'https://pass.ocean-51.com/'
 const key = 'sb-test-auth-token'
-const session = id=>JSON.stringify({user:{id}})
+const session = (id,extra='')=>JSON.stringify({user:{id,name:'다이버'+extra}})
 
-test('Portal storage accepts only its parent on the official site and only the configured session key', async t=>{
-  const {window:host}=new JSDOM('<body></body>',{url:site,runScripts:'outside-only'})
-  t.after(()=>host.close())
-  const {window:frame}=new JSDOM('',{url:pass+'/portal-session.html',runScripts:'outside-only'})
-  t.after(()=>frame.close())
-  Object.defineProperty(frame,'parent',{value:host})
-  frame.eval(source+'\nservePortalStorage("'+key+'")')
-  const send=(origin,from,data,port)=>frame.dispatchEvent(new frame.MessageEvent('message',{origin,source:from,ports:[port],data}))
-  let replies=0
-  const probe={postMessage(){replies++},close(){}}
-  const write={operation:'write',value:session('other')}
-  send('https://example.org',host,write,probe)
-  send(site,frame,write,probe)
-  assert.equal(replies,0)
-  assert.equal(frame.localStorage.length,0)
-  frame.localStorage.setItem('unrelated','untouched')
-  host.localStorage.setItem(key,session('diver'))
-  host.MessageChannel=MessageChannel
-  const storage=host.eval(source+'\nportalStorage("'+key+'")')
-  const iframe=host.document.querySelector('iframe')
-  assert.equal(iframe.src,pass+'/portal-session.html')
-  iframe.contentWindow.postMessage=(data,target,ports)=>{
-    assert.equal(target,pass)
-    send(site,host,data,ports[0])
-  }
-  iframe.onload()
-  assert.equal(await storage.getItem(key),session('diver'))
-  assert.equal(host.localStorage.getItem(key),null)
-  assert.equal(frame.localStorage.getItem(key),session('diver'))
-  send(site,host,{operation:'migrate',value:session('old')},probe)
-  assert.equal(frame.localStorage.getItem(key),session('diver'))
-  await storage.setItem(key,session('new'))
-  assert.equal(frame.localStorage.getItem(key),session('new'))
-  await storage.removeItem(key)
-  assert.equal(frame.localStorage.getItem(key),null)
-  assert.equal(frame.localStorage.getItem('unrelated'),'untouched')
+function open(url, cookieJar) {
+  const {window}=new JSDOM('',{url,cookieJar,runScripts:'outside-only'})
+  Object.assign(window,{TextEncoder,TextDecoder,Uint8Array})
+  return {window,storage:window.eval(source+'\nsharedStorage("'+key+'")')}
+}
+
+test('The website and the portal share one login even when their localStorage is separate',()=>{
+  const jar=new CookieJar()
+  const home=open(site,jar), portal=open(pass,jar)
+  home.storage.setItem(key,session('diver'))
+  assert.equal(portal.storage.getItem(key),session('diver'))
+  // 긴 세션은 여러 쿠키로 나누고, 짧아지면 남은 조각을 지운다.
+  const long=session('diver','가'.repeat(3000))
+  portal.storage.setItem(key,long)
+  assert.equal(home.storage.getItem(key),long)
+  portal.storage.setItem(key,session('diver'))
+  assert.equal(home.storage.getItem(key),session('diver'))
+  assert.match(home.window.document.cookie,/o51_auth=1/)
+  // 한쪽에서 로그아웃하면 다른 쪽의 사본으로 되살아나지 않는다.
+  home.storage.removeItem(key)
+  assert.equal(portal.storage.getItem(key),null)
+  assert.equal(portal.window.localStorage.getItem(key),null)
+  assert.doesNotMatch(home.window.document.cookie,/auth-token/)
 })
 
-test('Only the isolated storage frame can be embedded and the portal serves it directly',()=>{
-  const {headers,rewrites}=JSON.parse(readFileSync('vercel.json','utf8'))
-  const path='/portal-session.html'
-  assert.ok(!new RegExp('^'+headers[0].source+'$').test(path))
-  assert.ok(!new RegExp('^'+rewrites.find(rule=>rule.destination==='/pass.html').source+'$').test(path))
-  const csp=rule=>rule.headers.find(h=>h.key==='Content-Security-Policy').value
-  assert.ok(csp(headers[0]).includes("frame-ancestors 'none'"))
-  assert.ok(csp(headers.find(rule=>rule.source===path)).includes("frame-ancestors "+site+";"))
+test('Existing portal logins move to the shared session and unrelated keys stay local',()=>{
+  const jar=new CookieJar()
+  const portal=open(pass,jar)
+  portal.window.localStorage.setItem(key,session('member'))
+  assert.equal(portal.storage.getItem(key),session('member'))
+  assert.equal(open(site,jar).storage.getItem(key),session('member'))
+  portal.storage.setItem(key+'-code-verifier','local-only')
+  assert.equal(portal.storage.getItem(key+'-code-verifier'),'local-only')
+  assert.doesNotMatch(portal.window.document.cookie,/verifier/)
+  const outsider=open('https://example.org/',jar)
+  assert.equal(outsider.storage.getItem(key),null)
+})
+
+test('Returning to a page after the account changed elsewhere refreshes it once',()=>{
+  const jar=new CookieJar()
+  const home=open(site,jar), portal=open(pass,jar)
+  let changes=0
+  portal.window.changed=()=>changes++
+  portal.window.eval(source+'\nwatchAccount(sharedStorage("'+key+'"),"'+key+'",window.changed)')
+  Object.defineProperty(portal.window.document,'hidden',{value:false})
+  home.storage.setItem(key,session('diver'))
+  portal.window.dispatchEvent(new portal.window.Event('focus'))
+  portal.window.dispatchEvent(new portal.window.Event('focus'))
+  assert.equal(changes,1)
+})
+
+test('Every page refuses to be embedded',()=>{
+  const {headers}=JSON.parse(readFileSync('vercel.json','utf8'))
+  assert.equal(headers.length,1)
+  assert.equal(headers[0].source,'/(.*)')
+  assert.ok(headers[0].headers.find(h=>h.key==='Content-Security-Policy').value.includes("frame-ancestors 'none'"))
 })

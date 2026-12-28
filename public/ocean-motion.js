@@ -56,7 +56,8 @@
   }
 
   // An unbounded playhead keeps snapping continuous across the last/first seam.
-  function rail(root, controls, still, signal) {
+  // auto: 자동으로 넘기는 간격(ms). link: 옆 카드를 눌러도 바로 이동한다.
+  function rail(root, controls, still, signal, {auto=0, link:direct=false}={}) {
     const links = Array.from(root.children)
     const count = links.length
     const target = links.findIndex(el=>el.id && '#'+el.id===location.hash)
@@ -64,9 +65,9 @@
     const clock = {pos:Math.max(initial,0)}
     const index = wrap(0,count)
     const offset = wrap(-count/2,count/2)
-    const momentum = root.classList.contains('catalog') && !still
-    let goal=0, start=0, tween, lastTime, lastX, velocity
-    controls.hidden = false
+    const momentum = root.matches('.catalog,.strip-track') && !still
+    let held=false, rest=0, goal=0, start=0, tween, lastTime, lastX, velocity
+    if (controls) controls.hidden = false
     root.classList.add('loop')
     function paint() {
       links.forEach((el,i)=>{
@@ -82,17 +83,19 @@
       goal=Math.round(next)
       root.dataset.slide=index(goal)
       tween?.kill()
-      controls.querySelector('span').textContent = number(index(goal)+1)+' / '+number(count)
+      if (controls) controls.querySelector('span').textContent = number(index(goal)+1)+' / '+number(count)
       if (still || immediate) {clock.pos=goal;paint()}
-      else tween=gsap.to(clock,{pos:goal,duration:momentum ? .42+Math.min(distance,4)*.09 : .52,ease:'power3.out',onUpdate:paint})
+      else tween=gsap.to(clock,{pos:goal,duration:momentum ? .55+Math.min(distance,4)*.09 : .52,ease:'power3.out',onUpdate:paint})
     }
     go(clock.pos,true)
-    const [previous,next] = controls.querySelectorAll('button')
-    previous.addEventListener('click',()=>go(goal-1),{signal})
-    next.addEventListener('click',()=>go(goal+1),{signal})
+    if (controls) {
+      const [previous,next] = controls.querySelectorAll('button')
+      previous.addEventListener('click',()=>go(goal-1),{signal})
+      next.addEventListener('click',()=>go(goal+1),{signal})
+    }
     links.forEach((link,i)=>{
       link.addEventListener('click',e=>{
-        if (i===index(goal)) return
+        if (direct || i===index(goal)) return
         e.preventDefault()
         go(goal+offset(i-goal))
       },{signal})
@@ -110,7 +113,7 @@
     const proxy = document.createElement('div')
     const [drag] = Draggable.create(proxy,{
       type:'x',trigger:root,dragClickables:true,allowNativeTouchScrolling:true,minimumMovement:6,
-      onPress(){ start=clock.pos;lastTime=performance.now();lastX=this.x;velocity=0 },
+      onPress(){ held=true;start=clock.pos;lastTime=performance.now();lastX=this.x;velocity=0 },
       onDragStart(){tween?.kill()},
       onDrag(){
         const now=performance.now(), dt=Math.max(8,now-lastTime)
@@ -121,6 +124,7 @@
         paint()
       },
       onRelease(){
+        held=false;rest=performance.now()
         const delta=clock.pos-start
         if (this.isDragging || Math.abs(delta)>.001) {
           const fling = momentum && performance.now()-lastTime<95 && Math.abs(velocity)>.45
@@ -130,13 +134,26 @@
         }
       }
     })
+    // 커서·초점이 올라가 있거나 화면 밖이면 자동 넘김을 멈춘다.
+    let timer, seen=false, watcher
+    if (auto && !still) {
+      watcher=new IntersectionObserver(([entry])=>{seen=entry.isIntersecting},{threshold:.3})
+      watcher.observe(root)
+      timer=setInterval(()=>{
+        if (!seen || held || document.hidden || root.matches(':hover') && matchMedia('(hover:hover)').matches ||
+          root.querySelector(':focus-visible') || performance.now()-rest<auto) return
+        go(goal+1)
+      },auto)
+    }
     return ()=>{
+      clearInterval(timer)
+      watcher?.disconnect()
       tween?.kill()
       drag.kill()
       gsap.set(links,{clearProps:'all'})
       links.forEach(link=>delete link.dataset.side)
       root.classList.remove('loop')
-      controls.hidden=true
+      if (controls) controls.hidden=true
     }
   }
 
@@ -155,10 +172,17 @@
       }
       if (hero && !still && !short) cleanups.push(gallery(hero))
       const catalog=document.querySelector('.catalog')
-      if (catalog) cleanups.push(rail(catalog,document.querySelector('#explore .turn'),still,signal))
-      if (courses) cleanups.push(rail(courses,document.querySelector('#courses .turn'),still,signal))
+      if (catalog) cleanups.push(rail(catalog,null,still,signal,{auto:2800}))
+      if (courses) cleanups.push(rail(courses,null,still,signal))
+      const strip=document.querySelector('.strip-track')
+      const startStrip=()=>{
+        cleanups.push(rail(strip,null,still,signal,{auto:2600,link:true}))
+        ScrollTrigger.refresh()
+      }
+      if (strip?.childElementCount) startStrip()
+      else strip?.addEventListener('strip-ready',startStrip,{signal,once:true})
       document.querySelectorAll('.panel-stack, #review-track').forEach(track => {
-        cleanups.push(rail(track, track.parentElement.querySelector('.turn, .review-controls'),still,signal))
+        cleanups.push(rail(track, track.parentElement.querySelector('.turn'),still,signal))
       })
       ScrollTrigger.refresh()
       return ()=>{controller.abort();cleanups.forEach(fn=>fn?.())}
