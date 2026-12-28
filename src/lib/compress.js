@@ -20,6 +20,16 @@ async function decode(file) {
   }
 }
 
+// Safari는 WebP로 저장하지 못한다. 저장소가 받는 형식으로 기기에서 직접 변환한다.
+async function encodeWebp(context, quality) {
+  const {width,height} = context.canvas
+  const {default:encode} = await import('@jsquash/webp/encode')
+  const bytes = new Uint8Array(await encode(context.getImageData(0,0,width,height),{quality:quality*100}))
+  let binary = ''
+  for (let i=0; i<bytes.length; i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192))
+  return 'data:image/webp;base64,'+btoa(binary)
+}
+
 export async function compress(file, {edge=1600, max=400000}={}) {
   if (file.size > LIMIT) throw new Error('60MB 이하 사진을 선택하세요.')
   if (file.type && !file.type.startsWith('image/')) throw new Error('사진 파일을 선택하세요.')
@@ -31,14 +41,13 @@ export async function compress(file, {edge=1600, max=400000}={}) {
       const scale = Math.min(1, limit/Math.max(width,height))
       canvas.width = Math.max(1, Math.round(width*scale))
       canvas.height = Math.max(1, Math.round(height*scale))
-      // JPEG에는 투명 영역이 없으므로 흰 배경에 그린다.
+      // 투명 영역은 흰 배경으로 채운다.
       context.fillStyle = '#fff'
       context.fillRect(0,0,canvas.width,canvas.height)
       context.drawImage(image,0,0,canvas.width,canvas.height)
       for (const quality of [.84,.72,.6]) {
-        // Safari는 WebP로 저장하지 못하고 PNG를 돌려주므로 JPEG로 저장한다.
         let src = canvas.toDataURL('image/webp',quality)
-        if (!src.startsWith('data:image/webp;base64,')) src = canvas.toDataURL('image/jpeg',quality)
+        if (!src.startsWith('data:image/webp;base64,')) src = await encodeWebp(context,quality)
         if (src.length <= max) return src
       }
     }

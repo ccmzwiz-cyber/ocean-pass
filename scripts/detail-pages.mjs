@@ -124,15 +124,15 @@ export function detailPages() {
   <meta property="og:description" content="${page.intro}">
   <meta property="og:image" content="https://ocean-51.com${image}">
   <link rel="icon" href="/dolphin-120.png">
-  <link rel="stylesheet" href="/hub.css?v=renewal-1">
-  <link rel="stylesheet" href="/detail.css?v=renewal-1">
-  <link rel="stylesheet" href="/site-header.css?v=nav-6">
-  <script src="/site-header.js?v=nav-6" defer></script>
+  <link rel="stylesheet" href="/hub.css?v=renewal-3">
+  <link rel="stylesheet" href="/detail.css?v=renewal-3">
+  <link rel="stylesheet" href="/site-header.css?v=nav-7">
+  <script src="/site-header.js?v=nav-7" defer></script>
   <script defer src="/_vercel/insights/script.js"></script>
-  ${hub ? '<script src="/hub.js?v=renewal-1" defer></script>' : ''}
-  ${motion ? ['flagship/gsap.min','flagship/ScrollTrigger.min','flagship/Draggable.min','ocean-motion'].map(src=>'<script defer src="/'+src+'.js'+(src==='ocean-motion' ? '?v=renewal-1' : '')+'"></script>').join('\n  ') : ''}
+  ${hub ? '<script src="/hub.js?v=renewal-2" defer></script>' : ''}
+  ${motion ? ['flagship/gsap.min','flagship/ScrollTrigger.min','flagship/Draggable.min','ocean-motion'].map(src=>'<script defer src="/'+src+'.js'+(src==='ocean-motion' ? '?v=renewal-2' : '')+'"></script>').join('\n  ') : ''}
   ${consult ? '<link rel="stylesheet" href="/consult.css"><script defer src="/consult.js"></script>' : ''}
-  ${page.brand ? '<link rel="stylesheet" href="/brand.css?v=renewal-1"><link rel="stylesheet" href="/engage.css?v=renewal-1"><script defer src="/engage.js?v=renewal-1"></script>' : ''}
+  ${page.brand ? '<link rel="stylesheet" href="/brand.css?v=renewal-3"><link rel="stylesheet" href="/engage.css?v=renewal-3"><script defer src="/engage.js?v=renewal-2"></script>' : ''}
   ${id==='reviews' ? '<script type="module" src="/actionFeed.js"></script>' : ''}
 </head>
 <body id="top">

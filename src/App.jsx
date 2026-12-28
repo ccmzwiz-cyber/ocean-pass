@@ -96,10 +96,10 @@ function PassInput({label, value, onChange}) {
           className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-center font-black" />
       </label>
       <div className="grid grid-cols-3 gap-1 mt-1">
-        {[1,5,10,-1,-5,-10].map(delta => (
+        {[1,5,10].map(delta => (
           <button key={delta} type="button" className="rounded bg-slate-700 py-2 font-bold"
             onClick={() => onChange(amount => String(Math.max(0, Number(amount) + delta)))}>
-            {delta > 0 ? '+' : ''}{delta}
+            +{delta}
           </button>
         ))}
       </div>
@@ -1137,6 +1137,21 @@ function OceanApp({authUser,googleError}) {
     popBbyong('change', e, tr.id);
   });
 
+  const setSlotsClosed = action(async (slots, closed) => {
+    const {error} = await supabase.rpc('o51_set_slots_closed', {p_day:selectedDateKey, p_slots:slots, p_closed:closed});
+    if (error?.code === 'PGRST202') return setGuestNotice('예약 마감 기능의 DB 설정이 아직 적용되지 않았습니다. 확인해 주세요.');
+    if (error) throw error;
+    setClosedSlotMap(prev => {
+      const day = {...prev[selectedDateKey]};
+      for (const slot of slots) {
+        if (closed) day[slot] ??= 'closed';
+        else if (day[slot] === 'closed') delete day[slot];
+      }
+      return {...prev, [selectedDateKey]:day};
+    });
+    setGuestNotice(formatMonthDayWeekday(selectedDateKey) + ' ' + slots.map(id => getSlotObj(id).partLabel).join(' · ') + (closed ? ' 예약 마감 완료' : ' 예약 다시 열기 완료'));
+  });
+
   const openConsultForCourse = (courseObj, e) => {
     const targetCourse = courseObj || selectedCourseObj;
     popBbyong('request', e, `consult-${targetCourse.id}`);
@@ -1392,7 +1407,7 @@ function OceanApp({authUser,googleError}) {
         </div>
         {course.pack > 0 && <div className="deals">
           <em>패키지 할인! {won(course.pack)}</em>
-          {course.duo > 0 && <em className="duo">2인 등록 추가 할인!! {won(course.duo)}</em>}
+          {course.duo > 0 && <em className="duo">2인 등록 추가 할인! {won(course.duo)}</em>}
         </div>}
         <div className="course-prices">
           {course.soloOnly ? <div>강습비 <b>{course.soloPrice}</b></div> : <>
@@ -1795,7 +1810,7 @@ function OceanApp({authUser,googleError}) {
               <span>{day}</span>
               <div className="flex items-center gap-0.5 mt-0.5">
                 {dayStates.includes('pending') && <span aria-label="강습 신청 중" className="w-1.5 h-1.5 rounded-full bg-amber-300" />}
-                {(dayStates.includes('approved') || dayStates.includes('training')) && <span aria-label="예약 마감 시간대 있음" className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
+                {(dayStates.includes('approved') || dayStates.includes('training') || dayStates.includes('closed')) && <span aria-label="예약 마감 시간대 있음" className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
                 {!isDisabledForStudent && ((hasBooking && !dayStates.length) || hasTraining || hasTour) && (
                   <span className={`w-1 h-1 rounded-full ${isSelected || hasTraining ? 'bg-slate-950' : 'bg-emerald-400'}`} />
                 )}
@@ -1811,6 +1826,31 @@ function OceanApp({authUser,googleError}) {
       </div>
     </div>
   );
+
+  // 관리자가 달력에서 고른 날짜의 시간대를 직접 마감한다.
+  const renderSlotManager = () => {
+    const open = TIME_SLOTS.filter(slot => !slotStates[slot.id]).map(slot => slot.id);
+    const closed = TIME_SLOTS.filter(slot => slotStates[slot.id] === 'closed').map(slot => slot.id);
+    const labels = {pending:'강습 신청 중', approved:'강습 확정', training:'정기 트레이닝'};
+    return <section className="slot-manager" aria-label="예약 마감 관리">
+      <h3>예약 마감 관리 <small>{formatMonthDayWeekday(selectedDateKey)}</small></h3>
+      {isSelectedDatePast ? <p>오늘 이후 날짜를 선택해 주세요.</p> : <>
+        {TIME_SLOTS.map(slot => {
+          const state = slotStates[slot.id];
+          return <div key={slot.id}>
+            <span>{slot.label}</span>
+            {labels[state] ? <em>{labels[state]}</em> :
+              <button type="button" className={state ? 'reopen' : ''} aria-label={slot.partLabel + (state ? ' 마감 해제' : ' 예약 마감')}
+                onClick={() => setSlotsClosed([slot.id], !state)}>{state ? '마감 해제' : '예약 마감'}</button>}
+          </div>;
+        })}
+        <div className="slot-all">
+          <button type="button" disabled={!open.length} onClick={() => setSlotsClosed(open, true)}>이 날짜 전체 마감</button>
+          <button type="button" className="reopen" disabled={!closed.length} onClick={() => setSlotsClosed(closed, false)}>전체 마감 해제</button>
+        </div>
+      </>}
+    </section>;
+  };
 
   const pageSize = 3;
   const totalTrainingPages = Math.max(1, Math.ceil(upcomingTrainings.length / pageSize));
@@ -2032,6 +2072,7 @@ function OceanApp({authUser,googleError}) {
 
 
               {renderSharedCalendar('cal-main')}
+              {roleView === 'admin' && renderSlotManager()}
 
               <div className="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-3 space-y-2">
                 <button

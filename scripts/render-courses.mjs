@@ -37,7 +37,7 @@ function table(key) {
   const group = courses.filter(c=>c.category===key)
   const rows = group.map((c,i)=>{
     const attrs = ` data-base="${c.base}" data-solo="${c.solo}"` + (c.pack ? ` data-pack="${c.pack}"` : '') + (c.soloOnly ? ' data-single' : '')
-    const deals = c.pack ? `<span class="deals"><em>패키지 할인! ${won(c.pack)}</em>${c.duo ? `<em class="duo">2인 등록 추가 할인!! ${won(c.duo)}</em>` : ''}</span>` : ''
+    const deals = c.pack ? `<span class="deals"><em>패키지 할인! ${won(c.pack)}</em>${c.duo ? `<em class="duo">2인 등록 추가 할인! ${won(c.duo)}</em>` : ''}</span>` : ''
     const prices = c.soloOnly ? `<td colspan="2">${c.soloPrice}</td>` : `<td>${c.base2Price}</td><td>${c.soloPrice}</td>`
     const agency = key==='scuba'?'PADI':c.agency
     const title = agency && (i===0 || key!=='scuba' && agency!==group[i-1]?.agency) ?

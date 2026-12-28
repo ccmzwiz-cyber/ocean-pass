@@ -120,3 +120,14 @@
 .agree a{color:#8edbff;text-decoration:underline}
 .auth-panel [role=status]{font-size:14px;color:#ffe096}
 .auth-panel fieldset:disabled{opacity:.65}
+.slot-manager{padding:14px;border:1px solid #fee50066;border-radius:10px;background:var(--panel)}
+.slot-manager h3{font-size:15px;font-weight:800;color:#fee500}
+.slot-manager small{margin-left:6px;font-size:13px;color:white}
+.slot-manager p{margin-top:8px;font-size:13px}
+.slot-manager>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin-top:8px;font-size:13px;font-weight:700}
+.slot-manager em{font-style:normal;color:#a9bfda}
+.slot-manager button{min-width:92px;padding:10px 12px;font-weight:800;background:#d9283f;color:white}
+.slot-manager button.reopen{background:#fff;color:#07132c}
+.slot-manager button:disabled{opacity:.35}
+.slot-manager .slot-all{border-top:1px solid var(--line);padding-top:12px}
+.slot-all button{flex:1}

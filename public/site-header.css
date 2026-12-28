@@ -1,12 +1,12 @@
-:root { --bar:80px }
+:root { --bar:80px; --vw:1vw }
 .site-tools {
   position:fixed; z-index:15; display:grid; gap:8px;
-  right:calc(env(safe-area-inset-right,0px) + clamp(10px,2vw,34px));
-  bottom:calc(env(safe-area-inset-bottom,0px) + clamp(16px,3vw,40px));
+  right:calc(env(safe-area-inset-right,0px) + clamp(10px,calc(2 * var(--vw)),34px));
+  bottom:calc(env(safe-area-inset-bottom,0px) + clamp(16px,calc(3 * var(--vw)),40px));
   opacity:.68; transition:opacity .5s ease;
 }
 .site-tools a {
-  display:grid; place-items:center; width:clamp(44px,4vw,52px); aspect-ratio:1;
+  display:grid; place-items:center; width:clamp(44px,calc(4 * var(--vw)),52px); aspect-ratio:1;
   border-radius:11px; color:white; background:#061631; text-decoration:none;
   box-shadow:inset 0 0 0 1px #ffffff59,0 3px 12px #00133729;
 }
@@ -16,7 +16,7 @@
 .site-tools a:focus-visible { outline:3px solid #ef962d; outline-offset:2px }
 .ocean .horizon a:last-child { margin-right:54px }
 .viewer-page .site-tools { display:none }
-@media (max-width:600px), (max-height:480px) {
+@media (max-width:600px) and (max-device-width:1023px), (max-width:600px) and (hover:none), (max-width:600px) and (pointer:coarse), (max-height:480px) {
   .action-page { padding-bottom:calc(164px + env(safe-area-inset-bottom,0px)) }
   html:has(.site-tools) { scroll-padding-bottom:calc(160px + env(safe-area-inset-bottom,0px)) }
   .site-tools { gap:6px; bottom:calc(8px + env(safe-area-inset-bottom,0px)) }
@@ -26,7 +26,7 @@
 }
 @media (prefers-reduced-motion:reduce) { .site-tools { transition:none } }
 @media print { .site-tools { display:none } }
-@media (max-width:1199px) { :root { --bar:68px } }
+@media (max-width:1199px) and (max-device-width:1023px), (max-width:1199px) and (hover:none), (max-width:1199px) and (pointer:coarse) { :root { --bar:68px } }
 
 .site-header {
   position:fixed; inset:0 0 auto; z-index:20; color:#fff; background:#030b18;
@@ -57,7 +57,7 @@
 .site-header .menu[aria-expanded=true] i:last-child { transform:translateY(-4px) rotate(-45deg) }
 .site-header #sections {
   display:none; position:absolute; top:100%; left:4%; box-sizing:border-box;
-  width:min(92vw,380px); max-height:calc(100dvh - var(--bar)); margin:0; padding:8px 20px 16px;
+  width:min(calc(92 * var(--vw)),380px); max-height:calc(100dvh - var(--bar)); margin:0; padding:8px 20px 16px;
   overflow:auto; overscroll-behavior:contain; background:#030b18;
   border:1px solid #ffffff2e; border-radius:0 0 8px 8px; font-size:14px; font-weight:700;
 }
@@ -93,15 +93,31 @@
 .site-header .agency-menu { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:12px; border-block-start:1px solid #ffffff26 }
 .site-header .agency-menu b { color:#66e4ff }
 .site-header #sections .agency-menu a { border:0 }
-@media (min-width:1200px) and (max-width:1350px) { .site-header .site-brand { font-size:19px } }
-@media (max-width:780px) { .site-header .site-brand { font-size:19px } }
-@media (max-width:600px) {
+@media (min-width:1200px) and (max-width:1350px) and (max-device-width:1023px), (min-width:1200px) and (max-width:1350px) and (hover:none), (min-width:1200px) and (max-width:1350px) and (pointer:coarse) { .site-header .site-brand { font-size:19px } }
+@media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) { .site-header .site-brand { font-size:19px } }
+@media (max-width:600px) and (max-device-width:1023px), (max-width:600px) and (hover:none), (max-width:600px) and (pointer:coarse) {
   .site-header .portal { font-size:13px; padding:8px 10px; gap:6px }
   .site-header .portal small { font-size:8px }
   .site-header .portal svg { width:17px }
 }
-@media (max-width:405px) { .site-header .site-brand { font-size:17px } }
-@media (max-width:355px) {
+@media (max-width:405px) and (max-device-width:1023px), (max-width:405px) and (hover:none), (max-width:405px) and (pointer:coarse) { .site-header .site-brand { font-size:17px } }
+@media (max-width:355px) and (max-device-width:1023px), (max-width:355px) and (hover:none), (max-width:355px) and (pointer:coarse) {
   .site-header .site-brand { font-size:16px }
   .site-header .portal { font-size:12px; padding:7px }
+}
+
+/* PC 화면: 창 크기와 관계없이 1340px 기준 배치를 유지한다. 창이 더 좁으면 가로로 스크롤한다.
+   휴대전화와 태블릿은 화면 폭에 맞춘 모바일 배치를 쓴다. */
+@media (min-device-width:1024px) and (hover:hover) and (pointer:fine) {
+  :root { --vw:13.4px }
+  body:not(.viewer-page):has(> .site-header) { min-width:1340px }
+  body:not(.viewer-page) > .site-header { position:sticky; inset:auto; top:0; margin-bottom:calc(-1 * var(--bar)) }
+  body:not(.viewer-page) > .site-header .site-bar { position:relative; width:1233px }
+  body:not(.viewer-page) > .site-header #sections { left:0 }
+  body > :is(main,footer) .wrap { width:1180px }
+  .hero .frame { width:1340px; margin-inline:auto }
+  :is(.detail-intro,.guide-intro,.fed-cover,main > #tours) { width:1340px; margin-inline:auto; box-shadow:0 0 0 100vmax var(--sea,#030b18); clip-path:inset(0 -100vmax) }
+  .detail-intro img { mask-image:linear-gradient(90deg,transparent,#000 60%,#000 82%,transparent) }
+  main > #tours img { mask-image:linear-gradient(90deg,transparent,#0006 12%,#000 80%,transparent) }
+  .guide-intro img,.fed-cover > img { mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent) }
 }

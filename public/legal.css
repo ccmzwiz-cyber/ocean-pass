@@ -11,10 +11,10 @@ footer a:hover { color:#92d9ff }
 main { width:min(88%,820px); margin:auto }
 
 
-main { padding-block:clamp(40px,6vw,76px) }
+main { padding-block:clamp(40px,calc(6 * var(--vw)),76px) }
 h1,h2,strong,dt { color:#080f22 }
-h1 { margin:8px 0 12px; font-size:clamp(32px,5vw,48px); line-height:1.25; letter-spacing:-.07em }
-h2 { margin:0 0 16px; font-size:clamp(21px,3vw,25px); line-height:1.5; letter-spacing:-.05em }
+h1 { margin:8px 0 12px; font-size:clamp(32px,calc(5 * var(--vw)),48px); line-height:1.25; letter-spacing:-.07em }
+h2 { margin:0 0 16px; font-size:clamp(21px,calc(3 * var(--vw)),25px); line-height:1.5; letter-spacing:-.05em }
 small { font:bold 12px Arial,sans-serif; letter-spacing:.14em; color:#0645ba }
 p,ul,dl { margin:10px 0 }
 ul { padding-left:1.25em }
@@ -30,7 +30,7 @@ aside { background:#f2f6fc; padding:18px 24px; border-radius:14px; margin-top:32
 footer { text-align:center; padding:30px 12px; font-size:14px; color:#cbd6ea }
 footer a { display:inline-block; padding:6px 10px }
 footer p { font:bold 11px/1.7 Arial,sans-serif; letter-spacing:.06em; color:#97a4bc }
-@media(max-width:600px) {
+@media (max-width:600px) and (max-device-width:1023px), (max-width:600px) and (hover:none), (max-width:600px) and (pointer:coarse) {
   body { font-size:15px }
   main nav { grid-template-columns:1fr; padding:18px 20px }
 

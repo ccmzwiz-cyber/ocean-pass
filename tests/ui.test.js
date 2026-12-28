@@ -31,7 +31,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   const errors=[]
   w.addEventListener('error',e=>errors.push(e.message))
   let auth, user, failed=false
-  const writes=[]
+  const writes=[], closures=[]
   w.localStorage.setItem('ocean51_v2_members',JSON.stringify([{nickname:'cachedSecret'}]))
   w.localStorage.setItem('ocean51_v2_freediving_logs',JSON.stringify([{note:'cachedNote'}]))
   w.localStorage.setItem('ocean51_v3_DiverA_specialties',JSON.stringify([{id:'sp-1',cleared:true}]))
@@ -67,6 +67,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
       onAuthStateChange(fn){auth=fn;queueMicrotask(()=>fn('INITIAL_SESSION',null));return {data:{subscription:{unsubscribe(){}}}}}},
     channel:()=>channel,removeChannel(){},
     rpc:async (name,args)=>{
+      if(name==='o51_set_slots_closed'){closures.push(args);return {data:null}}
       if(name==='approve_charge_request_atomic'){
         assert.equal(user.id,'staff')
         assert.equal(args.p_request_id,payment.id)
@@ -201,7 +202,7 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.match(text(),/가능한 일정과 코스 둘러 보기🌊/)
   assert.doesNotMatch(text(),/1:1 프라이빗으로 안전하게|개인 등록 전용/)
   assert.match(text(),/스쿠버 체험.*1인 개인 등록 [+]30,000원/)
-  assert.match(text(),/AIDA 1[+]2.*패키지 할인! 60,000원2인 등록 추가 할인!! 50,000원/)
+  assert.match(text(),/AIDA 1[+]2.*패키지 할인! 60,000원2인 등록 추가 할인! 50,000원/)
   await click('예약 홈')
   assert.match(text(),/정기 트레이닝 시작 24시간 전인원 미달 시[(]최소 2인[)] 일정은 취소됩니다/)
   assert.doesNotMatch(text(),/강습 신청하기|콤보/)
@@ -308,7 +309,13 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   assert.match(text(),/회원 코인 지급.*강습 신청자 승인.*정기 트레이닝 참여 인원/)
   assert.match(text(),/확정 · HOST [(]개설자[)], GUEST대기 · WAIT/)
   assert.equal((text().match(/HOST/g)||[]).length,1)
+  assert.match(d.querySelector('.slot-manager').textContent,/강습 신청 중.*강습 확정.*예약 마감/)
+  await click('이 날짜 전체 마감')
+  assert.equal(JSON.stringify(closures.at(-1)),JSON.stringify({p_day:todayInSeoul(),p_slots:['slot-3'],p_closed:true}))
+  assert.match(text(),/3부 예약 마감 완료/)
   await click('회원 코인 지급')
+  assert.deepEqual([...d.querySelectorAll('.grid-cols-3 button')].slice(0,3).map(b=>b.textContent),['+1','+5','+10'])
+  assert.ok(![...d.querySelectorAll('button')].some(b=>/^-\d+$/.test(b.textContent)))
   assert.match(text(),/다이브 마스터 [(]수량 직접 입력[)]/)
   assert.match(text(),/AIDA 1[+]2[+]3 .*[(]6 DP · 2 BP[)]/)
   await click('회원 코인 지급')

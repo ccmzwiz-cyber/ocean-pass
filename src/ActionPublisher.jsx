@@ -70,8 +70,9 @@ export default function ActionPublisher({onPublished,review=false}) {
       select('사진')
       set(review ? '수강 후기에 게시했습니다.' : '공식 홈페이지에 게시했습니다.')
       onPublished?.()
-    } catch {
-      set(url ? 'YouTube 주소와 게시 권한을 확인하세요.' : '업로드하지 못했습니다. 게시 권한과 네트워크를 확인하세요.')
+    } catch (error) {
+      if (review && error?.code==='23514') set('후기 게시용 DB 설정이 아직 적용되지 않았습니다. 적용 후 다시 올려 주세요.')
+      else set(url ? 'YouTube 주소와 게시 권한을 확인하세요.' : '업로드하지 못했습니다. 게시 권한과 네트워크를 확인하세요.')
     } finally {lock(false)}
   }
   return <details className="pass-settings"><summary>{review ? '수강 후기 사진 · 영상 올리기 (관리자)' : 'IN ACTION · 현장 소식 게시'}</summary>

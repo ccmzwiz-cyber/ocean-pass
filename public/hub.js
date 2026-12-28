@@ -38,15 +38,15 @@ if (finder && estimate?.showModal) {
     const pack = Number(row.dataset.pack || 0)
     const extra = row.dataset.solo - row.dataset.base
     const deals = []
-    if (pack) deals.push(['패키지 할인!', won(pack), ''])
-    if (duo && extra) deals.push([pack ? '2인 등록 추가 할인!!' : '2인 등록 할인!', '1인당 ' + won(extra), 'duo'])
-    if (!duo && extra) deals.push(['2인이 함께 등록하면', '1인당 ' + won(extra) + (pack ? ' 추가 할인' : ' 할인'), 'tip'])
-    estimate.querySelector('.estimate-deals').replaceChildren(...deals.map(([label, text, kind]) => {
+    if (pack) deals.push([won(pack), '패키지 할인 혜택 적용중!', ''])
+    if (duo && extra) deals.push(['1인당 ' + won(extra), '2인 등록 할인 혜택 적용중!', 'duo'])
+    if (!duo && extra) deals.push(['1인당 ' + won(extra), '2인이 함께 등록하면 할인', 'tip'])
+    estimate.querySelector('.estimate-deals').replaceChildren(...deals.map(([text, label, kind]) => {
       const item = document.createElement('li')
       const amount = document.createElement('b')
       item.className = kind
       amount.textContent = text
-      item.append(label + ' ', amount)
+      item.append(amount, ' ' + label)
       return item
     }))
     estimate.querySelector('.estimate-note').textContent = [

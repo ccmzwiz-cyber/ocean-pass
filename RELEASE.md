@@ -42,5 +42,7 @@ Vercel에서 기존 정상 배포를 확인하고 필요 시 되돌린다. 구�
 ## 2026-12-28 홈페이지·포털 개편
 - 로그인은 `.ocean-51.com` 공용 쿠키(`sb-…-auth-token.*`)로 두 사이트가 함께 쓴다. iPhone 브라우저가 iframe 저장 공간을 분리해 portal-session.html 방식은 폐기했다. 로그아웃 표시는 `o51_auth=0`이다.
 - 브랜드·상담 문구는 scripts/brand/, 요금과 할인은 src/courseCatalog.js에서 고친 뒤 `node scripts/render-courses.mjs && node scripts/render-site-header.mjs`를 실행한다. 패키지 할인액은 1인 개별 등록 합계와의 차액으로 자동 계산한다.
-- 사진은 기기에서 변환해 올린다. WebP를 만들지 못하는 Safari는 JPEG로 올린다. 수강 후기 게시물은 o51_action의 '후기' 분류다. 운영 DB에 20261228160000_photo_formats_and_review_media.sql을 적용해야 Safari 사진과 후기 게시가 동작한다(적용 여부를 먼저 확인).
+- 사진은 기기에서 WebP로 변환해 올린다. Safari는 @jsquash/webp(WASM)를 쓰므로 CSP에 'wasm-unsafe-eval'이 필요하다.
+- **운영 DB 적용 대기 2건**: 20261228160000_photo_formats_and_review_media.sql(수강 후기 게시), 20261228173000_admin_slot_closures.sql(관리자 예약 마감). 적용 전에는 두 기능만 안내 문구를 보이고 동작하지 않는다.
+- PC는 1340px 고정 배치(site-header.css 맨 아래), 휴대전화·태블릿은 반응형이다. 새 max-width 규칙에는 기존처럼 max-device-width·hover·pointer 조건을 함께 쓴다.
 - public/real/은 센터에서 촬영한 사진이다. AI 생성 이미지는 새로 추가하지 않는다.
