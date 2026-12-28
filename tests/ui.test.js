@@ -28,6 +28,9 @@ test('Guest, two accounts, persisted measurements, request failure, admin and lo
   const dom=new JSDOM('<div id="root"></div>',{url:'https://ocean.test',runScripts:'outside-only',pretendToBeVisual:true})
   t.after(()=>dom.window.close())
   const w=dom.window,d=w.document
+  // 저녁에 돌려도 '오늘 3부'가 마감되지 않도록 화면의 시계를 오늘 아침 9시에서 시작한다.
+  const realNow=w.Date.now,morning=Date.parse(todayInSeoul()+'T09:00:00+09:00')-realNow()
+  w.Date.now=()=>realNow()+morning
   const errors=[]
   w.addEventListener('error',e=>errors.push(e.message))
   let auth, user, failed=false

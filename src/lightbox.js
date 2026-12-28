@@ -1,5 +1,5 @@
 // 사진첩 크게 보기. 화살표 키, 버튼, 좌우로 밀기로 넘기고 아래로 밀거나 뒤로 가기로 닫는다.
-let dialog, items = [], index = 0
+let dialog, items = [], index = 0, fading
 
 function button(name, label, sign, run) {
   const el = document.createElement('button')
@@ -18,10 +18,23 @@ function show(next) {
   if (video) media.controls = media.playsInline = media.autoplay = true
   else media.alt = title || '디오션51 현장 사진'
   media.src = src
-  const caption = document.createElement('figcaption')
-  caption.textContent = [title, items.length > 1 && (index+1) + ' / ' + items.length].filter(Boolean).join(' · ')
-  dialog.querySelector('figure').replaceChildren(media, caption)
+  dialog.querySelector('figure').replaceChildren(media)
+  if (title) {
+    const caption = document.createElement('figcaption')
+    caption.textContent = title
+    media.after(caption)
+  }
   for (const arrow of dialog.querySelectorAll('.light-prev,.light-next')) arrow.hidden = items.length < 2
+}
+
+// 화살표는 처음에 보였다가, 사진을 넘기고 2초가 지나면 서서히 사라진다. 마우스를 움직이면 다시 보인다.
+function hideArrows() {
+  clearTimeout(fading)
+  fading = setTimeout(() => dialog.classList.add('quiet'), 2000)
+}
+function slide(step) {
+  show(index + step)
+  hideArrows()
 }
 
 // 닫을 때 사진이 작아지며 사라진다. 뒤로 가기로도 사진만 닫히도록 기록을 하나 쌓아 둔다.
@@ -41,18 +54,26 @@ export function openLightbox(list, src) {
     dialog.className = 'lightbox'
     dialog.setAttribute('aria-label', '사진 크게 보기')
     dialog.tabIndex = -1
-    const hint = document.createElement('small')
-    hint.textContent = '사진을 아래로 밀어도 닫힙니다'
     dialog.append(document.createElement('figure'),
-      button('light-prev','이전 사진','‹',() => show(index-1)),
-      button('light-next','다음 사진','›',() => show(index+1)),
-      button('light-close','사진 닫기','✕ 사진 닫기',leave), hint)
+      button('light-prev','이전 사진','‹',() => slide(-1)),
+      button('light-next','다음 사진','›',() => slide(1)),
+      button('light-close','사진 닫기','✕ 사진 닫기',leave))
     const figure = dialog.querySelector('figure')
-    dialog.addEventListener('click', event => { if (event.target === dialog || event.target === figure) leave() })
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog || event.target === figure) leave()
+      // 사진을 누르면 화면에 꽉 차고, 한 번 더 누르면 돌아온다.
+      else if (event.target.tagName === 'IMG') dialog.classList.toggle('full')
+    })
+    dialog.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'mouse') return
+      dialog.classList.remove('quiet')
+      hideArrows()
+    })
     dialog.addEventListener('cancel', event => { event.preventDefault(); leave() })
     window.addEventListener('popstate', finish)
     dialog.addEventListener('close', () => {
-      dialog.classList.remove('closing')
+      dialog.classList.remove('closing','full','quiet')
+      clearTimeout(fading)
       figure.replaceChildren()
       figure.removeAttribute('style')
       document.documentElement.style.overflow = ''
@@ -60,7 +81,7 @@ export function openLightbox(list, src) {
     dialog.addEventListener('keydown', event => {
       if (items.length < 2 || !['ArrowLeft','ArrowRight'].includes(event.key)) return
       event.preventDefault()
-      show(index + (event.key === 'ArrowLeft' ? -1 : 1))
+      slide(event.key === 'ArrowLeft' ? -1 : 1)
     })
     let start
     dialog.addEventListener('touchstart', event => {
@@ -81,7 +102,7 @@ export function openLightbox(list, src) {
       start = null
       if (y > 90 && y > Math.abs(x)) return leave()
       figure.removeAttribute('style')
-      if (items.length > 1 && Math.abs(x) > 50 && Math.abs(x) > Math.abs(y)) show(index + (x > 0 ? -1 : 1))
+      if (items.length > 1 && Math.abs(x) > 50 && Math.abs(x) > Math.abs(y)) slide(x > 0 ? -1 : 1)
     })
     document.body.append(dialog)
   }

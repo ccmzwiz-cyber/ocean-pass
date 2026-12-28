@@ -91,19 +91,17 @@ export function groups(count, narrow) {
   return list
 }
 
-// fit을 주면 전체를 한 묶음으로 보고 그 높이에 정확히 맞춘다.
-export function collage(ratios, width, gap, fit) {
+export function collage(ratios, width, gap) {
   const narrow = width < 640
   const boxes = []
   let top = 0, start = 0, avoid
-  for (const [index,size] of (fit ? [ratios.length] : groups(ratios.length,narrow)).entries()) {
+  for (const [index,size] of groups(ratios.length,narrow).entries()) {
     const set = ratios.slice(start,start+size)
     // 사진 한두 장은 비율대로, 여러 장은 화면에 알맞은 높이로 맞춘다.
-    const target = fit ? width/fit : size < 3 ? set.reduce((sum,r) => sum+r,0) : narrow ? [.72,.95,.85][index%3] : [1.75,2.1][index%2]
+    const target = size < 3 ? set.reduce((sum,r) => sum+r,0) : narrow ? [.72,.95,.85][index%3] : [1.75,2.1][index%2]
     const found = band(set,width,gap,{narrow,target,avoid,seed:index*31+size})
-    const scale = fit ? fit/found.height : 1
-    for (const box of found.boxes) boxes.push({...box, y:top+box.y*scale, h:box.h*scale})
-    top += found.height*scale + gap
+    for (const box of found.boxes) boxes.push({...box, y:top+box.y})
+    top += found.height + gap
     avoid = found.code
     start += size
   }

@@ -32,6 +32,34 @@
     })
   }
 
+  // 긴 후기는 세 줄로 접고 '더보기'로 펼친다. 옆 후기로 넘어가면 다시 접어 아래 공간이 비지 않게 한다.
+  document.querySelectorAll('#review-track blockquote').forEach(quote => {
+    const text = document.createElement('span')
+    text.className = 'review-text'
+    text.append(...quote.childNodes)
+    const more = document.createElement('button')
+    more.type = 'button'
+    more.className = 'more-text'
+    quote.append(text, more)
+    const set = open => {
+      quote.classList.toggle('clamped', !open)
+      more.textContent = open ? '접기' : '… 더보기'
+      more.setAttribute('aria-expanded', String(open))
+    }
+    const fit = () => {
+      if (more.getAttribute('aria-expanded') === 'true') return
+      more.hidden = text.scrollHeight <= text.clientHeight + 2
+    }
+    set(false)
+    fit()
+    more.onclick = () => set(quote.classList.contains('clamped'))
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(quote)
+    const page = quote.closest('figure')
+    new MutationObserver(() => {
+      if (page.dataset.side && page.dataset.side !== 'center') { set(false); fit() }
+    }).observe(page, {attributes:true, attributeFilter:['data-side']})
+  })
+
   // 요금을 본 뒤 머무르거나(모바일) 창을 떠나려 할 때(PC) 한 번만 상담 안내.
   const KEY = 'o51-nudge'
   let shown = false

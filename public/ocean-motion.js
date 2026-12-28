@@ -28,6 +28,9 @@
         const target = Flip.getState(focus)
         frame.classList.remove('expanded')
         const narrow = frame.clientWidth <= 700
+        // 글자는 정수 픽셀 단위로만 움직여야 스크롤 중에 획이 깨져 보이지 않는다.
+        const text = frame.querySelector('.manifest')
+        gsap.set(text, {force3D:true, ...(narrow ? {} : {yPercent:0, y:-Math.round(text.offsetHeight/2)})})
         const expand = Flip.to(target, {simple:true, duration:1, ease:'expoScale(1,1.6)'})
         const tl = gsap.timeline({scrollTrigger:{
           trigger:root, start:'top top', end:'bottom bottom', scrub:true
@@ -37,7 +40,7 @@
             xPercent:i=>narrow ? 0 : i<2 ? -115 : 115, yPercent:narrow ? 128 : 0,
             duration:1, ease:'power1.inOut'
           },0)
-          .to('.manifest',{...(narrow ? {y:frame.clientHeight*.105} : {x:-frame.clientWidth*.10}),ease:'power1.inOut',duration:1},0)
+          .to('.manifest',{...(narrow ? {y:frame.clientHeight*.105} : {x:-frame.clientWidth*.10}),snap:{x:1,y:1},force3D:true,ease:'power1.inOut',duration:1},0)
           .to('.depth',{'--progress':'18svh',duration:1,ease:'none'},0)
       }, frame)
     }
@@ -176,10 +179,11 @@
       const catalog=document.querySelector('.catalog')
       if (catalog) cleanups.push(rail(catalog,null,still,signal,{auto:2800}))
       if (courses) cleanups.push(rail(courses,null,still,signal))
-      const strip=document.querySelector('.strip-track')
-      const startStrip=()=>cleanups.push(rail(strip,null,still,signal,{auto:2600,link:true}))
-      if (strip?.childElementCount) startStrip()
-      else strip?.addEventListener('strip-ready',startStrip,{signal,once:true})
+      document.querySelectorAll('.strip-track').forEach(strip=>{
+        const startStrip=()=>cleanups.push(rail(strip,null,still,signal,{auto:2600,link:true}))
+        if (strip.childElementCount) startStrip()
+        else strip.addEventListener('strip-ready',startStrip,{signal,once:true})
+      })
       document.querySelectorAll('.panel-stack, #review-track').forEach(track => {
         cleanups.push(rail(track, track.parentElement.querySelector('.turn'),still,signal))
       })
