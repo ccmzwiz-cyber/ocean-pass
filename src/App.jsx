@@ -1908,8 +1908,9 @@ function OceanApp({authUser,googleError}) {
   const pickedCourseSlot = TIME_SLOTS.find(slot => pickedSlot === selectedDateKey + slot.id);
   const pickCourseSlot = (slot, closed, e) => {
     setPickedSlot(closed ? '' : selectedDateKey + slot.id);
-    const when = formatMonthDayWeekday(selectedDateKey) + ' ' + slot.partLabel;
-    setGuestNotice(closed ? when + '는 마감되었습니다. 다른 시간대를 눌러 보세요.' : slot.consult ? '✨ ' + when + ' · 상담 후 시간이 확정됩니다.' : '✨ ' + when + ' · 지금 바로 신청 가능합니다!');
+    // 토스트는 금방 사라지므로 날짜 없이 다음 행동만 짧게 알린다. 고른 날짜와 시간은 화면에 이미 보인다.
+    setGuestNotice(closed ? '마감되었습니다. 다른 시간대를 눌러 보세요.' :
+      slot.consult ? '상담 후 시간이 확정됩니다!' : '지금 바로 신청 가능합니다!');
     if (closed) return;
     popBbyong('request', e);
     // 이어서 누를 신청 버튼이 알림에 가리지 않게 화면 가운데로 옮긴다.
