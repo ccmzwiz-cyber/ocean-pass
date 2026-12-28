@@ -704,9 +704,14 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 .hero.scrub .manifest{will-change:transform;backface-visibility:hidden}
 #why .wrap>div{transform:translateZ(0)}
 /* 사진을 불러오는 동안에도 슬라이드 높이를 잡아 둔다. */
-#action-photos .strip-track{min-height:calc(clamp(230px,25 * var(--vw),400px) * .75 + 54px)}
+#action-photos .strip-track{min-height:calc(clamp(230px,25 * var(--vw),400px) * 1.6 + 88px);padding:88px 0 0}
+/* 사진은 세로로 길게 구역 바닥까지 닿고, 뒤의 어두운 배경이 비치듯 완전히 사라진다. */
+#action-photos{padding-bottom:0}
+#action-photos .strip-track a{aspect-ratio:5/8;border-radius:12px 12px 0 0;background:none;transform-origin:50% 100%}
+#action-photos .strip-track a:is(:hover,:focus-visible){translate:0;box-shadow:none}
+#action-photos .strip-track a::before{content:none}
+#action-photos .strip-track img{-webkit-mask-image:linear-gradient(#000 30%,#000000a6 52%,#0000004d 72%,#00000014 88%,transparent);mask-image:linear-gradient(#000 30%,#000000a6 52%,#0000004d 72%,#00000014 88%,transparent)}
 #action-photos .strip-track img{object-position:50% 30%}
-#action-photos .strip-track a:not(:has(span))::before{content:none}
 /* 후기는 세 줄까지만 보이고, 넘치면 '더보기'로 펼친다. */
 .review-text{display:block;line-height:1.8}
 .clamped .review-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
@@ -714,5 +719,5 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 #reviews .more-text{display:inline-flex;align-items:center;min-height:40px;margin-top:4px;color:var(--blue);font-size:15px;font-weight:800;text-decoration:underline;text-underline-offset:4px}
 #reviews .clamped .more-text{position:absolute;right:0;bottom:0;min-height:0;margin:0;padding:0 4px 0 44px;line-height:1.8;font-size:inherit;background:linear-gradient(90deg,transparent,white 34px);text-decoration:none}
 @media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) {
- #action-photos .strip-track{min-height:calc(min(74 * var(--vw),330px) * .75 + 54px)}
+ #action-photos .strip-track{min-height:calc(min(74 * var(--vw),330px) * 1.6 + 66px);padding-top:66px}
 }
