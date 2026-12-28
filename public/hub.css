@@ -668,18 +668,16 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 .lightbox img{cursor:zoom-in}
 .lightbox.full img{width:100vw;height:100dvh;max-width:none;max-height:none;cursor:zoom-out;animation:light-full .32s cubic-bezier(.22,1,.36,1)}
 @media(hover:none){.lightbox.full img{object-fit:cover}}
-.lightbox.full :is(button,figcaption,.light-more){opacity:0;pointer-events:none}
+.lightbox.full :is(button,figcaption,.light-more,.light-book){opacity:0;pointer-events:none}
 @keyframes light-full{from{opacity:.4;transform:scale(.86)}}
 @keyframes light-in{from{opacity:0;transform:scale(.97)}}
-.lightbox figcaption{position:absolute;top:calc(env(safe-area-inset-top) + 30px);left:0;right:0;padding-inline:20px;font-size:15px;text-align:center}
+.lightbox figcaption{position:absolute;top:max(16px,calc(env(safe-area-inset-top) + 8px));left:0;right:0;display:grid;place-content:center;min-height:48px;padding-inline:72px;font-size:15px;line-height:1.4;text-align:center}
 .lightbox button{position:absolute;z-index:2;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#ffffff26;color:white;font:30px/1 Arial}
 .lightbox button:hover{background:var(--accent,#0956fc)}
-.lightbox .light-close{top:auto;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px));translate:-50% 0;display:block;width:auto;height:auto;padding:15px 34px;border-radius:40px;background:var(--accent);color:white;font-size:17px;font-weight:800;white-space:nowrap;box-shadow:0 6px 26px #000a;animation:close-in .5s .15s both cubic-bezier(.22,1.5,.36,1)}
-.lightbox .light-close:hover{background:#2f74ff}
+.lightbox .light-close{top:max(16px,calc(env(safe-area-inset-top) + 8px));right:14px;font-size:20px}
 .lightbox{overscroll-behavior:contain;touch-action:pinch-zoom}
 .lightbox.closing{animation:light-fade .28s ease-in both}
 .lightbox.closing figure{animation:light-out .28s ease-in both}
-@keyframes close-in{from{opacity:0;transform:translateY(40px) scale(.8)}}
 @keyframes light-fade{to{opacity:0}}
 @keyframes light-out{to{opacity:0;transform:translateY(60px) scale(.55)}}
 .light-prev{left:14px;top:calc(50% - 24px)}
@@ -692,7 +690,7 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 #faq.split>div+div{border-top:0}
 #action-photos{overflow:hidden;background:var(--sea);color:white;padding-block:clamp(44px,calc(4.5 * var(--vw)),76px)}
 .strip-track video{width:100%;height:100%;object-fit:cover}
-@media(prefers-reduced-motion:reduce){.lightbox .light-close,.lightbox.full img{animation:none}}
+@media(prefers-reduced-motion:reduce){.lightbox.full img{animation:none}}
 @media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) {
  #explore h2{font-size:calc(14 * var(--vw))}
 }
@@ -718,7 +716,7 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 #reviews .clamped .more-text{position:absolute;right:0;bottom:0;min-height:0;margin:0;padding:0 4px 0 44px;line-height:1.8;font-size:inherit;background:linear-gradient(90deg,transparent,white 34px);text-decoration:none}
 @media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) {
  #action-photos{--photo:min(calc(70 * var(--vw) + 7px),340px);display:block;padding-top:34px}
- #action-photos .strip-track{margin-left:0;min-height:calc(var(--photo) + 60px);padding:26px 0 34px;-webkit-mask-image:none;mask-image:none}
+ #action-photos .strip-track{margin-left:0;min-height:calc(var(--photo) + 80px);padding:26px 0 54px;-webkit-mask-image:none;mask-image:none}
  #action-photos .strip-track a{aspect-ratio:4/5}
  .strip-copy{margin-top:10px}
  /* 구분선을 없앤 자리의 여백도 함께 없앤다. */
@@ -728,13 +726,25 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 /* 크게 보기 안의 영상과 '더 보러 가기' 링크 */
 .lightbox .light-tube{width:min(100vw,1200px,calc((100dvh - 196px) * 16 / 9));aspect-ratio:16/9;border:0;background:#000}
 .lightbox .light-sound{top:calc(50% + min(28.125vw,(100dvh - 276px) / 2) + 12px);left:50%;translate:-50% 0;width:auto;height:auto;padding:11px 22px;border-radius:24px;background:#ffffff2e;font-family:inherit;font-size:15px;font-weight:800;line-height:1.3;white-space:nowrap}
-.lightbox .light-more{position:absolute;z-index:2;left:50%;bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));translate:-50% 0;padding:10px 14px;color:white;font-size:15px;font-weight:700;white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
+.lightbox .light-book{position:absolute;z-index:2;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px));translate:-50% 0;padding:15px 34px;border-radius:40px;background:var(--accent);color:white;font-size:17px;font-weight:800;line-height:1.1;white-space:nowrap;text-decoration:none}
+.lightbox .light-book:hover{background:#2f74ff}
+.lightbox .light-more{position:absolute;z-index:2;left:50%;bottom:max(12px,calc(env(safe-area-inset-bottom) + 4px));translate:-50% 0;padding:12px 16px;color:#c6d8f4;font-size:15px;font-weight:600;line-height:1.3;white-space:nowrap;text-decoration:none}
+.lightbox .light-more::after{content:" ›"}
+.lightbox .light-more:hover{color:white;text-decoration:underline;text-underline-offset:4px}
 .lightbox .light-more[hidden]{display:none}
 .lightbox.has-more :is(img,video){max-height:calc(100dvh - 276px)}
 .lightbox.has-more .light-tube{width:min(100vw,1200px,calc((100dvh - 276px) * 16 / 9))}
 .lightbox.has-more.full img{max-height:none}
-.lightbox.has-more .light-close{bottom:max(64px,calc(env(safe-area-inset-bottom) + 54px))}
-/* 영상 위를 가리지 않도록 화살표를 닫기 버튼 양옆에 두고 계속 보이게 한다. */
+.lightbox.has-more .light-book{bottom:max(64px,calc(env(safe-area-inset-bottom) + 54px))}
+/* 영상 위를 가리지 않도록 화살표를 예약 버튼 양옆에 두고 계속 보이게 한다. */
 .lightbox.film :is(.light-prev,.light-next){top:auto;bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px));opacity:1;pointer-events:auto}
 .lightbox.film.has-more :is(.light-prev,.light-next){bottom:max(64px,calc(env(safe-area-inset-bottom) + 54px))}
 @media(min-width:900px){.lightbox.film .light-prev{left:calc(50% - 190px)}.lightbox.film .light-next{right:calc(50% - 190px)}}
+/* 휴대전화에서는 세로 사진도 좌우를 꽉 채운다. 긴 사진이 버튼 밑으로 들어가도 읽히도록 위아래를 어둡게 받친다. */
+@media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) {
+ @media (orientation:portrait) {
+  .lightbox:not(.full) img{width:100vw;max-width:none;max-height:100dvh;object-fit:cover}
+  .lightbox:not(.film):not(.full)::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(#010814b3,transparent 96px),linear-gradient(transparent calc(100% - 190px),#010814e6 calc(100% - 40px))}
+  .lightbox :is(.light-close,.light-prev,.light-next){background:#0b1a33b8}
+ }
+}

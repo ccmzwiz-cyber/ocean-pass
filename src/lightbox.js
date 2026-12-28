@@ -45,9 +45,7 @@ function show(next) {
   const film = Boolean(id || video)
   dialog.classList.toggle('film', film)
   if (film) dialog.classList.remove('full')
-  const close = dialog.querySelector('.light-close')
-  close.textContent = film ? '✕ 영상 닫기' : '✕ 사진 닫기'
-  close.setAttribute('aria-label', film ? '영상 닫기' : '사진 닫기')
+  dialog.querySelector('.light-close').setAttribute('aria-label', film ? '영상 닫기' : '사진 닫기')
   dialog.querySelector('figure').replaceChildren(media)
   if (title) {
     const caption = document.createElement('figcaption')
@@ -82,6 +80,23 @@ function leave() {
   setTimeout(finish, 60)
 }
 
+// 창을 닫고 옮겨 가며, 뒤로 가기를 누르면 닫힌 원래 화면으로 돌아온다.
+function jump(name, label, href) {
+  const link = document.createElement('a')
+  link.className = name
+  link.textContent = label
+  link.href = href
+  link.onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return
+    event.preventDefault()
+    dialog.close()
+    document.documentElement.style.overflow = ''
+    if (history.state?.lightbox) location.replace(link.href)
+    else location.assign(link.href)
+  }
+  return link
+}
+
 // more를 주면 창 안에 '더 많은 사진과 영상' 링크를 보인다.
 export function openLightbox(list, src, more) {
   if (!dialog) {
@@ -92,20 +107,10 @@ export function openLightbox(list, src, more) {
     dialog.append(document.createElement('figure'),
       button('light-prev','이전 사진','‹',() => slide(-1)),
       button('light-next','다음 사진','›',() => slide(1)),
-      button('light-close','사진 닫기','✕ 사진 닫기',leave))
-    const link = document.createElement('a')
-    link.className = 'light-more'
-    link.textContent = '더 많은 사진과 영상 보러 가기 →'
-    // 창을 닫고 옮겨 가며, 뒤로 가기를 누르면 닫힌 홈 화면으로 돌아온다.
-    link.onclick = event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey) return
-      event.preventDefault()
-      dialog.close()
-      document.documentElement.style.overflow = ''
-      if (history.state?.lightbox) location.replace(link.href)
-      else location.assign(link.href)
-    }
-    dialog.append(link)
+      button('light-close','사진 닫기','✕',leave))
+    // 채운 버튼은 예약 하나만 둔다. 닫기는 오른쪽 위 ✕, 더 보기는 글자 링크로 무게를 나눈다.
+    dialog.append(jump('light-book', '강습 일정 보기', 'https://pass.ocean-51.com/courses'),
+      jump('light-more', '사진·영상 더 보기', ''))
     const figure = dialog.querySelector('figure')
     dialog.addEventListener('click', event => {
       if (event.target === dialog || event.target === figure) leave()
