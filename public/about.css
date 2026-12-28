@@ -8,7 +8,7 @@ main{padding-top:var(--bar)}
 .chapter{display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:center}
 .chapter,#vision,footer{padding-block:clamp(64px,calc(10 * var(--vw)),180px)}
 .eyebrow{color:var(--sky)}
-#philosophy{background:#0847d8}
+#philosophy{background:linear-gradient(165deg,#0c2a5c,#071a3b)}
 .chapter h2,#vision h2{font-size:clamp(38px,calc(5 * var(--vw)),86px);line-height:1.13}
 h3{margin-top:32px;font-size:clamp(20px,calc(1.8 * var(--vw)),30px);line-height:1.4}
 .method h3:first-child{margin-top:0}

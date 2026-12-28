@@ -42,7 +42,7 @@ test('Site header and menu work from all public pages and direct detail links', 
 
 test('Hub uses the supplied six review photos, the company contacts and a 120px tab icon', () => {
   const doc = new JSDOM(html).window.document
-  assert.ok(doc.querySelector('#about + #courses + #open-slots[hidden] + #system + #locations + #fees'))
+  assert.ok(doc.querySelector('#about + #courses + #open-slots[hidden] + #system + #action-photos + #agencies + #locations + #fees'))
   assert.equal(doc.querySelector('.agency-heading h3').textContent, '디오션51 강습 협회')
   assert.equal(doc.querySelector('.agency-heading p').textContent, '선호하시는 라이선스 취득이 가능합니다.')
   assert.ok(doc.querySelector('#reviews + #action-strip + #faq + #why'))

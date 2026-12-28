@@ -32,7 +32,7 @@ const pages = {
   training: {
     label:'TRAINING SYSTEM', title:'교육 시스템', photo:'real/glide',
     intro:'첫 수업과 영상 피드백, 자격 취득 후 정기 트레이닝을 안내합니다.',
-    content:['#about','#system'], next:['locations','강습 장소 둘러보기']
+    content:['#about','#system','#agencies'], next:['locations','강습 장소 둘러보기']
   },
   locations: {
     label:'DIVE LOCATIONS', title:'교육 장소', photo:'real/deep-pool',
@@ -101,6 +101,8 @@ export function detailPages() {
       .replace('예약 전 자주 묻는 질문을 모았습니다.', '종목 선택부터 수강 신청까지, 궁금한 항목을 열어 보세요.')
       .replace(/<div class="fee-heading">[^]*?<\/div>\s*/, '')
       .replaceAll('href="#finder" hidden', id==='faq' ? 'href="/fees.html#finder" data-fee-dialog' : 'href="/fees.html#finder"')
+      // 계산기 링크는 가이드 페이지에만 둔다(메인 홈에는 없음).
+      .replace('<p class="copy">종목 선택부터 수강 신청까지, 궁금한 항목을 열어 보세요.</p>', '$&\n        <a class="line" href="/fees.html#finder" data-fee-dialog>내 강습비 계산하기</a>')
       .replaceAll('href="#fees"', 'href="/fees.html"')
       .replaceAll('href="#locations"', 'href="/locations.html"')
       .replaceAll('href="/hub.html#about"', 'href="/training.html"')
@@ -124,12 +126,12 @@ export function detailPages() {
   <meta property="og:description" content="${page.intro}">
   <meta property="og:image" content="https://ocean-51.com${image}">
   <link rel="icon" href="/dolphin-120.png">
-  <link rel="stylesheet" href="/hub.css?v=renewal-5">
+  <link rel="stylesheet" href="/hub.css?v=renewal-6">
   <link rel="stylesheet" href="/detail.css?v=renewal-3">
   <link rel="stylesheet" href="/site-header.css?v=nav-7">
   <script src="/site-header.js?v=nav-7" defer></script>
   <script defer src="/_vercel/insights/script.js"></script>
-  ${hub ? '<script src="/hub.js?v=renewal-2" defer></script>' : ''}
+  ${hub ? '<script src="/hub.js?v=renewal-3" defer></script>' : ''}
   ${motion ? ['flagship/gsap.min','flagship/ScrollTrigger.min','flagship/Draggable.min','ocean-motion'].map(src=>'<script defer src="/'+src+'.js'+(src==='ocean-motion' ? '?v=renewal-2' : '')+'"></script>').join('\n  ') : ''}
   ${consult ? '<link rel="stylesheet" href="/consult.css"><script defer src="/consult.js"></script>' : ''}
   ${page.brand ? '<link rel="stylesheet" href="/brand.css?v=renewal-3"><link rel="stylesheet" href="/engage.css?v=renewal-3"><script defer src="/engage.js?v=renewal-2"></script>' : ''}

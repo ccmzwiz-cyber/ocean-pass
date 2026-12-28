@@ -1,5 +1,5 @@
 import {supabase} from './lib/supabase'
-import {cell, plan} from './bento'
+import {collage, put} from './bento'
 import {openLightbox} from './lightbox'
 
 const gallery = document.querySelector('#media-grid')
@@ -20,7 +20,7 @@ function playYoutube(id, title) {
   if (!player) {
     player = document.createElement('dialog')
     player.className = 'yt-player'
-    player.innerHTML = '<button type="button" class="yt-close" aria-label="영상 닫기">×</button><div class="yt-frame"></div><button type="button" class="yt-sound" hidden>소리 켜기</button>'
+    player.innerHTML = '<button type="button" class="yt-close" aria-label="영상 닫기">✕ 영상 닫기</button><div class="yt-frame"></div><button type="button" class="yt-sound" hidden>소리 켜기</button>'
     player.querySelector('.yt-close').onclick = () => player.close()
     player.addEventListener('click', e => { if (e.target === player) player.close() })
     player.addEventListener('close', () => player.querySelector('.yt-frame').replaceChildren())
@@ -64,22 +64,17 @@ async function remove(row, item, button) {
   }
 }
 
-// 화면 폭에 맞는 열 수와 칸 높이를 정하고 사진 비율대로 다시 배치한다.
+// 사진 비율과 화면 폭으로 구도를 정해 각 사진의 자리를 놓는다.
 function arrange() {
   const items = [...gallery.children]
   const width = gallery.clientWidth
-  if (!items.length || !width) return
-  const cols = width < 640 ? 2 : width < 900 ? 3 : 4
-  const gap = parseFloat(getComputedStyle(gallery).columnGap) || 0
-  gallery.style.setProperty('--cols', cols)
-  gallery.style.setProperty('--row', (width - gap*(cols-1)) / cols / cell + 'px')
-  plan(items.map(item => item._ratio), cols).forEach(([w,h], index) => {
-    const item = items[index]
-    item.style.gridColumn = 'span ' + w
-    item.style.gridRow = 'span ' + h
-    item.classList.toggle('big', w*h >= 4)
-    // 위아래가 잘리는 사진은 얼굴이 있는 위쪽을 남긴다.
-    item.style.setProperty('--focus', item._ratio < w*cell/h ? '50% 22%' : '50% 50%')
+  if (!width) return
+  const gap = width < 640 ? 7 : 10
+  const {boxes,height} = collage(items.map(item => item._ratio), width, gap)
+  gallery.style.height = height + 'px'
+  items.forEach((item,index) => {
+    put(item, boxes[index], item._ratio)
+    item.classList.toggle('big', boxes[index].w > width*(width < 640 ? .6 : .28))
   })
 }
 let queued
@@ -220,4 +215,8 @@ document.querySelector('#action-publisher').addEventListener('published', () => 
   load()
 })
 more.onclick = load
-load()
+// 홈페이지의 '사진 모두 보기'·'영상 모두 보기'는 해당 탭으로 연다.
+const asked = {'#photo':'사진','#video':'영상'}[location.hash]
+const wanted = asked && [...tabs].find(button => button.textContent === asked)
+if (wanted) wanted.click()
+else load()

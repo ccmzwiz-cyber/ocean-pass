@@ -3,6 +3,9 @@
   const {gsap, ScrollTrigger, Flip, Draggable} = window
   if (!gsap || !ScrollTrigger || !Draggable) return
   gsap.registerPlugin(ScrollTrigger, Draggable)
+  // 위치를 다시 계산하면 iPhone에서 보던 화면이 위로 튄다. 첫 화면 말고는 스크롤에 연동하지 않으므로
+  // 폭이 바뀔 때만 다시 계산하고, 아래쪽 내용이 늦게 생겨도 새로 고치지 않는다.
+  ScrollTrigger.config?.({autoRefreshEvents:'resize', ignoreMobileResize:true})
   const wrap = gsap.utils.wrap
   const number = n => String(n).padStart(2, '0')
 
@@ -160,25 +163,21 @@
   let media
   function mount() {
     media=gsap.matchMedia()
-    media.add({all:'all',still:'(prefers-reduced-motion: reduce)',short:'(max-height: 630px)'},({conditions})=>{
+    media.add({all:'all',still:'(prefers-reduced-motion: reduce)',portrait:'(orientation: portrait)'},({conditions})=>{
       const controller=new AbortController()
       const cleanups=[]
       const {signal}=controller
-      const {still,short}=conditions
+      const {still}=conditions
+      // 주소창이 접히며 높이가 바뀔 때 첫 화면을 다시 만들지 않도록 시작할 때 한 번만 잰다.
+      const short=window.innerHeight<=630
       const hero=document.querySelector('.hero')
       const courses=document.querySelector('.course-guides')
-      if (!still && document.querySelector('#why')) {
-        gsap.fromTo('#why img',{yPercent:-4},{yPercent:4,ease:'none',scrollTrigger:{trigger:'#why',scrub:true,start:'top bottom',end:'bottom top'}})
-      }
       if (hero && !still && !short) cleanups.push(gallery(hero))
       const catalog=document.querySelector('.catalog')
       if (catalog) cleanups.push(rail(catalog,null,still,signal,{auto:2800}))
       if (courses) cleanups.push(rail(courses,null,still,signal))
       const strip=document.querySelector('.strip-track')
-      const startStrip=()=>{
-        cleanups.push(rail(strip,null,still,signal,{auto:2600,link:true}))
-        ScrollTrigger.refresh()
-      }
+      const startStrip=()=>cleanups.push(rail(strip,null,still,signal,{auto:2600,link:true}))
       if (strip?.childElementCount) startStrip()
       else strip?.addEventListener('strip-ready',startStrip,{signal,once:true})
       document.querySelectorAll('.panel-stack, #review-track').forEach(track => {
@@ -192,8 +191,11 @@
   // Direct links must resolve after the hero and all rails have their final height.
   const entry = document.getElementById(location.hash.slice(1))
   if (entry && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
+    // 불러오는 동안 이미 스크롤을 시작했다면 되돌리지 않는다.
+    let moved=false
+    for (const type of ['touchmove','wheel','keydown']) window.addEventListener(type,()=>{moved=true},{once:true,passive:true})
     window.addEventListener('load', () => requestAnimationFrame(() => {
-      if (entry.matches(':target')) entry.scrollIntoView({behavior:'instant'})
+      if (!moved && entry.matches(':target')) entry.scrollIntoView({behavior:'instant'})
     }), {once:true})
   }
   window.addEventListener('pagehide',()=>media.revert())

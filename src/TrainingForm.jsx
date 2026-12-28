@@ -1,14 +1,7 @@
 import {useState} from 'react'
-import {pad2} from './utils/ocean51Helpers'
+import {inputTime} from './trainingTime'
 
 const kinds = ['프리다이빙 정기 트레이닝','스쿠버 정기 트레이닝']
-
-// 예전 일정의 '오후 5시' 같은 표기도 시간 입력칸에 맞춘다.
-function inputTime(label = '20:00') {
-  const [,half,hour,minute] = label.trim().match(/^(오전|오후)?\s*(\d{1,2})\s*[:시]?\s*(\d{1,2})?/) || []
-  if (!hour) return ''
-  return pad2(half ? Number(hour)%12 + (half==='오후' ? 12 : 0) : hour) + ':' + pad2(minute || 0)
-}
 
 // training이 있으면 수정, 없으면 달력에서 고른 날짜에 새로 만든다.
 export default function TrainingForm({training, day, dayLabel, today, venues, onSave, onCancel}) {

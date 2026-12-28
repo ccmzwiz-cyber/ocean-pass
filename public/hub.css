@@ -517,7 +517,7 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 .yt-player::backdrop{background:#000c}
 .yt-player .yt-frame{aspect-ratio:16/9}
 .yt-player iframe{width:100%;height:100%;border:0;display:block}
-.yt-player .yt-close{position:absolute;top:-46px;right:0;width:40px;height:40px;border:0;border-radius:50%;background:#fff;color:#000;font-size:26px;line-height:1;cursor:pointer}
+.yt-player .yt-close{position:absolute;top:calc(100% + 72px);left:50%;translate:-50% 0;padding:14px 32px;border:0;border-radius:40px;background:#fff;color:#0a1c3a;font-size:16px;font-weight:800;line-height:1.3;white-space:nowrap;cursor:pointer}
 
 /* 2026-12-28 개편 */
 .consult-yellow,.hero .actions .consult{background:#fee500;color:#241a08}
@@ -528,8 +528,10 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 .about-copy .copy{margin:0 0 6px}
 #courses{padding-block:clamp(36px,calc(4 * var(--vw)),64px)}
 #system .highlights{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(20px,calc(3 * var(--vw)),48px)}
-#system .highlights p{border-top:2px solid var(--ink);border-bottom:0;padding:22px 0 0;gap:18px}
-#system .agency-index{margin-top:clamp(48px,calc(6 * var(--vw)),88px)}
+#system{padding-block:clamp(40px,calc(4.5 * var(--vw)),72px)}
+#system .highlights p{border:0;padding:0;gap:18px}
+#agencies{padding-block:clamp(44px,calc(5 * var(--vw)),80px)}
+#agencies .agency-heading{border:0;padding-bottom:0}
 .fee-heading{margin-bottom:26px}
 .fee-actions{max-width:760px;margin:22px auto 0;gap:12px}
 .fee-actions .button{min-height:56px;font-size:clamp(15px,calc(1.2 * var(--vw)),17px);border-radius:6px}
@@ -556,7 +558,7 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 @keyframes deal-in{from{opacity:0;transform:translateY(10px) scale(.96)}}
 /* 라이선스 과정: CHOOSE YOUR DIVE와 같은 배경에 여러 장이 보이는 카드 슬라이드 */
 #explore{background:var(--sea);color:white;padding-block:clamp(56px,calc(6 * var(--vw)),104px)}
-#explore h2{font:inherit;font-size:clamp(32px,calc(3.3 * var(--vw)),50px);font-weight:bold;line-height:1.3;letter-spacing:-.068em;text-transform:none;margin:0 0 12px}
+#explore h2{font:400 clamp(52px,calc(7.5 * var(--vw)),126px)/1 var(--display);letter-spacing:-.028em;margin:0 0 16px}
 .catalog.loop a{width:clamp(236px,calc(23 * var(--vw)),350px);height:clamp(360px,calc(33 * var(--vw)),500px);padding:24px 22px;border-radius:14px;box-shadow:0 18px 40px #0008}
 .catalog.loop{padding:26px 0 44px}
 .catalog h3{font-size:clamp(34px,calc(3.1 * var(--vw)),54px)}
@@ -640,13 +642,13 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
  .open-days span{flex-direction:column;align-items:center;gap:0;font-size:13px;line-height:1.5}
  .open-head .button{width:100%}
 }
-/* 사진첩: 비대칭 벤토 그리드. 칸 크기와 열 수는 src/actionFeed.js가 사진 비율로 정한다. */
-#media-grid{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));grid-auto-rows:var(--row,200px);grid-auto-flow:dense;gap:10px;margin-bottom:32px}
-#media-grid figure{position:relative;margin:0;overflow:hidden;border-radius:10px;background:#0c2447;opacity:0}
+/* 사진첩: 몬드리안식 구도. 자리와 크기는 src/bento.js가 사진 비율로 정한다. */
+#media-grid{position:relative;margin-bottom:32px}
+#media-grid figure{position:absolute;margin:0;overflow:hidden;border-radius:10px;background:#0c2447;opacity:0}
 #media-grid figure.in{opacity:1;animation:tile-in .55s calc(var(--order,0) * 45ms) both cubic-bezier(.22,1,.36,1)}
 @keyframes tile-in{from{opacity:0;transform:translateY(18px) scale(.97)}}
-.tile-open{display:block;width:100%;height:100%;cursor:zoom-in}
-.tile-open :is(img,video){display:block;width:100%;height:100%;object-fit:cover;object-position:var(--focus,50% 50%);pointer-events:none;transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.tile-open{position:absolute;inset:0;cursor:zoom-in}
+#media-grid .tile-open :is(img,video){position:absolute;inset:0;display:block;width:100%;height:100%;max-height:none;object-fit:cover;object-position:var(--focus,50% 50%);pointer-events:none;transition:transform .6s cubic-bezier(.22,1,.36,1)}
 #media-grid .youtube img{transform:scale(1.34)}
 @media(hover:hover){
  #media-grid figure:hover img,#media-grid figure:hover video{transform:scale(1.06)}
@@ -659,19 +661,46 @@ table[aria-label$="요금"] thead th{white-space:nowrap}
 /* 제목이 있는 사진만, 큰 칸에서만 은은하게 겹쳐 보인다. */
 #media-grid figcaption{display:none;position:absolute;inset:auto 0 0;padding:52px 20px 16px;background:linear-gradient(transparent,#020b1ecc);color:white;font-size:clamp(15px,calc(1.4 * var(--vw)),20px);font-weight:700;line-height:1.4;text-align:left;pointer-events:none;overflow-wrap:anywhere}
 #media-grid .big figcaption{display:block}
-#media-grid .action-delete{position:absolute;z-index:2;top:8px;right:8px;padding:6px 12px;border-radius:20px;background:#c81e3ae0;color:white;font-size:13px;font-weight:800}
+#media-grid .action-delete{position:absolute;z-index:2;top:6px;right:6px;padding:4px 10px;border-radius:20px;background:#c81e3ad9;color:white;font-size:12px;font-weight:800}
 .lightbox{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#010814f5;color:white;overflow:hidden}
 .lightbox[open]{display:grid;place-items:center}
 .lightbox:focus{outline:0}
 .lightbox::backdrop{background:#010814}
-.lightbox figure{display:grid;gap:14px;justify-items:center;margin:0;max-width:100%}
-.lightbox :is(img,video){display:block;max-width:min(100vw,1400px);max-height:calc(100dvh - 130px);object-fit:contain;animation:light-in .3s ease-out}
+.lightbox figure{display:grid;gap:12px;padding-bottom:104px;transition:transform .2s,opacity .2s;justify-items:center;margin:0;max-width:100%}
+.lightbox :is(img,video){display:block;max-width:min(100vw,1400px);max-height:calc(100dvh - 210px);object-fit:contain;animation:light-in .3s ease-out}
 @keyframes light-in{from{opacity:0;transform:scale(.97)}}
 .lightbox figcaption{min-height:24px;padding-inline:20px;font-size:15px;text-align:center}
 .lightbox button{position:absolute;z-index:2;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#ffffff26;color:white;font:30px/1 Arial}
 .lightbox button:hover{background:var(--accent,#0956fc)}
-.light-close{top:14px;right:14px}
+.lightbox .light-close{top:auto;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px));translate:-50% 0;display:block;width:auto;height:auto;padding:15px 34px;border-radius:40px;background:#fee500;color:#241a08;font:800 17px/1.3 inherit;font-size:17px;font-weight:800;white-space:nowrap;box-shadow:0 6px 26px #000a;animation:close-in .5s .15s both cubic-bezier(.22,1.5,.36,1)}
+.lightbox .light-close:hover{background:#fff27a}
+.lightbox small{display:none;position:absolute;left:0;right:0;bottom:calc(max(26px,env(safe-area-inset-bottom) + 14px) + 62px);text-align:center;font-size:13px;color:#b9cbe6}
+@media(hover:none){.lightbox small{display:block}}
+.lightbox{overscroll-behavior:contain;touch-action:pinch-zoom}
+.lightbox.closing{animation:light-fade .28s ease-in both}
+.lightbox.closing figure{animation:light-out .28s ease-in both}
+@keyframes close-in{from{opacity:0;transform:translateY(40px) scale(.8)}}
+@keyframes light-fade{to{opacity:0}}
+@keyframes light-out{to{opacity:0;transform:translateY(60px) scale(.55)}}
 .light-prev{left:14px;top:calc(50% - 24px)}
 .light-next{right:14px;top:calc(50% - 24px)}
 @media(prefers-reduced-motion:reduce){#media-grid figure.in,.lightbox :is(img,video){animation:none}.tile-open :is(img,video){transition:none}}
-
+/* 2026-12-28 홈페이지 2차 수정 */
+#fees{padding-bottom:clamp(30px,calc(3 * var(--vw)),46px)}
+#faq.split>div+div{border-top:0}
+#action-photos{background:var(--sea);color:white;padding-block:clamp(44px,calc(4.5 * var(--vw)),76px)}
+.photo-box{position:relative;margin-top:26px;aspect-ratio:1.95}
+.photo-box button{position:absolute;overflow:hidden;border-radius:8px;background:#0e2346;cursor:zoom-in;animation:tile-in .55s calc(var(--order,0) * 60ms) both cubic-bezier(.22,1,.36,1)}
+.photo-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--focus,50% 50%);transition:transform .6s cubic-bezier(.22,1,.36,1)}
+@media(hover:hover){.photo-box button:hover img{transform:scale(1.06)}}
+.strip-track video{width:100%;height:100%;object-fit:cover}
+#why img{translate:0 0}
+@supports(animation-timeline:view()){
+ @media(prefers-reduced-motion:no-preference){#why img{animation:why-drift linear both;animation-timeline:view()}}
+}
+@keyframes why-drift{from{translate:0 -4%}to{translate:0 4%}}
+@media(prefers-reduced-motion:reduce){.photo-box button,.lightbox .light-close{animation:none}}
+@media (max-width:780px) and (max-device-width:1023px), (max-width:780px) and (hover:none), (max-width:780px) and (pointer:coarse) {
+ .photo-box{aspect-ratio:.78;margin-top:20px}
+ #explore h2{font-size:calc(14 * var(--vw))}
+}

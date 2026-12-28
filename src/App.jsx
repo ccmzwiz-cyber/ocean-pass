@@ -4,6 +4,7 @@ import ActionPublisher from './ActionPublisher'
 import PortalHeader from './PortalHeader'
 import Paged from './Paged'
 import TrainingForm from './TrainingForm'
+import {inputTime} from './trainingTime'
 import LessonReminders from './LessonReminders'
 import AuthPanel from './AuthPanel'
 import {finishGoogleRedirect, returningFromGoogle} from './lib/googleIdentity'
@@ -62,7 +63,8 @@ import {
   getTourDatesInPeriod
 } from './utils/ocean51Helpers';
 
-function CalendarPicker({unit, value, onStep}) {
+// turned: 해가 넘어가며 값이 저절로 바뀐 순간. 무엇이 바뀌었는지 잠깐 강조한다.
+function CalendarPicker({unit, value, onStep, turned}) {
   const stepButton = (direction, label) => (
     <button type="button" aria-label={label} onClick={e => onStep(direction, e)}
       className="grid h-8 place-items-center rounded-full text-cyan-200 transition hover:bg-cyan-400/15 active:bg-cyan-400/25">
@@ -72,7 +74,8 @@ function CalendarPicker({unit, value, onStep}) {
     </button>
   );
   return (
-    <div className="calendar-picker rounded-full bg-slate-800/90 ring-1 ring-slate-700/70">
+    <div key={turned?.id} className={'calendar-picker relative rounded-full bg-slate-800/90 ring-1 ring-slate-700/70' + (turned ? ' turned' : '')}>
+      {turned && <span className="turn-note" aria-hidden="true">{turned.text}</span>}
       {stepButton(-1, unit === '월' ? '이전 달' : '이전 연도')}
       <span aria-live="polite" className="text-center whitespace-nowrap text-xs tabular-nums font-black text-white">{value}{unit}</span>
       {stepButton(1, unit === '월' ? '다음 달' : '다음 연도')}
@@ -424,6 +427,7 @@ function OceanApp({authUser,googleError}) {
 
   const [selectedYear, setSelectedYear] = useState(TODAY_YEAR);
   const [selectedMonth, setSelectedMonth] = useState(TODAY_MONTH);
+  const [turned, setTurned] = useState(null);
   const [selectedDay, setSelectedDay] = useState(TODAY_DAY);
   const [selectedCourseId, setSelectedCourseId] = useState('fd-lv12');
   const [preferredSlot, setSelectedSlotId] = useState('slot-1');
@@ -791,10 +795,14 @@ function OceanApp({authUser,googleError}) {
 
   const clampDayToMonth = (yr, mo, day) => Math.min(day, new Date(yr, mo, 0).getDate());
 
+  // 해를 넘기면 그 해 1월부터 보여준다. 올해로 돌아오면 이번 달 오늘로 온다.
   const cycleCalendarYear = (direction, e) => {
     const nextYr = selectedYear + direction;
+    const nextMo = nextYr === TODAY_YEAR ? TODAY_MONTH : 1;
     setSelectedYear(nextYr);
-    setSelectedDay((d) => clampDayToMonth(nextYr, selectedMonth, d));
+    setSelectedMonth(nextMo);
+    setSelectedDay(nextYr === TODAY_YEAR ? TODAY_DAY : 1);
+    setTurned(nextMo === selectedMonth ? null : {unit:'월', id:Date.now(), text:`${selectedMonth}월 → ${nextMo}월`});
     popBbyong('bbyong', e, `cycle-year-${direction}`);
   };
 
@@ -811,6 +819,7 @@ function OceanApp({authUser,googleError}) {
     setSelectedYear(nextYr);
     setSelectedMonth(nextMo);
     setSelectedDay((d) => clampDayToMonth(nextYr, nextMo, d));
+    setTurned(nextYr === selectedYear ? null : {unit:'년', id:Date.now(), text:`${selectedYear}년 → ${nextYr}년`});
     popBbyong('bbyong', e, `cycle-month-${direction}`);
   };
 
@@ -821,7 +830,11 @@ function OceanApp({authUser,googleError}) {
   const isSelectedDatePast = isPastDateKey(selectedDateKey);
   const isFullClosed = !ready || Boolean(loadError) || tours.some(t => t.status === 'published' && getTourDatesInPeriod(t.period).includes(selectedDateKey));
   const slotStates = closedSlotMap[selectedDateKey] || {};
-  const closedSlotsForDay = Object.keys(slotStates);
+  // 오늘 시작 시각이 지난 시간대는 마감한다. 3부는 가장 늦은 시작(오후 8시)을 기준으로 한다.
+  const startedAt = time => lessonClock >= Date.parse(today + 'T' + time + ':00+09:00');
+  const startedSlots = selectedDateKey === today
+    ? TIME_SLOTS.filter(slot => startedAt({'slot-1':'10:00', 'slot-2':'14:00', 'slot-3':'20:00'}[slot.id])).map(slot => slot.id) : [];
+  const closedSlotsForDay = [...new Set([...Object.keys(slotStates), ...startedSlots])];
   const selectedSlotId = closedSlotsForDay.includes(preferredSlot)
     ? TIME_SLOTS.find(s => !closedSlotsForDay.includes(s.id))?.id ?? preferredSlot
     : preferredSlot;
@@ -1788,12 +1801,13 @@ function OceanApp({authUser,googleError}) {
             setSelectedYear(TODAY_YEAR);
             setSelectedMonth(TODAY_MONTH);
             setSelectedDay(TODAY_DAY);
+            setTurned(null);
           }}>
           <span className="block text-[10px]">오늘</span>
           <span className="block whitespace-nowrap text-xs text-white">{formatMonthDayWeekday(today).replace('월 ','.').replace('일','')}</span>
         </button>
-        <CalendarPicker unit="월" value={selectedMonth} onStep={cycleCalendarMonth} />
-        <CalendarPicker unit="년" value={selectedYear} onStep={cycleCalendarYear} />
+        <CalendarPicker unit="월" value={selectedMonth} onStep={cycleCalendarMonth} turned={turned?.unit === '월' && turned} />
+        <CalendarPicker unit="년" value={selectedYear} onStep={cycleCalendarYear} turned={turned?.unit === '년' && turned} />
       </div>
 
       <div className="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500">
@@ -1854,12 +1868,13 @@ function OceanApp({authUser,googleError}) {
   );
 
   const trainingFull = tr => !tr.unlimited && tr.enrolled >= tr.capacity;
+  const trainingStarted = tr => tr.date === today && Boolean(inputTime(tr.timeLabel)) && startedAt(inputTime(tr.timeLabel));
   // 정기 트레이닝을 고르면 안내 사항과 참가 신청 버튼이 강습 신청 버튼을 대신한다.
   const renderTrainingApply = () => {
     const tr = selectedTraining;
     const hosting = tr.host && tr.host.user_id === userId;
     const joined = isAlreadyJoinedTraining(tr);
-    const closed = !tr.isOpen || trainingFull(tr);
+    const closed = !tr.isOpen || trainingFull(tr) || trainingStarted(tr);
     return <div className="training-apply">
       <div>
         <h4>정기 트레이닝 안내</h4>
@@ -2200,7 +2215,7 @@ function OceanApp({authUser,googleError}) {
                             }`}
                           >
                             <span>{slot.label}</span>
-                            <SlotBadge state={slotStates[slot.id]} />
+                            <SlotBadge state={slotStates[slot.id] || (startedSlots.includes(slot.id) ? 'closed' : undefined)} />
                             {active && <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">선택됨</span>}
                           </button>
                         );
@@ -2209,7 +2224,7 @@ function OceanApp({authUser,googleError}) {
                         <button key={tr.id} type="button" className="training-choice" aria-pressed={selectedTraining?.id === tr.id}
                           onClick={() => setTrainingId(tr.id)}>
                           <span><b>{formatTrainingDateTime12h(tr.date, tr.timeLabel)} {getVenueObj(tr.venueId).shortName}</b>{tr.title}</span>
-                          <em>{isAlreadyJoinedTraining(tr) ? '참여 중' : trainingFull(tr) ? '정원 마감' : !tr.isOpen ? '모집 마감' : selectedTraining?.id === tr.id ? '선택됨' : '참가 가능'}</em>
+                          <em>{isAlreadyJoinedTraining(tr) ? '참여 중' : trainingFull(tr) ? '정원 마감' : !tr.isOpen || trainingStarted(tr) ? '모집 마감' : selectedTraining?.id === tr.id ? '선택됨' : '참가 가능'}</em>
                         </button>
                       ))}
                     </div>
@@ -2362,19 +2377,20 @@ function OceanApp({authUser,googleError}) {
                 </div>
                 <div className="space-y-1.5">
                   {TIME_SLOTS.map((slot) => {
-                    const closed = isSelectedDatePast || isFullClosed || closedSlotsForDay.includes(slot.id);
+                    const loading = !ready && !loadError;
+                    const closed = !loading && (isSelectedDatePast || isFullClosed || closedSlotsForDay.includes(slot.id));
                     return (
-                      <button key={slot.id} type="button" onClick={(e) => pickCourseSlot(slot, closed, e)}
+                      <button key={slot.id} type="button" disabled={loading} onClick={(e) => pickCourseSlot(slot, closed, e)}
                         aria-pressed={pickedCourseSlot?.id === slot.id} className={'course-slot' + (closed ? ' closed' : '')}>
                         <span>{slot.label}</span>
-                        {closed ? <SlotBadge state={slotStates[slot.id] || 'approved'} /> :
+                        {loading ? <small>일정 확인 중…</small> : closed ? <SlotBadge state={slotStates[slot.id] || 'closed'} /> :
                           <em key={String(pickedCourseSlot?.id === slot.id)}>{pickedCourseSlot?.id === slot.id ? '✓ 지금 바로 신청 가능!' : '강습 신청 가능'}</em>}
                       </button>
                     );
                   })}
                 </div>
                 <div className="pt-2 border-t border-slate-800/90 text-center space-y-2">
-                  <p className="text-xs font-black text-cyan-200">{isSelectedDatePast || isFullClosed || closedSlotsForDay.length===TIME_SLOTS.length ? '다른 일정을 선택해 주세요.' : '✨ 원하는 시간대를 눌러 보세요.'}</p>
+                  <p className="text-xs font-black text-cyan-200">{!ready && !loadError ? '예약 가능한 시간을 확인하고 있어요.' : isSelectedDatePast || isFullClosed || closedSlotsForDay.length===TIME_SLOTS.length ? '다른 일정을 선택해 주세요.' : '✨ 원하는 시간대를 눌러 보세요.'}</p>
                   {pickedCourseSlot && <button ref={slotCta} type="button" className="slot-cta" onClick={applyPickedSlot}>
                     {pickedCourseSlot.partLabel} · {isLoggedInSession && oceanPass > 0 ? '이 시간으로 강습 신청하기' : '이 시간으로 등록 상담하기'}
                   </button>}
@@ -2936,10 +2952,10 @@ function OceanApp({authUser,googleError}) {
               </div>
             </div>
           )}
-          <div className="flex justify-center gap-4 py-4 text-xs text-slate-300">
+          {tab === 'home' && <div className="flex justify-center gap-4 py-4 text-xs text-slate-300">
             <a href="https://ocean-51.com/privacy-policy.html" className="font-bold underline">개인정보처리방침</a>
             <a href="https://ocean-51.com/terms.html" className="underline">이용약관</a>
-          </div>
+          </div>}
         </main>
 
         <nav className="tabbar" aria-label="포털 메뉴">

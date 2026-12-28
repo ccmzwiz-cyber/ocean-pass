@@ -130,9 +130,21 @@ function setupPools(poolTrack) {
   poolTrack.addEventListener('scroll', syncPoolDots, {passive:true})
   window.addEventListener('resize', syncPoolDots)
   // 휴대전화에서는 가운데 카드(오산 테마잠수풀)부터 보여 양옆 카드가 고르게 보인다.
+  // iPhone은 화면 밖에서 준 위치를 잊을 때가 있어, 구역이 보이기 직전에 손대지 않았다면 다시 맞춘다.
   const main = Math.floor(poolCards.length / 2)
-  poolTrack.scrollLeft = poolCards[main].offsetLeft - poolCards[0].offsetLeft
-  syncPoolDots()
+  let touched = false
+  function showMain() {
+    if (touched) return
+    poolTrack.scrollLeft = poolCards[main].offsetLeft - poolCards[0].offsetLeft
+    syncPoolDots()
+  }
+  for (const type of ['touchstart','pointerdown','wheel','keydown']) {
+    poolTrack.parentElement.addEventListener(type, () => { touched = true }, {once:true, passive:true})
+  }
+  showMain()
+  window.addEventListener('load', showMain)
+  window.addEventListener('pageshow', showMain)
+  if (window.IntersectionObserver) new IntersectionObserver(showMain, {rootMargin:'300px', threshold:[0,.3]}).observe(poolTrack)
 }
 setupPools(document.querySelector('#pool-track'))
 
