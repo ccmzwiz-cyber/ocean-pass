@@ -61,6 +61,9 @@ function show(next) {
 // 화살표는 처음에 보였다가, 사진을 넘기고 2초가 지나면 서서히 사라진다. 마우스를 움직이면 다시 보인다.
 function hideArrows() {
   clearTimeout(fading)
+  dialog.classList.remove('quiet')
+  // 영상은 화살표가 화면 아래에 있어 가리지 않으므로 계속 보인다.
+  if (dialog.classList.contains('film')) return
   fading = setTimeout(() => dialog.classList.add('quiet'), 2000)
 }
 function slide(step) {
