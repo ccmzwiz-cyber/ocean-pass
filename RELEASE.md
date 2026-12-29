@@ -65,4 +65,5 @@ Vercel에서 기존 정상 배포를 확인하고 필요 시 되돌린다. 구�
 - 공장가(USD)는 `o51_furniture_cost`에만 둔다. 매니저 이상과 승인된 바이어(`o51_furniture_buyer.approved`)만 읽는다. 공개 저장소와 `o51_furniture`에는 적지 않는다. 소매가는 공장가 x 3,000원.
 - 메인 사진(첫 화면, 자동 슬라이드, 소개 페이지)과 제품 바탕색은 `o51_furniture_page` 한 줄에 있다. 관리자 모드의 '메인 사진'에서 고친다.
 - 견적 문의 양식은 저장하지 않고 메신저로만 보낸다.
+- 공장, 나무, 손 마감, 천 사진은 public/furniture/f/에 있고 `o51_furniture_page.data`의 wood·hand·make·plant·fabric·room 자리에서 고른다. 제품 첫 사진은 실제 공간 사진을 우선하고, 배경 없는 사진(`c:true`)은 화면에서 방 배경(`.scene`) 위에 세운다. 새로 올린 사진은 배경을 그대로 둔다.
 - 견적함의 컨테이너 적재율은 `o51_furniture.cbm`(포장 부피)을 더해 20ft 28CBM, 40ft 58CBM으로 어림한다(`src/furniture/container.js`). 부피가 빈 제품은 계산에서 빼고 화면에 알린다.

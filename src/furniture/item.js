@@ -53,7 +53,7 @@ function gallery() {
   main.addEventListener('touchstart', e => { from = e.touches[0].clientX }, {passive:true})
   main.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX-from; if (n > 1 && Math.abs(d) > 46) { e.preventDefault(); show(at+(d < 0 ? 1 : -1)) } })
   show(0)
-  return el('div', {class:'gallery'}, el('div', {class:'stagebox'}, main, n > 1 && count), n > 1 && rail)
+  return el('div', {class:'gallery'+(item.photos[0].r < 1 ? ' tall' : '')}, el('div', {class:'stagebox'}, main, n > 1 && count), n > 1 && rail)
 }
 
 // ── 주문 선택: 네이버 쇼핑처럼 펼쳐 고르면 아래에 한 줄씩 쌓인다 ──
