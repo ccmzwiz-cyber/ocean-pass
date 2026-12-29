@@ -58,7 +58,7 @@ Vercel에서 기존 정상 배포를 확인하고 필요 시 되돌린다. 구�
 - 버튼 클릭 기록: public/site-header.js 끝의 코드가 강습 일정·포털·카카오·상담 창·전화·사진첩·팝업 열기를 위치(from)와 함께 Vercel Web Analytics 이벤트로 보낸다. 개인 정보는 보내지 않는다.
 
 ## 2026-12-29 가구 카탈로그
-- 브랜드 이름은 OCEAN 51 FURNITURE(2026-12-30 확정). 전용 주소는 https://furniture.ocean-51.com/ (소개), /catalog (목록), /B-0001 형식(상세)이고 같은 Vercel 프로젝트에서 호스트로 나눈다. DNS는 Cloudflare CNAME `furniture`(프록시 끔). 이 주소가 열린 뒤 ocean-51.com/furniture를 새 주소로 돌리는 규칙을 vercel.json에 넣는다. Google 로그인은 Google Cloud의 승인된 JavaScript 원본에 새 주소를 넣어야 동작한다.
+- 브랜드 이름은 OCEAN 51 FURNITURE(2026-12-30 확정). 전용 주소는 https://furniture.ocean-51.com/ (소개), /catalog (목록), /B-0001 형식(상세)이고 같은 Vercel 프로젝트에서 호스트로 나눈다. DNS는 Cloudflare CNAME `furniture`(프록시 끔). ocean-51.com/furniture 이하 화면 주소는 새 주소로 넘어간다(사진 파일은 두 주소 모두에서 열린다). Google 로그인은 Google Cloud의 승인된 JavaScript 원본에 새 주소를 넣어야 동작한다.
 - 예전 주소: https://ocean-51.com/furniture (회사 소개), /furniture/catalog (목록), /furniture/B-0001 형식(상세). 메뉴 미연결, noindex. 정식 공개 때 noindex를 지우고 메뉴·sitemap에 넣는다.
 - 상품은 운영 DB `o51_furniture`, 관리자가 올린 사진은 `o51-furniture` 보관함에 있다. 처음 넣은 사진만 public/furniture/p/에 있다. 매니저 이상이 화면 아래 '관리자'에서 직접 고친다.
 - 모델 번호는 분류 기호+4자리(B 침대, S 소파, T 탁자, C 콘솔, D 단스, N 협탁, A 장식장, M 거울, E 여러가지). 한 번 쓴 번호는 다시 쓰지 않는다.

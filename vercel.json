@@ -30,7 +30,7 @@
   "redirects": [
     {
       "source": "/furniture/:old(elizabeth|tiara|deluxe|deluxe-b|mountain|oval|happy|catherine|josephine|rosalind|charlotte|grace).html",
-      "destination": "/furniture",
+      "destination": "https://furniture.ocean-51.com/",
       "permanent": false
     },
     {
@@ -74,19 +74,27 @@
       "has": [{ "type": "host", "value": "furniture.ocean-51.com" }],
       "destination": "/:code",
       "permanent": false
-    }
-  ],
-  "rewrites": [
+    },
+    {
+      "source": "/furniture",
+      "has": [{ "type": "host", "value": "ocean-51.com" }],
+      "destination": "https://furniture.ocean-51.com/",
+      "permanent": false
+    },
     {
       "source": "/furniture/catalog",
       "has": [{ "type": "host", "value": "ocean-51.com" }],
-      "destination": "/furniture/catalog.html"
+      "destination": "https://furniture.ocean-51.com/catalog",
+      "permanent": false
     },
     {
       "source": "/furniture/:code([A-Z]-\\d{4})",
       "has": [{ "type": "host", "value": "ocean-51.com" }],
-      "destination": "/furniture/item.html"
-    },
+      "destination": "https://furniture.ocean-51.com/:code",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
     {
       "source": "/robots.txt",
       "has": [{ "type": "host", "value": "ocean-51.com" }],

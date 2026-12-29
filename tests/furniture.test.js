@@ -29,13 +29,11 @@ test('factory prices never enter the public repository or the public query', () 
   assert.doesNotMatch(readFileSync('supabase/migrations/20261230010000_furniture_trade.sql', 'utf8'), /insert into public\.o51_furniture_cost/)
 })
 
-test('furniture stays out of search until launch and routes product codes', () => {
+test('furniture stays out of search until launch and old addresses move to the furniture host', () => {
   for (const file of ['furniture/index.html', 'furniture/catalog.html', 'furniture/item.html']) assert.match(readFileSync(file, 'utf8'), /name="robots" content="noindex"/)
-  const {rewrites} = JSON.parse(readFileSync('vercel.json', 'utf8'))
-  const rule = rewrites.findIndex(r => r.destination === '/furniture/item.html')
-  assert.ok(rule >= 0 && rule < rewrites.findIndex(r => r.destination === '/pass.html'))
-  const list = rewrites.findIndex(r => r.destination === '/furniture/catalog.html')
-  assert.ok(list >= 0 && list < rewrites.findIndex(r => r.destination === '/pass.html'))
+  const {redirects} = JSON.parse(readFileSync('vercel.json', 'utf8'))
+  const old = redirects.filter(r => r.has?.[0].value === 'ocean-51.com' && r.source.startsWith('/furniture'))
+  assert.deepEqual(old.map(r => r.destination), ['https://furniture.ocean-51.com/', 'https://furniture.ocean-51.com/catalog', 'https://furniture.ocean-51.com/:code'])
   assert.ok(existsSync('public/furniture/p/B-0001-1.webp') && existsSync('public/furniture/p/B-0001-1-s.webp'))
 })
 
