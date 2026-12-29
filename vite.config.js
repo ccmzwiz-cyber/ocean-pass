@@ -34,8 +34,10 @@ export default defineConfig(({command, mode}) => {
       }
     }],
     build: {
+      // 글꼴은 항상 파일로 내보낸다. data: 주소로 들어가면 보안 정책(CSP)이 막는다.
+      assetsInlineLimit: file => /\.woff2$/.test(file) ? false : undefined,
       rolldownOptions: {
-        input: ['index.html', 'deepstation.html', 'in-action.html', 'site-auth.js', 'src/actionFeed.js', 'src/actionStrip.js'],
+        input: ['index.html', 'deepstation.html', 'in-action.html', 'furniture/index.html', 'furniture/item.html', 'site-auth.js', 'src/actionFeed.js', 'src/actionStrip.js'],
         preserveEntrySignatures: 'exports-only',
         output: {
           // public/의 정적 페이지가 고정 주소로 불러오는 모듈

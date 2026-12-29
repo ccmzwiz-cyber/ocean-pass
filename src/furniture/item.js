@@ -1,0 +1,126 @@
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
+import './furniture.css'
+import {categoryOf, colors, el, icon, load, order, panel, photoUrl, picture, points, toast, won} from './data'
+import {add, fly, open, optionText, setup, stepper} from './quote'
+import {staff} from './staff'
+
+const root = document.getElementById('item')
+const code = (location.pathname.match(/[A-Z]-\d{4}/) || new URLSearchParams(location.search).get('code')?.match(/^[A-Z]-\d{4}$/) || [''])[0]
+let items = [], item, admin = null
+setup()
+
+// ── 사진 크게 보기 ──
+function zoom(start) {
+  const strip = el('div', {class:'strip', tabindex:'0'}, item.photos.map(p => el('div', {}, picture(p, false, item.name))))
+  const count = el('span')
+  const at = () => Math.round(strip.scrollLeft/strip.clientWidth)
+  const show = () => { count.textContent = `${at()+1} / ${item.photos.length}` }
+  const move = d => strip.scrollTo({left:(at()+d)*strip.clientWidth, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth'})
+  const box = el('dialog', {class:'zoom', 'aria-label':item.name+' 사진'}, strip,
+    el('div', {class:'tools'}, count, item.photos.length > 1 && el('button', {type:'button', 'aria-label':'이전 사진', onclick:() => move(-1)}, icon('left')),
+      item.photos.length > 1 && el('button', {type:'button', 'aria-label':'다음 사진', onclick:() => move(1)}, icon('right')),
+      el('button', {type:'button', 'aria-label':'닫기', onclick:() => box.close()}, icon('close'))))
+  strip.addEventListener('scroll', show, {passive:true})
+  box.addEventListener('keydown', e => { const d = {ArrowLeft:-1, ArrowRight:1}[e.key]; if (d) { e.preventDefault(); move(d) } })
+  box.addEventListener('click', e => { if (e.target.parentElement === strip) box.close() })
+  box.addEventListener('close', () => box.remove())
+  document.body.append(box)
+  box.showModal()
+  strip.scrollTo({left:start*strip.clientWidth, behavior:'instant'})
+  show(); strip.focus()
+}
+function gallery() {
+  const n = item.photos.length
+  // 첫 사진은 크게, 나머지는 두 칸씩. 홀수로 남으면 마지막을 넓게 놓는다.
+  const cells = item.photos.map((p, i) => el('button', {type:'button', class:'shot '+panel(p, i)+(i === 0 ? ' first' : (n-1)%2 && i === n-1 ? ' last' : ''), 'aria-label':`${item.name} 사진 ${i+1} 크게 보기`, onclick:() => zoom(i)}, picture(p, i > 0 && !p.c, '', i < 2)))
+  const box = el('div', {class:'shots'}, cells.length ? cells : el('div', {class:'shot first pale'}, el('span', {class:'nophoto'}, '사진 준비 중')))
+  const count = el('span', {class:'count'}, `1 / ${n}`)
+  box.addEventListener('scroll', () => { count.textContent = `${Math.round(box.scrollLeft/box.clientWidth)+1} / ${n}` }, {passive:true})
+  return el('div', {class:'gallery'}, box, n > 1 && count)
+}
+
+// ── 주문 선택: 네이버 쇼핑처럼 펼쳐 고르면 아래에 한 줄씩 쌓인다 ──
+function chooser() {
+  let color = '', tone = 0, lines = []
+  const list = el('ul', {class:'picked'}), total = el('p', {class:'total'}), memo = el('textarea', {rows:'2', maxlength:'300', placeholder:'추가 주문 사항 (안 적어도 괜찮습니다)', 'aria-label':'추가 주문 사항'})
+  function fold(title, empty) {
+    const value = el('b', {}, empty), body = el('div', {class:'body', hidden:true})
+    const head = el('button', {type:'button', class:'head', 'aria-expanded':'false'}, el('span', {}, title), value, icon('down'))
+    const toggle = on => { body.hidden = !on; head.setAttribute('aria-expanded', String(on)) }
+    head.addEventListener('click', () => { const on = body.hidden; folds.forEach(f => f.toggle(false)); toggle(on) })
+    return {box:el('div', {class:'fold'}, head, body), body, toggle, set:t => { value.textContent = t || empty; value.classList.toggle('on', !!t) }}
+  }
+  const first = fold('색상', '기본 색상'), second = fold('포인트', '없음'), folds = [first, second]
+  function push(point) {
+    const same = lines.find(x => x.color === color && x.tone === tone && x.point === point)
+    if (same) same.n++; else lines.push({color, tone, point, n:1})
+    color = ''; tone = 0
+    first.set(''); second.set('')
+    folds.forEach(f => f.toggle(false))
+    draw()
+  }
+  function picked(id, t = 0) {
+    color = id; tone = t
+    first.set(optionText({color, tone})); first.toggle(false); second.toggle(true)
+    draw()
+    second.body.querySelector('button')?.focus({preventScroll:true})
+  }
+  const dot = (hex, cls = '') => el('i', {class:'dot '+cls, style:hex ? 'background:'+hex : null})
+  first.body.append(...colors.map(c => {
+    if (!c.tones) return el('button', {type:'button', class:'row', onclick:() => picked(c.id)}, dot(c.hex), c.name)
+    const tones = el('div', {class:'tones', hidden:true}, el('span', {}, '옅은'), ...c.tones.map((hex, i) => el('button', {type:'button', 'aria-label':`${c.name} ${i+1}단계`, onclick:() => picked(c.id, i+1)}, dot(hex), String(i+1))), el('span', {}, '진한'))
+    const row = el('button', {type:'button', class:'row', 'aria-expanded':'false', onclick:() => { tones.hidden = !tones.hidden; row.setAttribute('aria-expanded', String(!tones.hidden)) }}, dot(`linear-gradient(135deg,${c.tones[0]},${c.tones[4]})`), c.name, el('small', {}, '5단계'))
+    return el('div', {}, row, tones)
+  }))
+  second.body.append(...points.map(p => el('button', {type:'button', class:'row', onclick:() => push(p.id)}, dot(p.hex, p.hex ? '' : 'no'), p.name)))
+  function draw() {
+    list.replaceChildren(...lines.map(x => el('li', {}, el('span', {}, optionText(x)),
+      el('button', {type:'button', class:'x', 'aria-label':optionText(x)+' 빼기', onclick:() => { lines = lines.filter(y => y !== x); draw() }}, icon('close')),
+      stepper(x.n, n => { x.n = n; sum() }))))
+    sum()
+  }
+  function sum() {
+    const n = lines.reduce((s, x) => s+x.n, 0)
+    total.hidden = !n
+    total.replaceChildren(`총 ${n}개`, ...(item.price != null && n ? [el('b', {}, won(item.price*n))] : []))
+  }
+  function put() {
+    if (color) push('')
+    const send = lines.length ? lines : [{color:'', tone:0, point:'', n:1}]
+    const thumb = item.photos[0] && photoUrl(item.photos[0], true)
+    for (const x of send) add({...item, thumb}, {color:x.color, tone:x.tone, point:x.point, memo:memo.value.trim()}, x.n)
+    fly(root.querySelector('.shot img'))
+    toast(`${item.name} ${send.reduce((s, x) => s+x.n, 0)}개 견적 추가`, el('button', {type:'button', onclick:open}, '견적함 보기'))
+    lines = []; memo.value = ''; draw()
+  }
+  draw()
+  return el('div', {class:'choose'}, first.box, second.box, list, memo, total, el('div', {class:'act'}, el('button', {type:'button', class:'btn', onclick:put}, '견적 추가')))
+}
+
+function draw() {
+  document.title = `${item.name} ${item.code} | 디오션51 가구`
+  const near = items.filter(x => x.code[0] === item.code[0] && x.code !== item.code)
+  const from = near.findIndex(x => order(x, item) > 0), more = [...near.slice(from < 0 ? 0 : from), ...near.slice(0, from < 0 ? 0 : from)].slice(0, 8)
+  const specs = [['규격', item.size], ['재질', item.material]].filter(([, v]) => v)
+  root.replaceChildren(
+    el('a', {class:'back', href:'/furniture#'+item.code[0]}, icon('left'), categoryOf(item.code)),
+    gallery(),
+    el('div', {class:'side'}, el('div', {class:'stick'},
+      el('p', {class:'code'}, item.code), el('h1', {}, item.name), el('p', {class:'price'}, item.price != null ? won(item.price) : '견적 문의'),
+      item.about && el('p', {class:'about'}, item.about), specs.length > 0 && el('dl', {}, specs.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
+      chooser(), admin?.on && el('div', {class:'act'}, el('button', {type:'button', class:'btn line', onclick:() => admin.edit(item)}, icon('edit'), '제품 수정')))),
+    more.length > 0 && el('section', {class:'more'}, el('h2', {}, '함께 보는 '+categoryOf(item.code)), el('div', {class:'rail'}, more.map((x, i) => el('a', {href:'/furniture/'+x.code}, el('div', {class:'pic '+panel(x.photos[0], i)}, x.photos[0] && picture(x.photos[0], true, x.name)), x.name)))))
+}
+function render(rows) {
+  items = rows.filter(x => admin?.on || x.visible).sort(order)
+  item = items.find(x => x.code === code)
+  document.body.classList.remove('loading')
+  if (item) draw(); else root.replaceChildren(el('div', {class:'none'}, '찾으시는 제품이 없습니다. ', el('a', {href:'/furniture'}, '전체 제품 보기')))
+}
+async function start() {
+  try { render(await load()) } catch {
+    document.body.classList.remove('loading')
+    root.replaceChildren(el('p', {class:'none'}, '제품을 불러오지 못했습니다. ', el('button', {type:'button', onclick:start}, '다시 시도')))
+  }
+}
+start().then(() => staff({refresh:rows => render(rows), ready:a => { admin = a }, category:() => code[0]}))

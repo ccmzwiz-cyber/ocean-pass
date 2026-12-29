@@ -1,0 +1,78 @@
+// 가구 카탈로그 공용: 분류, 색상 선택지, 상품 읽기, 사진 주소, 견적함
+export const categories = [
+  ['B','침대'],['S','소파·벤치'],['T','탁자·식탁'],['C','콘솔'],['D','단스'],['N','협탁'],['A','장식장·거실장'],['M','거울'],['E','여러가지']
+]
+export const categoryOf = code => categories.find(([k]) => k === code[0])?.[1] || ''
+export const colors = [
+  {id:'antique', name:'앤티크', tones:['#cdb898','#ad906c','#87694b','#604835','#3f3129']},
+  {id:'white', name:'화이트', hex:'#f7f7f4'}, {id:'black', name:'블랙', hex:'#15181d'},
+  {id:'oil', name:'오일', hex:'#b9956a'}, {id:'nordic', name:'북유럽 빈티지', hex:'#b7bbb6'}
+]
+export const points = [{id:'', name:'없음'}, {id:'gold', name:'금장', hex:'#c4a45c'}, {id:'silver', name:'은장', hex:'#bcc3cc'}]
+export const contacts = {whatsapp:'https://wa.me/821071288253', kakao:'https://pf.kakao.com/_jPddn/chat', line:'https://line.me/ti/p/EaSnWXEeYj'}
+
+export const url = (import.meta.env.VITE_SUPABASE_URL || '').trim()
+const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
+export const bucket = 'o51-furniture'
+
+// p/… 는 저장소에 함께 배포한 사진, u/… 는 관리자가 올린 사진. 다른 주소는 쓰지 않는다.
+export function photoUrl(photo, small) {
+  const end = (small ? '-s' : '')+'.webp', path = String(photo?.p || '')
+  if (/^p\/[A-Z]-\d{4}-\d+$/.test(path)) return '/furniture/'+path+end
+  if (/^u\/[a-f0-9-]{36}$/.test(path)) return `${url}/storage/v1/object/public/${bucket}/${path.slice(2)}${end}`
+  return ''
+}
+export const won = n => Number(n).toLocaleString('ko-KR')+'원'
+export const order = (a, b) => a.sort-b.sort || a.code.localeCompare(b.code)
+
+const fields = 'code,name,sort,price,material,size,about,photos,hero,visible,updated_at'
+export async function load() {
+  const response = await fetch(`${url}/rest/v1/o51_furniture?select=${fields}&order=sort,code`, {headers:{apikey:key}})
+  if (!response.ok) throw new Error('목록을 불러오지 못했습니다.')
+  return response.json()
+}
+
+export function el(tag, props = {}, ...kids) {
+  const node = document.createElement(tag)
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue
+    if (k.startsWith('on')) node.addEventListener(k.slice(2), v)
+    else if (k === 'class') node.className = v
+    else if (k === 'style') node.style.cssText = v
+    else if (k in node && k !== 'list' && typeof v !== 'string') node[k] = v
+    else node.setAttribute(k, v === true ? '' : v)
+  }
+  node.append(...kids.flat().filter(x => x != null && x !== false))
+  return node
+}
+const paths = {
+  plus:'M12 5v14M5 12h14', check:'M5 12.5l4.5 4.5L19 7', close:'M6 6l12 12M18 6L6 18', down:'M6 9l6 6 6-6', left:'M15 5l-7 7 7 7', right:'M9 5l7 7-7 7',
+  pause:'M9 6v12M15 6v12', play:'M8 5l11 7-11 7z', edit:'M4 20l1-4L16 5l3 3L8 19z', star:'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z', trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'
+}
+export function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(svg.namespaceURI, 'path')
+  path.setAttribute('d', paths[name]); svg.append(path)
+  return svg
+}
+// 흰 배경을 지운 제품은 색판 위에 띄우고, 공간 사진은 칸을 가득 채운다.
+export function picture(photo, small, alt = '', eager) {
+  return el('img', {src:photoUrl(photo, small), alt, class:photo.c ? 'cut'+(photo.w ? ' white' : '') : 'fill', loading:eager ? null : 'lazy', decoding:'async', draggable:'false'})
+}
+export const panel = (photo, i = 0) => photo?.c ? (photo.l ? ['mid','deep'][i%2] : ['pale','ice'][i%2]) : 'pale'
+
+export function track(name, data) {
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments) }
+  window.va('event', {name, data})
+}
+
+let timer
+export function toast(message, action) {
+  const box = document.getElementById('toast')
+  ;(document.querySelector('dialog[open]') || document.body).append(box)
+  box.replaceChildren(message, ...(action ? [action] : []))
+  box.classList.add('on')
+  clearTimeout(timer)
+  timer = setTimeout(() => box.classList.remove('on'), 3800)
+}
