@@ -107,7 +107,7 @@ test('canonical domain excludes catch-all while reservation SPA keeps its routes
   assert.equal(root.destination,'/hub.html')
   const fallback=rewrites.filter(r=>r.destination==='/pass.html')
   assert.equal(fallback.length,1)
-  assert.deepEqual(fallback[0].missing,host)
+  assert.deepEqual(fallback[0].missing,[...host,{type:'host',value:'furniture.ocean-51.com'}])
   assert.equal(fallback[0].destination,'/pass.html')
   const matches = new RegExp('^' + fallback[0].source + '$')
   assert.ok(matches.test('/courses'))

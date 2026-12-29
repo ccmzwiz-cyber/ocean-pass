@@ -56,6 +56,24 @@
       "has": [{ "type": "host", "value": "ocean-51.com" }],
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/furniture",
+      "has": [{ "type": "host", "value": "furniture.ocean-51.com" }],
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/furniture/catalog",
+      "has": [{ "type": "host", "value": "furniture.ocean-51.com" }],
+      "destination": "/catalog",
+      "permanent": false
+    },
+    {
+      "source": "/furniture/:code([A-Z]-\\d{4})",
+      "has": [{ "type": "host", "value": "furniture.ocean-51.com" }],
+      "destination": "/:code",
+      "permanent": false
     }
   ],
   "rewrites": [
@@ -90,8 +108,23 @@
       "destination": "/hub.html"
     },
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "furniture.ocean-51.com" }],
+      "destination": "/furniture/index.html"
+    },
+    {
+      "source": "/catalog",
+      "has": [{ "type": "host", "value": "furniture.ocean-51.com" }],
+      "destination": "/furniture/catalog.html"
+    },
+    {
+      "source": "/:code([A-Z]-\\d{4})",
+      "has": [{ "type": "host", "value": "furniture.ocean-51.com" }],
+      "destination": "/furniture/item.html"
+    },
+    {
       "source": "/((?!api/google-redirect$).*)",
-      "missing": [{ "type": "host", "value": "ocean-51.com" }],
+      "missing": [{ "type": "host", "value": "ocean-51.com" }, { "type": "host", "value": "furniture.ocean-51.com" }],
       "destination": "/pass.html"
     }
   ]

@@ -38,3 +38,11 @@ test('furniture stays out of search until launch and routes product codes', () =
   assert.ok(list >= 0 && list < rewrites.findIndex(r => r.destination === '/pass.html'))
   assert.ok(existsSync('public/furniture/p/B-0001-1.webp') && existsSync('public/furniture/p/B-0001-1-s.webp'))
 })
+
+test('furniture host serves its own short addresses and never falls back to the reservation app', () => {
+  const {rewrites, redirects} = JSON.parse(readFileSync('vercel.json', 'utf8'))
+  const mine = x => x.has?.[0].value === 'furniture.ocean-51.com'
+  assert.deepEqual(rewrites.filter(mine).map(r => [r.source, r.destination]), [['/', '/furniture/index.html'], ['/catalog', '/furniture/catalog.html'], ['/:code([A-Z]-\\d{4})', '/furniture/item.html']])
+  assert.deepEqual(redirects.filter(mine).map(r => [r.source, r.destination]), [['/furniture', '/'], ['/furniture/catalog', '/catalog'], ['/furniture/:code([A-Z]-\\d{4})', '/:code']])
+  assert.ok(rewrites.find(r => r.destination === '/pass.html').missing.some(m => m.value === 'furniture.ocean-51.com'))
+})

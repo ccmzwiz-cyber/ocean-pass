@@ -3,7 +3,7 @@ import './furniture.css'
 import {cubic, each} from './container'
 import {boxBanner, fabricBox, factoryBox, processBox, tradeBanner} from './boxes'
 import {drawCats} from './cats'
-import {backdrop, catalog, categoryOf, chosen, colors, el, icon, load, order, paint, photoUrl, picture, staged, points, settings, toast, won} from './data'
+import {backdrop, brand, catalog, categoryOf, chosen, colors, el, icon, load, order, paint, photoUrl, picture, staged, points, settings, toast, won} from './data'
 import {add, fly, measure, open, optionText, setup, stepper} from './quote'
 import {askTrade, staff} from './staff'
 import {strip} from './strip'
@@ -125,7 +125,7 @@ function tradeLine() {
 }
 let boxes = {}
 function draw() {
-  document.title = `${item.name} ${item.code} | 디오션51 가구`
+  document.title = `${item.name} ${item.code} | ${brand}`
   const near = items.filter(x => x.code[0] === item.code[0] && x.code !== item.code)
   const from = near.findIndex(x => order(x, item) > 0), more = [...near.slice(from < 0 ? 0 : from), ...near.slice(0, from < 0 ? 0 : from)].sort((a, b) => staged(b)-staged(a)).slice(0, 24)
   const specs = [['규격', item.size], ['부피', item.cbm > 0 && `${cubic(Number(item.cbm))}, 20ft에 약 ${each(item.cbm).toLocaleString('ko-KR')}개`], ['재질', item.material]].filter(([, v]) => v)

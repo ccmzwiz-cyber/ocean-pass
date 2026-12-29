@@ -23,7 +23,12 @@ export function photoUrl(photo, small) {
   if (/^u\/[a-f0-9-]{36}$/.test(path)) return `${url}/storage/v1/object/public/${bucket}/${path.slice(2)}${end}`
   return ''
 }
-export const home = '/furniture', catalog = '/furniture/catalog'
+// 가구 전용 주소(furniture.ocean-51.com)에서는 앞의 /furniture를 떼고, 예전 주소에서는 그대로 쓴다. 사진 경로는 두 주소가 같다.
+const own = location.hostname === 'furniture.ocean-51.com'
+export const at = path => own && /^\/furniture(?=$|[#?]|\/catalog|\/[A-Z]-\d{4})/.test(path) ? path.slice(10).replace(/^(?!\/)/, '/') : path
+export const brand = 'OCEAN 51 FURNITURE'
+export const home = at('/furniture'), catalog = at('/furniture/catalog')
+document.querySelectorAll('a[href^="/furniture"]').forEach(a => a.setAttribute('href', at(a.getAttribute('href'))))
 export const won = n => Number(n).toLocaleString('ko-KR')+'원'
 export const order = (a, b) => a.sort-b.sort || a.code.localeCompare(b.code)
 
@@ -58,6 +63,7 @@ export function el(tag, props = {}, ...kids) {
     if (v == null || v === false) continue
     if (k.startsWith('on')) node.addEventListener(k.slice(2), v)
     else if (k === 'class') node.className = v
+    else if (k === 'href') node.setAttribute(k, at(v))
     else if (k === 'style') node.style.cssText = v
     else if (k in node && k !== 'list' && typeof v !== 'string') node[k] = v
     else node.setAttribute(k, v === true ? '' : v)

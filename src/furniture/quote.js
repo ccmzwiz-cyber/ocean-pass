@@ -1,6 +1,6 @@
 // 견적함. 내용은 이 기기에만 저장하고 서버로 보내지 않는다.
 import {cubic, fit, load as weigh} from './container'
-import {catalog, colors, contacts, el, icon, points, toast, track} from './data'
+import {brand, catalog, colors, contacts, el, icon, points, toast, track} from './data'
 
 const key = 'o51-furniture-quote-2'
 let list = []
@@ -72,7 +72,7 @@ function message() {
   const extra = [['회사명', company], ['도착지', port]].map(([k, f]) => [k, f.value.trim()]).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)
   const total = volumes ? weigh(list, volumes) : {cbm:0}, box = total.cbm && fit(total.cbm)
   if (box) extra.push(`예상 부피: ${cubic(total.cbm)} (${box.name} 약 ${box.percent}%${total.unknown ? `, 부피 미확인 ${total.unknown}종 제외` : ''})`)
-  return ['[디오션51 가구 견적 문의]', ...rows, ...extra].join('\n')
+  return [`[${brand} 견적 문의]`, ...rows, ...extra].join('\n')
 }
 function refresh() {
   document.querySelectorAll('[data-count]').forEach(b => { b.textContent = list.length; b.hidden = !list.length })

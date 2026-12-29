@@ -1,6 +1,6 @@
 // 메인·상세 화면 사이사이에 놓는 구역: 공장의 장점, 색 바꿔 보기, 수출 절차, 공장 위치, 견적 문의.
 import {draw} from './art'
-import {categories, el, photoUrl, picture} from './data'
+import {brand, categories, el, photoUrl, picture} from './data'
 import {paste, send} from './quote'
 
 // 여러 장이 서서히 바뀌는 사진 칸. 화면에 들어왔을 때만 움직인다.
@@ -43,8 +43,8 @@ export function fabricBox(list) {
 const banner = (cls, photos, title, text, ...act) => el('section', {class:'banner '+cls}, photos.length > 0 && fade(photos, 4200), el('div', {class:'say'}, el('h2', {}, title), el('p', {}, text), el('div', {class:'act'}, act)))
 export const boxBanner = photos => banner('fill-up', photos.slice(1), '담는 만큼 컨테이너가 채워집니다', '견적함에 담으면 20ft, 40ft 적재율이 바로 보입니다. 빈자리에 무엇을 더 실을지도 알려드립니다.', link('제품 담으러 가기', '/furniture/catalog#all', 'gold'))
 export const roomBanner = photos => banner('room', photos, '우리 공간에 놓으면 어떨까요?', '공간 사진과 치수를 보내주세요. 어울리는 제품과 색을 함께 고릅니다.', link('공간 상담하기', '#inquiry', 'gold'))
-// 가구 공장 이름이 왜 THE OCEAN 51인지 알려주는 구역. 리조트는 계획 단계라 완공된 것처럼 적지 않는다.
-export const seaBanner = photos => photos.length ? banner('sea', photos, '왜 이름이 THE OCEAN 51일까요?', '디오션51은 바다에서 시작한 다이빙 회사입니다. 공장이 있는 제파라 바닷가에 다이빙 리조트도 지을 계획입니다.', el('small', {}, '사진은 제파라 현지 풍경이며 리조트 완공 모습이 아닙니다.'), el('a', {class:'btn gold', href:'https://ocean-51.com/'}, '디오션51 알아보기')) : null
+// 가구 공장 이름이 왜 OCEAN 51인지 알려주는 구역. 리조트는 계획 단계라 완공된 것처럼 적지 않는다.
+export const seaBanner = photos => photos.length ? banner('sea', photos, '왜 이름이 OCEAN 51일까요?', '디오션51은 바다에서 시작한 다이빙 회사입니다. 공장이 있는 제파라 바닷가에 다이빙 리조트도 지을 계획입니다.', el('small', {}, '사진은 제파라 현지 풍경이며 리조트 완공 모습이 아닙니다.'), el('a', {class:'btn gold', href:'https://ocean-51.com/'}, '디오션51 알아보기')) : null
 export const tradeBanner = ask => banner('trade', [], '바이어라면 공장가로 보세요', '회사명을 남기시면 확인 후 제품마다 공장가가 보입니다.', el('button', {type:'button', class:'btn gold', onclick:ask}, '공장가 신청하기'))
 
 // 같은 제품을 실제로 다른 색으로 만든 사진
@@ -79,7 +79,7 @@ export function inquiryBox(kind = '') {
   const input = (label, placeholder) => el('input', {'aria-label':label, placeholder, maxlength:'80'})
   const amount = input('예상 수량', '예상 수량 (예: 20ft 1대, 50개)'), country = input('도착 국가', '도착 국가'), company = input('회사명', '회사명')
   const text = el('textarea', {rows:'4', maxlength:'1000', 'aria-label':'문의 내용', placeholder:'모델 번호, 색, 납기, 도면 링크를 적어 주세요.'})
-  const read = () => ['[디오션51 가구 OEM·수출 문의]', ...[['관심 제품', select], ['예상 수량', amount], ['도착 국가', country], ['회사명', company], ['내용', text]].map(([k, f]) => [k, f.value.trim()]).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)].join('\n')
+  const read = () => [`[${brand} OEM·수출 문의]`, ...[['관심 제품', select], ['예상 수량', amount], ['도착 국가', country], ['회사명', company], ['내용', text]].map(([k, f]) => [k, f.value.trim()]).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)].join('\n')
   const whole = el('textarea', {rows:'5', readonly:true, hidden:true, 'aria-label':'보낼 내용'})
   const fallback = () => { whole.hidden = false; whole.value = read(); paste(whole)() }
   return el('section', {class:'inquiry', id:'inquiry'}, el('div', {}, el('h2', {}, 'OEM·수출 견적 문의'), el('p', {}, '적은 내용이 고르신 메신저로 바로 갑니다. 카카오톡과 LINE은 복사된 내용을 붙여넣어 주세요.')),
