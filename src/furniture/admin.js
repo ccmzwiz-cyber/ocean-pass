@@ -64,7 +64,7 @@ async function buyers() {
     }}, x.approved ? '승인 취소' : '승인')
     return el('li', {}, el('div', {}, el('b', {}, x.company), el('small', {}, `${x.email}  ${x.created_at.slice(0, 10)}`)), act)
   }))
-  const dialog = shell('바이어 승인', data.length ? [el('p', {}, '승인하면 모든 제품의 공장가(USD)가 보입니다.'), body] : [el('p', {}, '아직 신청한 바이어가 없습니다. 제품 상세의 ‘바이어 공장가 보기’로 신청이 들어옵니다.')])
+  const dialog = shell('바이어 승인', data.length ? [el('p', {}, '승인하면 모든 제품의 공장가(USD)가 보입니다. 사업자등록증 등을 확인한 뒤 승인하세요.'), body] : [el('p', {}, '아직 신청한 바이어가 없습니다. 제품 상세의 ‘사업자 회원 승인 신청’으로 신청이 들어옵니다.')])
   dialog.addEventListener('close', reload)
 }
 function shell(title, body, footer) {

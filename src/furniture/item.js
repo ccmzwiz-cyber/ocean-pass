@@ -121,7 +121,7 @@ function tradeLine() {
   if (usd) return el('p', {class:'usd'}, '공장가 ', el('b', {}, '$'+usd))
   if (trade.state === 'ok') return null
   if (trade.state === 'wait') return el('p', {class:'usd'}, '공장가 승인을 기다리고 있습니다')
-  return el('p', {class:'usd'}, el('button', {type:'button', onclick:() => askTrade(page)}, '바이어 공장가 보기', icon('right')))
+  return el('p', {class:'usd'}, el('button', {type:'button', onclick:() => askTrade(page)}, '사업자 회원 승인 신청', icon('right')))
 }
 let boxes = {}
 function draw() {

@@ -27,10 +27,10 @@ export async function ask(page) {
 }
 function apply(page, user) {
   const company = el('input', {required:true, maxlength:'80', autocomplete:'organization', 'aria-label':'회사명', placeholder:'회사명'}), status = el('p', {class:'status', role:'status'})
-  const form = el('form', {}, el('header', {}, el('h2', {}, '공장가 신청'), el('button', {type:'button', class:'close', 'aria-label':'닫기', onclick:() => dialog.close()}, icon('close'))),
-    el('div', {class:'editor'}, el('p', {}, '확인 후 승인되면 모든 제품의 공장가가 보입니다.'), company, el('small', {}, `회사명과 로그인 이메일(${user.email})은 승인 확인에만 씁니다. `, el('a', {href:'/privacy-policy.html', target:'_blank'}, '개인정보처리방침'))),
+  const form = el('form', {}, el('header', {}, el('h2', {}, '사업자 회원 신청'), el('button', {type:'button', class:'close', 'aria-label':'닫기', onclick:() => dialog.close()}, icon('close'))),
+    el('div', {class:'editor'}, el('p', {}, '공장가는 사업자 확인을 마친 승인 회원에게만 보입니다. 신청하시면 사업자등록증 등 확인 방법을 안내해 드립니다.'), company, el('small', {}, `회사명과 로그인 이메일(${user.email})은 승인 확인에만 씁니다. `, el('a', {href:'/privacy-policy.html', target:'_blank'}, '개인정보처리방침'))),
     el('footer', {}, status, el('button', {type:'submit', class:'btn'}, '신청하기')))
-  const dialog = el('dialog', {class:'edit small', 'aria-label':'공장가 신청'}, form)
+  const dialog = el('dialog', {class:'edit small', 'aria-label':'사업자 회원 신청'}, form)
   form.addEventListener('submit', async event => {
     event.preventDefault()
     const name = company.value.trim(), button = form.querySelector('[type=submit]')
@@ -39,7 +39,7 @@ function apply(page, user) {
     const {error} = await supabase.from(table).insert({company:name})
     button.disabled = false
     if (error && error.code !== '23505') return void (status.textContent = '신청하지 못했습니다. 다시 시도해 주세요.')
-    dialog.close(); toast('신청했습니다. 승인되면 공장가가 보입니다.')
+    dialog.close(); toast('신청했습니다. 사업자 확인 후 승인되면 공장가가 보입니다.')
     check(page, user).catch(() => {})
   })
   dialog.addEventListener('close', () => dialog.remove())

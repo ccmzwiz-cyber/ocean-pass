@@ -61,7 +61,7 @@ function story(photo) {
   dialog.showModal()
 }
 export const seaBanner = photos => photos.length ? banner('sea', photos, '왜 이름이 OCEAN 51일까요?', '바다에서 시작한 다이빙 회사가 가구를 만드는 이유가 있습니다.', el('button', {type:'button', class:'btn gold', onclick:() => story(photos[0].photo)}, '이야기 보기')) : null
-export const tradeBanner = ask => banner('trade', [], '바이어라면 공장가로 보세요', '회사명을 남기시면 확인 후 제품마다 공장가가 보입니다.', el('button', {type:'button', class:'btn gold', onclick:ask}, '공장가 신청하기'))
+export const tradeBanner = ask => banner('trade', [], '공장가는 승인 회원에게만 공개합니다', '사업자등록증 등으로 사업자 확인을 마친 회원만 볼 수 있습니다.', el('button', {type:'button', class:'btn gold', onclick:ask}, '승인 신청하기'))
 
 // 같은 제품을 실제로 다른 색으로 만든 사진
 const finishes = [['화이트 + 금장', '#f7f7f4', '#c4a45c'], ['블랙 + 은장', '#15181d', '#bcc3cc'], ['크림 + 금장', '#ded8c8', '#c4a45c']]
