@@ -1,12 +1,15 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './furniture.css'
-import {categoryOf, colors, el, icon, load, order, panel, photoUrl, picture, points, toast, won} from './data'
+import {factoryBox, processBox} from './boxes'
+import {drawCats} from './cats'
+import {catalog, categoryOf, chosen, colors, el, icon, load, order, paint, photoUrl, picture, points, settings, toast, won} from './data'
 import {add, fly, open, optionText, setup, stepper} from './quote'
-import {staff} from './staff'
+import {askTrade, staff} from './staff'
+import {strip} from './strip'
 
 const root = document.getElementById('item')
 const code = (location.pathname.match(/[A-Z]-\d{4}/) || new URLSearchParams(location.search).get('code')?.match(/^[A-Z]-\d{4}$/) || [''])[0]
-let items = [], item, admin = null
+let items = [], set = settings(), item, admin = null, trade = {state:'', costs:new Map()}
 setup()
 
 // ── 사진 크게 보기 ──
@@ -32,8 +35,8 @@ function zoom(start) {
 function gallery() {
   const n = item.photos.length
   // 첫 사진은 크게, 나머지는 두 칸씩. 홀수로 남으면 마지막을 넓게 놓는다.
-  const cells = item.photos.map((p, i) => el('button', {type:'button', class:'shot '+panel(p, i)+(i === 0 ? ' first' : (n-1)%2 && i === n-1 ? ' last' : ''), 'aria-label':`${item.name} 사진 ${i+1} 크게 보기`, onclick:() => zoom(i)}, picture(p, i > 0 && !p.c, '', i < 2)))
-  const box = el('div', {class:'shots'}, cells.length ? cells : el('div', {class:'shot first pale'}, el('span', {class:'nophoto'}, '사진 준비 중')))
+  const cells = item.photos.map((p, i) => el('button', {type:'button', class:'shot panel'+(i === 0 ? ' first' : (n-1)%2 && i === n-1 ? ' last' : ''), 'aria-label':`${item.name} 사진 ${i+1} 크게 보기`, onclick:() => zoom(i)}, picture(p, i > 0 && !p.c, '', i < 2)))
+  const box = el('div', {class:'shots'}, cells.length ? cells : el('div', {class:'shot first panel'}, el('span', {class:'nophoto'}, '사진 준비 중')))
   const count = el('span', {class:'count'}, `1 / ${n}`)
   box.addEventListener('scroll', () => { count.textContent = `${Math.round(box.scrollLeft/box.clientWidth)+1} / ${n}` }, {passive:true})
   return el('div', {class:'gallery'}, box, n > 1 && count)
@@ -97,25 +100,38 @@ function chooser() {
   return el('div', {class:'choose'}, first.box, second.box, list, memo, total, el('div', {class:'act'}, el('button', {type:'button', class:'btn', onclick:put}, '견적 추가')))
 }
 
+// 승인된 바이어에게만 공장가를 보인다. 숫자는 권한이 있을 때만 서버에서 내려온다.
+function tradeLine() {
+  const usd = trade.costs.get(item.code)
+  if (usd) return el('p', {class:'usd'}, '공장가 ', el('b', {}, '$'+usd))
+  if (trade.state === 'ok') return null
+  if (trade.state === 'wait') return el('p', {class:'usd'}, '공장가 승인을 기다리고 있습니다')
+  return el('p', {class:'usd'}, el('button', {type:'button', onclick:() => askTrade(page)}, '바이어 공장가 보기', icon('right')))
+}
+let boxes = {}
 function draw() {
   document.title = `${item.name} ${item.code} | 디오션51 가구`
   const near = items.filter(x => x.code[0] === item.code[0] && x.code !== item.code)
-  const from = near.findIndex(x => order(x, item) > 0), more = [...near.slice(from < 0 ? 0 : from), ...near.slice(0, from < 0 ? 0 : from)].slice(0, 8)
+  const from = near.findIndex(x => order(x, item) > 0), more = [...near.slice(from < 0 ? 0 : from), ...near.slice(0, from < 0 ? 0 : from)].slice(0, 24)
   const specs = [['규격', item.size], ['재질', item.material]].filter(([, v]) => v)
-  root.replaceChildren(
-    el('a', {class:'back', href:'/furniture#'+item.code[0]}, icon('left'), categoryOf(item.code)),
+  root.replaceChildren(...[
     gallery(),
     el('div', {class:'side'}, el('div', {class:'stick'},
-      el('p', {class:'code'}, item.code), el('h1', {}, item.name), el('p', {class:'price'}, item.price != null ? won(item.price) : '견적 문의'),
+      el('p', {class:'code'}, item.code), el('h1', {}, item.name), el('p', {class:'price'}, item.price != null ? won(item.price) : '견적 문의'), tradeLine(),
       item.about && el('p', {class:'about'}, item.about), specs.length > 0 && el('dl', {}, specs.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
       chooser(), admin?.on && el('div', {class:'act'}, el('button', {type:'button', class:'btn line', onclick:() => admin.edit(item)}, icon('edit'), '제품 수정')))),
-    more.length > 0 && el('section', {class:'more'}, el('h2', {}, '함께 보는 '+categoryOf(item.code)), el('div', {class:'rail'}, more.map((x, i) => el('a', {href:'/furniture/'+x.code}, el('div', {class:'pic '+panel(x.photos[0], i)}, x.photos[0] && picture(x.photos[0], true, x.name)), x.name)))))
+    more.length > 0 && el('section', {class:'more'}, el('h2', {}, '함께 보는 '+categoryOf(item.code)), el('div', {class:'rail'}, more.map(x => el('a', {href:'/furniture/'+x.code}, el('div', {class:'pic panel'}, x.photos[0] && picture(x.photos[0], true, x.name)), x.name)))),
+    boxes.strip, boxes.process, boxes.factory].filter(Boolean))
 }
-function render(rows) {
-  items = rows.filter(x => admin?.on || x.visible).sort(order)
+function render(data) {
+  items = data.rows.filter(x => admin?.on || x.visible).sort(order)
+  set = data.set
+  paint(set)
   item = items.find(x => x.code === code)
+  drawCats(document.getElementById('cats'), items, code[0], admin?.on)
   document.body.classList.remove('loading')
-  if (item) draw(); else root.replaceChildren(el('div', {class:'none'}, '찾으시는 제품이 없습니다. ', el('a', {href:'/furniture'}, '전체 제품 보기')))
+  boxes = {strip:strip(chosen(set.slide, items, set).filter(x => x.item !== item), 'IN DETAIL'), process:processBox(), factory:factoryBox()}
+  if (item) draw(); else root.replaceChildren(el('div', {class:'none'}, '찾으시는 제품이 없습니다. ', el('a', {href:catalog}, '전체 제품 보기')))
 }
 async function start() {
   try { render(await load()) } catch {
@@ -123,4 +139,5 @@ async function start() {
     root.replaceChildren(el('p', {class:'none'}, '제품을 불러오지 못했습니다. ', el('button', {type:'button', onclick:start}, '다시 시도')))
   }
 }
-start().then(() => staff({refresh:rows => render(rows), ready:a => { admin = a }, category:() => code[0]}))
+const page = {refresh:render, ready:a => { admin = a }, category:() => code[0], trade:state => { trade = state; root.querySelector('.usd')?.replaceWith(tradeLine() || ''); if (item && state.costs.has(item.code) && !root.querySelector('.usd')) root.querySelector('.price').after(tradeLine()) }}
+start().then(() => staff(page))

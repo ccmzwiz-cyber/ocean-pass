@@ -60,6 +60,11 @@
   ],
   "rewrites": [
     {
+      "source": "/furniture/catalog",
+      "has": [{ "type": "host", "value": "ocean-51.com" }],
+      "destination": "/furniture/catalog.html"
+    },
+    {
       "source": "/furniture/:code([A-Z]-\\d{4})",
       "has": [{ "type": "host", "value": "ocean-51.com" }],
       "destination": "/furniture/item.html"

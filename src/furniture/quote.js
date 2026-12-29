@@ -68,17 +68,18 @@ function draw() {
     stepper(x.n, n => { x.n = n; save(); refresh() }))))
   refresh()
 }
-function send(to, label) {
+// WhatsApp은 내용을 채워 열고, 카카오톡과 LINE은 내용을 복사한 뒤 대화창을 연다.
+export function send(to, label, read, fallback) {
   const a = el('a', {class:'send '+to, href:contacts[to], target:'_blank', rel:'noopener noreferrer'}, label)
   a.addEventListener('click', () => {
     track('가구 견적 보내기', {to, models:list.length})
-    if (to === 'whatsapp') return
-    const fail = () => { text.closest('details').open = true; text.focus(); text.select(); toast('보낼 내용을 복사해 대화창에 붙여넣어 주세요.') }
-    if (!navigator.clipboard) return fail()
-    navigator.clipboard.writeText(message()).then(() => toast('문의 내용을 복사했습니다. 대화창에 붙여넣어 주세요.'), fail)
+    if (to === 'whatsapp') { a.href = contacts.whatsapp+'?text='+encodeURIComponent(read()); return }
+    if (!navigator.clipboard) return fallback()
+    navigator.clipboard.writeText(read()).then(() => toast('문의 내용을 복사했습니다. 대화창에 붙여넣어 주세요.'), fallback)
   })
   return a
 }
+export const paste = box => () => { const d = box.closest('details'); if (d) d.open = true; box.focus(); box.select(); toast('보낼 내용을 복사해 대화창에 붙여넣어 주세요.') }
 export function open() { load(); draw(); dialog.showModal() }
 
 export function setup() {
@@ -86,12 +87,13 @@ export function setup() {
   text = el('textarea', {rows:'7', readonly:true, 'aria-label':'보낼 내용'})
   company = el('input', {placeholder:'회사명', 'aria-label':'회사명', autocomplete:'organization', maxlength:'80', oninput:refresh})
   port = el('input', {placeholder:'도착 국가 또는 항구', 'aria-label':'도착 국가 또는 항구', maxlength:'80', oninput:refresh})
-  wa = send('whatsapp', 'WhatsApp')
+  const to = (k, label) => send(k, label, message, paste(text))
+  wa = to('whatsapp', 'WhatsApp')
   dialog = el('dialog', {class:'drawer', 'aria-label':'견적함'},
     el('header', {}, el('h2', {}, '견적함'), el('button', {type:'button', class:'close', 'aria-label':'닫기', onclick:() => dialog.close()}, icon('close'))),
     el('p', {class:'empty'}, '제품 사진의 + 버튼을 누르면 여기에 담깁니다.'),
     el('div', {class:'full'}, lines, el('div', {class:'who'}, company, port), el('details', {}, el('summary', {}, '보낼 내용 보기'), text)),
-    el('footer', {class:'full'}, el('p', {}, '카카오톡과 LINE은 내용이 복사됩니다. 대화창에 붙여넣어 주세요.'), el('div', {}, send('line', 'LINE'), send('kakao', '카카오톡'), wa)))
+    el('footer', {class:'full'}, el('p', {}, '카카오톡과 LINE은 내용이 복사됩니다. 대화창에 붙여넣어 주세요.'), el('div', {}, to('line', 'LINE'), to('kakao', '카카오톡'), wa)))
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close() })
   document.body.append(dialog)
   document.querySelectorAll('[data-open-quote]').forEach(b => b.addEventListener('click', open))

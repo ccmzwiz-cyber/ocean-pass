@@ -58,8 +58,10 @@ Vercel에서 기존 정상 배포를 확인하고 필요 시 되돌린다. 구�
 - 버튼 클릭 기록: public/site-header.js 끝의 코드가 강습 일정·포털·카카오·상담 창·전화·사진첩·팝업 열기를 위치(from)와 함께 Vercel Web Analytics 이벤트로 보낸다. 개인 정보는 보내지 않는다.
 
 ## 2026-12-29 가구 카탈로그
-- https://ocean-51.com/furniture (목록), /furniture/B-0001 형식(상세). 메뉴 미연결, noindex. 정식 공개 때 noindex를 지우고 메뉴·sitemap에 넣는다.
+- https://ocean-51.com/furniture (회사 소개), /furniture/catalog (목록), /furniture/B-0001 형식(상세). 메뉴 미연결, noindex. 정식 공개 때 noindex를 지우고 메뉴·sitemap에 넣는다.
 - 상품은 운영 DB `o51_furniture`, 관리자가 올린 사진은 `o51-furniture` 보관함에 있다. 처음 넣은 사진만 public/furniture/p/에 있다. 매니저 이상이 화면 아래 '관리자'에서 직접 고친다.
 - 모델 번호는 분류 기호+4자리(B 침대, S 소파, T 탁자, C 콘솔, D 단스, N 협탁, A 장식장, M 거울, E 여러가지). 한 번 쓴 번호는 다시 쓰지 않는다.
 - 색은 #98A9C4(주), #DCE3EF, #536684. 빨간색 계열은 쓰지 않는다. 버튼은 오른쪽에 둔다.
-- 공장 가격은 이 표에 넣지 않는다. 누구나 읽을 수 있는 표다. 승인된 바이어용 가격은 별도 표와 권한으로 만든다.
+- 공장가(USD)는 `o51_furniture_cost`에만 둔다. 매니저 이상과 승인된 바이어(`o51_furniture_buyer.approved`)만 읽는다. 공개 저장소와 `o51_furniture`에는 적지 않는다. 소매가는 공장가 x 3,000원.
+- 메인 사진(첫 화면, 자동 슬라이드, 소개 페이지)과 제품 바탕색은 `o51_furniture_page` 한 줄에 있다. 관리자 모드의 '메인 사진'에서 고친다.
+- 견적 문의 양식은 저장하지 않고 메신저로만 보낸다.

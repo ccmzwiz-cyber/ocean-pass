@@ -1,13 +1,16 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './furniture.css'
 import {plan} from './bento'
-import {categories, el, icon, load, order, panel, photoUrl, picture, toast, won} from './data'
+import {colorBox, factoryBox, inquiryBox, processBox} from './boxes'
+import {drawCats} from './cats'
+import {categories, chosen, el, icon, load, order, paint, photoUrl, picture, settings, toast, won} from './data'
 import {add, fly, open, setup} from './quote'
 import {staff} from './staff'
+import {strip} from './strip'
 
 const $ = s => document.querySelector(s)
-const grid = $('#grid'), cats = $('#cats'), stage = $('#stage'), wide = matchMedia('(min-width:900px)'), calm = matchMedia('(prefers-reduced-motion:reduce)')
-let items = [], category = '', admin = null
+const list = $('#list'), cats = $('#cats'), stage = $('#stage'), wide = matchMedia('(min-width:900px)'), calm = matchMedia('(prefers-reduced-motion:reduce)')
+let items = [], set = settings(), category = '', admin = null, costs = new Map(), boxes = {}
 setup()
 
 // ── 첫 화면: 다섯 칸이 자리를 바꾸며 가운데 제품이 바뀐다 ──
@@ -19,7 +22,6 @@ function go(next) {
     t.dataset.slot = slot
     t.setAttribute('aria-label', slot ? t.item.name+' 크게 보기' : t.item.name+' 자세히')
   })
-  stage.parentElement.dataset.tone = tiles[current].dataset.panel
   restart()
 }
 function restart() {
@@ -27,13 +29,15 @@ function restart() {
   if (!paused && tiles.length > 1) clock = setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) go(current+1) }, 4800)
 }
 function hero() {
-  const chosen = items.filter(x => x.hero && x.photos[0]), pool = [...chosen, ...items.filter(x => !x.hero && x.photos[0]?.c)].slice(0, 5)
-  tiles = pool.map((item, i) => {
-    const tile = el('a', {href:'/furniture/'+item.code, class:'tile', 'data-panel':panel(item.photos[0], i === 2 ? 1 : 0)}, picture(item.photos[0], true, '', true))
-    tile.item = item
+  // 관리자가 고른 사진이 먼저. 다섯 장이 안 되면 앞 순서 제품으로 채운다.
+  const pool = chosen(set.hero, items, set)
+  for (const item of items) if (pool.length < 5 && item.photos[0]?.c && !pool.some(x => x.item === item)) pool.push({item, photo:item.photos[0]})
+  tiles = pool.slice(0, 5).map(({item, photo}, i) => {
+    const tile = el('a', {href:item ? '/furniture/'+item.code : '#all', class:'tile panel'}, picture(photo, true, '', true))
+    tile.item = item || {name:'사진'}
     // 작은 사진을 먼저 띄우고 큰 사진이 준비되면 바꾼다.
     const sharp = new Image()
-    sharp.src = photoUrl(item.photos[0])
+    sharp.src = photoUrl(photo)
     sharp.decode().then(() => { tile.querySelector('img').src = sharp.src }, () => {})
     tile.addEventListener('click', event => { if (tile.dataset.slot !== '0') { event.preventDefault(); go(i) } })
     return tile
@@ -55,20 +59,11 @@ function showPause() { pause.replaceChildren(icon(paused ? 'play' : 'pause')); p
 pause.addEventListener('click', () => { paused = !paused; showPause(); restart() })
 showPause()
 
-// ── 분류 ──
-function drawCats() {
-  const list = [['', '전체'], ...categories].filter(([k]) => !k || admin?.on || items.some(x => x.code[0] === k))
-  cats.replaceChildren(...list.map(([k, name]) => {
-    const sample = items.find(x => (!k || x.code[0] === k) && x.photos[0]?.c) || items.find(x => !k || x.code[0] === k)
-    return el('a', {href:k ? '#'+k : '#all', 'aria-current':k === category ? 'true' : null}, el('i', {}, sample?.photos[0] && k ? picture(sample.photos[0], true) : el('b', {lang:'en'}, 'ALL')), name)
-  }))
-}
-
 // ── 제품 ──
 function card(item, size, i) {
   const first = item.photos[0], second = item.photos[1]
-  const pic = el('div', {class:'pic '+panel(first, i)}, first ? picture(first, size === 'one', item.name, i < 4) : el('span', {class:'nophoto'}, '사진 준비 중'))
-  if (second && matchMedia('(hover:hover)').matches) pic.append(el('div', {class:'second '+panel(second, i)}, picture(second, size === 'one')))
+  const pic = el('div', {class:'pic panel'}, first ? picture(first, size === 'one', item.name, i < 4) : el('span', {class:'nophoto'}, '사진 준비 중'))
+  if (second && matchMedia('(hover:hover)').matches) pic.append(el('div', {class:'second panel'}, picture(second, size === 'one')))
   const plus = el('button', {type:'button', class:'plus', 'aria-label':item.name+' 견적 추가'}, icon('plus'))
   plus.addEventListener('click', () => {
     add({...item, thumb:first && photoUrl(first, true)})
@@ -78,47 +73,62 @@ function card(item, size, i) {
     toast(item.name+' 견적 추가', el('button', {type:'button', onclick:open}, '견적함 보기'))
   })
   return el('article', {class:'card '+size+(item.visible ? '' : ' off'), 'data-code':item.code},
-    el('a', {href:'/furniture/'+item.code}, pic, el('div', {class:'cap'}, el('h2', {}, item.name), el('small', {}, item.code), item.price != null && el('b', {}, won(item.price)))),
+    el('a', {href:'/furniture/'+item.code}, pic, el('div', {class:'cap'}, el('h2', {}, item.name), el('small', {}, item.code), item.price != null && el('b', {}, won(item.price)), costs.has(item.code) && el('b', {class:'cost'}, '$'+costs.get(item.code)))),
     plus, admin?.on && el('button', {type:'button', class:'pen', 'aria-label':item.name+' 수정', onclick:() => admin.edit(item)}, icon('edit')))
 }
+const first = item => set.hero.some(x => x.code === item.code)
 function shown() {
   if (category) return items.filter(x => x.code[0] === category)
   // 전체 보기는 분류를 번갈아 섞어 다양한 제품이 먼저 보이게 한다.
   // 첫 화면에 나온 제품은 조금 뒤로 미룬다.
-  const lanes = categories.map(([k]) => items.filter(x => x.code[0] === k).sort((a, b) => a.hero-b.hero || order(a, b))), out = []
+  const lanes = categories.map(([k]) => items.filter(x => x.code[0] === k).sort((a, b) => first(a)-first(b) || order(a, b))), out = []
   for (let i = 0; out.length < items.length; i++) for (const lane of lanes) if (lane[i]) out.push(lane[i])
   return out
 }
+function rows(part, cols) {
+  const grid = el('div', {class:'grid', style:`--cols:${cols}`})
+  grid.append(...plan(part.map(x => x.photos[0]?.r || 1), cols).map(({index, size}, i) => card(part[index], size, i)))
+  return grid
+}
+// 제품 사이사이에 슬라이드와 안내 구역을 끼운다. 분류를 고르면 슬라이드와 문의만 남긴다.
 function drawGrid() {
-  const list = shown(), cols = wide.matches ? 4 : 2
-  grid.style.setProperty('--cols', cols)
-  grid.replaceChildren(...plan(list.map(x => x.photos[0]?.r || 1), cols).map(({index, size}, i) => card(list[index], size, i)))
-  if (!list.length) grid.append(el('p', {class:'none'}, '등록된 제품이 없습니다.'))
+  const goods = shown(), cols = wide.matches ? 4 : 3
+  if (!goods.length) return list.replaceChildren(el('p', {class:'none'}, '등록된 제품이 없습니다.'), boxes.inquiry)
+  // 배치 한 바퀴(PC 16개, 휴대폰 14개)가 끝나는 자리에서 끊어 빈칸이 생기지 않게 한다.
+  const cuts = category ? (goods.length > 11 ? [8] : []) : wide.matches ? [13, 29, 45] : [14, 28, 42]
+  const between = category ? [boxes.strip] : [boxes.strip, el('div', {class:'duo'}, ...[boxes.color, boxes.process].filter(Boolean)), boxes.factory]
+  const out = []
+  let at = 0
+  cuts.filter(n => n < goods.length).forEach((n, i) => { out.push(rows(goods.slice(at, n), cols), between[i]); at = n })
+  out.push(rows(goods.slice(at), cols), ...(category && !cuts.length ? [boxes.strip] : []), boxes.inquiry)
+  list.replaceChildren(...out.filter(Boolean))
 }
 function choose() {
   const next = location.hash.slice(1), k = categories.some(([c]) => c === next) ? next : ''
   const changed = k !== category
   category = k
-  drawCats()
-  const update = () => { drawGrid(); if (changed || next === 'all') $('#list').scrollIntoView({block:'start'}) }
+  drawCats(cats, items, category, admin?.on)
+  const update = () => { drawGrid(); if (changed || next === 'all') list.scrollIntoView({block:'start'}) }
   if (changed && document.startViewTransition && !calm.matches) document.startViewTransition(update); else update()
 }
 window.addEventListener('hashchange', choose)
 wide.addEventListener('change', drawGrid)
 
-function render(rows) {
-  items = rows.filter(x => admin?.on || x.visible).sort(order)
+function render(data) {
+  items = data.rows.filter(x => admin?.on || x.visible).sort(order)
+  set = data.set
+  paint(set)
+  boxes = {strip:strip(chosen(set.slide, items, set), 'IN DETAIL', '가까이에서 본 조각과 마감'), color:colorBox(items), process:processBox(), factory:factoryBox(), inquiry:inquiryBox()}
   document.body.classList.remove('loading')
-  hero(); drawCats(); drawGrid()
+  hero(); drawCats(cats, items, category, admin?.on); drawGrid()
 }
 async function start() {
   try {
-    const rows = await load()
-    render(rows)
+    render(await load())
     category = ''; if (location.hash.length > 1) choose()
   } catch {
     document.body.classList.remove('loading')
-    grid.replaceChildren(el('p', {class:'none'}, '제품을 불러오지 못했습니다. ', el('button', {type:'button', onclick:start}, '다시 시도')))
+    list.replaceChildren(el('p', {class:'none'}, '제품을 불러오지 못했습니다. ', el('button', {type:'button', onclick:start}, '다시 시도')))
   }
 }
-start().then(() => staff({refresh:rows => render(rows), ready:a => { admin = a }, category:() => category}))
+start().then(() => staff({refresh:render, ready:a => { admin = a }, category:() => category, trade:state => { costs = state.costs; if (items.length) drawGrid() }}))

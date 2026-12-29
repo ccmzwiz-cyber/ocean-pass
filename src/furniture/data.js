@@ -22,14 +22,31 @@ export function photoUrl(photo, small) {
   if (/^u\/[a-f0-9-]{36}$/.test(path)) return `${url}/storage/v1/object/public/${bucket}/${path.slice(2)}${end}`
   return ''
 }
+export const home = '/furniture', catalog = '/furniture/catalog'
 export const won = n => Number(n).toLocaleString('ko-KR')+'원'
 export const order = (a, b) => a.sort-b.sort || a.code.localeCompare(b.code)
 
-const fields = 'code,name,sort,price,material,size,about,photos,hero,visible,updated_at'
-export async function load() {
-  const response = await fetch(`${url}/rest/v1/o51_furniture?select=${fields}&order=sort,code`, {headers:{apikey:key}})
+async function get(path) {
+  const response = await fetch(`${url}/rest/v1/${path}`, {headers:{apikey:key}})
   if (!response.ok) throw new Error('목록을 불러오지 못했습니다.')
   return response.json()
+}
+// 관리자가 고른 메인 사진. 설정을 읽지 못해도 제품은 그대로 보여준다.
+export function settings(data) {
+  const list = k => Array.isArray(data?.[k]) ? data[k].filter(x => x && typeof x.p === 'string') : []
+  return {hero:list('hero'), slide:list('slide'), intro:list('intro'), pool:list('pool'), panel:/^#[0-9a-f]{6}$/i.test(data?.panel) ? data.panel : '#dce3ef'}
+}
+export async function load() {
+  const [rows, page] = await Promise.all([get('o51_furniture?select=code,name,sort,price,material,size,about,photos,visible,updated_at&order=sort,code'), get('o51_furniture_page?select=data').catch(() => [])])
+  return {rows, set:settings(page[0]?.data)}
+}
+export const paint = set => document.documentElement.style.setProperty('--panel', set.panel)
+// 고른 사진을 실제 제품·사진과 잇는다. 그 사이 지워졌거나 숨긴 제품의 사진은 건너뛴다.
+export function chosen(list, items, set) {
+  return list.map(({code, p}) => {
+    const item = code && items.find(x => x.code === code)
+    return {item, photo:(code ? item?.photos : set.pool)?.find(x => x.p === p)}
+  }).filter(x => x.photo)
 }
 
 export function el(tag, props = {}, ...kids) {
@@ -56,20 +73,20 @@ export function icon(name) {
   path.setAttribute('d', paths[name]); svg.append(path)
   return svg
 }
-// 흰 배경을 지운 제품은 색판 위에 띄우고, 공간 사진은 칸을 가득 채운다.
+// 배경을 지운 제품은 모두 같은 바탕색(--panel) 위에 띄우고, 공간 사진은 칸을 가득 채운다.
 export function picture(photo, small, alt = '', eager) {
   return el('img', {src:photoUrl(photo, small), alt, class:photo.c ? 'cut'+(photo.w ? ' white' : '') : 'fill', loading:eager ? null : 'lazy', decoding:'async', draggable:'false'})
 }
-export const panel = (photo, i = 0) => photo?.c ? (photo.l ? ['mid','deep'][i%2] : ['pale','ice'][i%2]) : 'pale'
 
 export function track(name, data) {
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments) }
   window.va('event', {name, data})
 }
 
-let timer
+let timer, box
+// 알림은 열린 창 안으로 옮겨 띄운다. 창이 닫히며 함께 떨어져 나가도 다시 쓸 수 있게 잡아 둔다.
 export function toast(message, action) {
-  const box = document.getElementById('toast')
+  box ||= document.getElementById('toast')
   ;(document.querySelector('dialog[open]') || document.body).append(box)
   box.replaceChildren(message, ...(action ? [action] : []))
   box.classList.add('on')
