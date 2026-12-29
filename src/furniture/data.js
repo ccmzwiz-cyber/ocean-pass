@@ -33,7 +33,7 @@ async function get(path) {
   return response.json()
 }
 // 사진을 골라 넣는 자리. 관리자 모드의 '메인 사진'과 같은 순서다.
-export const spots = ['slide', 'hero', 'intro', 'wood', 'hand', 'make', 'plant', 'fabric', 'room']
+export const spots = ['slide', 'hero', 'intro', 'wood', 'hand', 'make', 'plant', 'fabric', 'room', 'sea']
 // 관리자가 고른 메인 사진. 설정을 읽지 못해도 제품은 그대로 보여준다.
 export function settings(data) {
   const list = k => Array.isArray(data?.[k]) ? data[k].filter(x => x && typeof x.p === 'string') : []
@@ -77,6 +77,8 @@ export function icon(name) {
   return svg
 }
 // 배경이 없는 제품은 벽과 바닥이 있는 방에 세우고(거울은 벽에 건다), 실제 공간 사진은 칸을 가득 채운다.
+// 전시장이나 공간에서 찍은 사진이 첫 장인 제품. 목록에서 먼저 보여주고, 배경 없는 제품은 아래로 모은다.
+export const staged = item => !!item.photos[0] && !item.photos[0].c
 const stands = ['M-0011', 'M-0012', 'M-0013', 'M-0014']
 export const backdrop = (photo, code = '') => !photo?.c ? 'panel' : code[0] === 'M' && !stands.includes(code) ? 'scene hang' : 'scene'
 export function picture(photo, small, alt = '', eager) {

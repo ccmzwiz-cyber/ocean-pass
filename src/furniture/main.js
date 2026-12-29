@@ -3,7 +3,7 @@ import './furniture.css'
 import {plan} from './bento'
 import {boxBanner, colorBox, factoryBox, fabricBox, inquiryBox, processBox, tradeBanner} from './boxes'
 import {drawCats} from './cats'
-import {backdrop, categories, chosen, el, icon, load, order, paint, photoUrl, picture, settings, toast, won} from './data'
+import {backdrop, categories, chosen, el, icon, load, order, paint, photoUrl, picture, settings, staged, toast, won} from './data'
 import {add, fly, measure, open, setup} from './quote'
 import {askTrade, staff} from './staff'
 import {strip} from './strip'
@@ -62,7 +62,7 @@ showPause()
 
 // ── 제품 ──
 function card(item, size, i) {
-  const first = item.photos[0], second = item.photos[1]
+  const first = item.photos[0], second = staged(item) ? item.photos.slice(1).find(p => !p.c) : item.photos[1]
   const pic = el('div', {class:'pic '+backdrop(first, item.code)}, first ? picture(first, size === 'one', item.name, i < 4) : el('span', {class:'nophoto'}, '사진 준비 중'))
   if (second && matchMedia('(hover:hover)').matches) pic.append(el('div', {class:'second '+backdrop(second, item.code)}, picture(second, size === 'one')))
   const plus = el('button', {type:'button', class:'plus', 'aria-label':item.name+' 견적 추가'}, icon('plus'))
@@ -92,22 +92,34 @@ function rows(part, cols) {
   return grid
 }
 // 제품 사이사이에 슬라이드와 안내 구역을 끼운다. 분류를 고르면 슬라이드와 문의만 남긴다.
+// 배경 없는 제품은 맨 아래에 작은 칸으로 모은다. 두세 줄만 보이고 버튼을 누르면 모두 펼친다.
+function moreGoods(goods) {
+  if (!goods.length) return null
+  const cards = goods.map(x => card(x, 'one', 9)), grid = el('div', {class:'grid', style:`--cols:${wide.matches ? 6 : 3}`}, cards)
+  const limit = wide.matches ? 12 : 9
+  if (cards.length <= limit+3 || spread) return el('section', {class:'rest'}, el('h2', {}, '더 많은 제품'), grid)
+  cards.slice(limit).forEach(x => { x.hidden = true })
+  const act = el('div', {class:'act'}, el('button', {type:'button', class:'btn', onclick:() => { spread = true; cards.forEach(x => { x.hidden = false }); act.remove(); cards[limit].querySelector('a').focus({preventScroll:true}) }}, `더 많은 제품 보기 (${cards.length-limit}종)`))
+  return el('section', {class:'rest'}, el('h2', {}, '더 많은 제품'), grid, act)
+}
+let spread = false
 function drawGrid() {
-  const goods = shown(), cols = wide.matches ? 4 : 3
-  if (!goods.length) return list.replaceChildren(el('p', {class:'none'}, '등록된 제품이 없습니다.'), boxes.inquiry)
+  const all = shown(), goods = all.filter(staged), rest = moreGoods(all.filter(x => !staged(x))), cols = wide.matches ? 4 : 3
+  if (!all.length) return list.replaceChildren(el('p', {class:'none'}, '등록된 제품이 없습니다.'), boxes.inquiry)
   // 배치 한 바퀴(PC 16개, 휴대폰 14개)가 끝나는 자리에서 끊어 빈칸이 생기지 않게 한다.
   const cuts = category ? (goods.length > 11 ? [8] : []) : wide.matches ? [13, 29, 45] : [14, 28, 42]
   const between = category ? [boxes.strip] : [boxes.strip, boxes.fabric, boxes.fill]
   const out = []
   let at = 0
   cuts.filter(n => n < goods.length).forEach((n, i) => { out.push(rows(goods.slice(at, n), cols), between[i]); at = n })
-  out.push(rows(goods.slice(at), cols), ...(category && !cuts.length ? [boxes.strip] : []), ...(category ? [] : [boxes.color, boxes.process, boxes.factory]), boxes.trade, boxes.inquiry)
+  if (goods.length > at) out.push(rows(goods.slice(at), cols))
+  out.push(...(category && !cuts.length ? [boxes.strip] : []), ...(category ? [] : [boxes.color, boxes.process, boxes.factory]), rest, boxes.trade, boxes.inquiry)
   list.replaceChildren(...out.filter(Boolean))
 }
 function choose() {
   const next = location.hash.slice(1), k = categories.some(([c]) => c === next) ? next : ''
   const changed = k !== category
-  category = k
+  category = k; spread = false
   drawCats(cats, items, category, admin?.on)
   const update = () => { drawGrid(); if (changed || next === 'all') list.scrollIntoView({block:'start'}) }
   if (changed && document.startViewTransition && !calm.matches) document.startViewTransition(update); else update()

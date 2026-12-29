@@ -81,6 +81,7 @@ const places = {
   intro:{name:'소개 첫 화면', max:5, note:'소개 페이지 맨 위에서 차례로 바뀌는 큰 사진입니다.'},
   wood:{name:'원목 건조', max:12, note:'원목 건조 관리 칸과 나무 사진 띠에 나옵니다.'}, hand:{name:'손 마감', max:8, note:'장인의 손 마감 칸에 나옵니다.'},
   make:{name:'OEM·ODM', max:8, note:'OEM·ODM 제작 칸에 나옵니다.'}, plant:{name:'공장', max:8, note:'검수 칸과 공장 위치, 컨테이너 배너에 나옵니다. 첫 사진이 공장 위치의 배경입니다.'},
+  sea:{name:'제파라 바다', max:4, note:'소개 페이지의 다이빙 리조트 이야기에 나옵니다. 비우면 구역이 사라집니다.'},
   fabric:{name:'가죽·천', max:9, note:'가죽과 천 고르기 구역에 나옵니다.'}, room:{name:'공간 연출', max:6, note:'공간 상담 배너에 나옵니다.'}
 }
 function mainPhotos() {

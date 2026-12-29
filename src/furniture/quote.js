@@ -89,9 +89,11 @@ function draw() {
     stepper(x.n, n => { x.n = n; save(); refresh() }))))
   refresh()
 }
+// 각 회사가 배포한 원본 로고. 색과 모양을 바꾸거나 글자와 합치지 않고, 흰 바탕에 따로 놓는다(LINE은 높이 40px 이상).
+const logos = {line:'line.webp', kakao:'kakao.svg', whatsapp:'whatsapp.svg'}
 // WhatsApp은 내용을 채워 열고, 카카오톡과 LINE은 내용을 복사한 뒤 대화창을 연다.
 export function send(to, label, read, fallback) {
-  const a = el('a', {class:'send '+to, href:contacts[to], target:'_blank', rel:'noopener noreferrer'}, label)
+  const a = el('a', {class:'send '+to, href:contacts[to], target:'_blank', rel:'noopener noreferrer'}, el('img', {src:'/furniture/logo/'+logos[to], alt:''}), el('span', {}, label))
   a.addEventListener('click', () => {
     track('가구 견적 보내기', {to, models:list.length})
     if (to === 'whatsapp') { a.href = contacts.whatsapp+'?text='+encodeURIComponent(read()); return }

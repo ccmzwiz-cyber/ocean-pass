@@ -2,8 +2,8 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './furniture.css'
 import {plan} from './bento'
-import {boxBanner, colorBox, fabricBox, fade, factoryBox, inquiryBox, processBox, roomBanner, tradeBanner, why} from './boxes'
-import {backdrop, catalog, categories, chosen, el, load, order, paint, picture} from './data'
+import {boxBanner, colorBox, fabricBox, fade, factoryBox, inquiryBox, processBox, roomBanner, seaBanner, tradeBanner, why} from './boxes'
+import {backdrop, catalog, categories, chosen, el, load, order, paint, picture, staged} from './data'
 import {measure, setup} from './quote'
 import {askTrade, staff} from './staff'
 import {strip} from './strip'
@@ -18,7 +18,7 @@ setup()
 function lines() {
   const goods = categories.map(([k, name]) => ({k, name, all:items.filter(x => x.code[0] === k)})).filter(x => x.all.length && x.k !== 'E')
   const cols = wide.matches ? 4 : 3
-  const cards = goods.map(({k, name, all}) => ({k, name, n:all.length, item:all.find(x => x.photos[0] && !x.photos[0].c) || all[0]})).map(x => ({...x, photo:x.item.photos[0]}))
+  const cards = goods.map(({k, name, all}) => ({k, name, n:all.length, item:all.find(staged) || all[0]})).map(x => ({...x, photo:x.item.photos[0]}))
   $('#lines').style.setProperty('--cols', cols)
   $('#lines').replaceChildren(...plan(cards.map(x => x.photo), cols).map(({index, size}) => {
     const {k, name, n, photo, item} = cards[index]
@@ -38,6 +38,7 @@ function render({rows, set}) {
   put('#grain', ...pick('wood').slice(3, 9).map(({photo}) => el('i', {}, picture(photo, true, ''))))
   put('#cloth', fabricBox(pick('fabric')))
   put('#slides', strip(pick('slide')))
+  put('#sea', seaBanner(pick('sea')))
   put('#space', roomBanner(pick('room')))
   lines()
   put('#make', colorBox(items))
