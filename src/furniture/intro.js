@@ -2,10 +2,10 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './furniture.css'
 import {plan} from './bento'
-import {colorBox, factoryBox, inquiryBox, processBox, why} from './boxes'
-import {catalog, categories, chosen, el, load, order, paint, picture} from './data'
+import {boxBanner, colorBox, fabricBox, fade, factoryBox, inquiryBox, processBox, roomBanner, tradeBanner, why} from './boxes'
+import {backdrop, catalog, categories, chosen, el, load, order, paint, picture} from './data'
 import {measure, setup} from './quote'
-import {staff} from './staff'
+import {askTrade, staff} from './staff'
 import {strip} from './strip'
 
 // 예전 주소(/furniture#B)로 들어오면 카탈로그의 같은 분류로 보낸다.
@@ -18,11 +18,11 @@ setup()
 function lines() {
   const goods = categories.map(([k, name]) => ({k, name, all:items.filter(x => x.code[0] === k)})).filter(x => x.all.length && x.k !== 'E')
   const cols = wide.matches ? 4 : 3
-  const cards = goods.map(({k, name, all}) => ({k, name, n:all.length, photo:(all.find(x => x.photos[0]?.c) || all[0]).photos[0]}))
+  const cards = goods.map(({k, name, all}) => ({k, name, n:all.length, item:all.find(x => x.photos[0] && !x.photos[0].c) || all[0]})).map(x => ({...x, photo:x.item.photos[0]}))
   $('#lines').style.setProperty('--cols', cols)
-  $('#lines').replaceChildren(...plan(cards.map(x => x.photo?.r || 1), cols).map(({index, size}) => {
-    const {k, name, n, photo} = cards[index]
-    return el('article', {class:'card '+size}, el('a', {href:catalog+'#'+k}, el('div', {class:'pic panel'}, photo && picture(photo, size === 'one', '')), el('div', {class:'cap'}, el('h3', {}, name), el('small', {}, n+'종'))))
+  $('#lines').replaceChildren(...plan(cards.map(x => x.photo), cols).map(({index, size}) => {
+    const {k, name, n, photo, item} = cards[index]
+    return el('article', {class:'card '+size}, el('a', {href:catalog+'#'+k}, el('div', {class:'pic '+backdrop(photo, item.code)}, photo && picture(photo, size === 'one', '')), el('div', {class:'cap'}, el('h3', {}, name), el('small', {}, n+'종'))))
   }))
 }
 function render({rows, set}) {
@@ -30,17 +30,20 @@ function render({rows, set}) {
   paint(set)
   measure(items)
   document.body.classList.remove('loading')
-  const intro = chosen(set.intro, items, set)
-  // 고른 사진이 없으면 앞 순서 제품으로 채운다.
-  for (const item of items) if (intro.length < 7 && item.photos[0]?.c && !intro.some(x => x.item === item)) intro.push({item, photo:item.photos[0]})
-  const main = intro[0]
-  if (main) $('#cover').replaceChildren(picture(main.photo, false, '', true))
-  document.querySelectorAll('.side-tile').forEach((tile, i) => { if (intro[5+i]) tile.replaceChildren(picture(intro[5+i].photo, true, '', true)) })
-  $('#why').replaceChildren(why(intro.slice(1, 5)))
+  $('#total').firstChild.data = items.length
+  const pick = key => chosen(set[key], items, set)
+  const put = (id, ...nodes) => $(id).replaceChildren(...nodes.filter(Boolean))
+  put('#cover', fade(pick('intro'), 4200, true))
+  put('#why', why(pick))
+  put('#grain', ...pick('wood').slice(3, 9).map(({photo}) => el('i', {}, picture(photo, true, ''))))
+  put('#cloth', fabricBox(pick('fabric')))
+  put('#slides', strip(pick('slide')))
+  put('#space', roomBanner(pick('room')))
   lines()
-  $('#slides').replaceChildren(...[strip(chosen(set.slide, items, set), 'IN DETAIL', '가까이에서 본 조각과 마감')].filter(Boolean))
-  $('#make').replaceChildren(...[colorBox(items), processBox()].filter(Boolean))
-  if (!$('#ask').childElementCount) $('#ask').append(factoryBox(), inquiryBox())
+  put('#make', colorBox(items))
+  put('#steps', processBox())
+  put('#deal', boxBanner(pick('plant')), tradeBanner(() => askTrade(page)))
+  if (!$('#ask').childElementCount) $('#ask').append(factoryBox(pick('plant')[0]), inquiryBox())
   // 구역이 채워진 뒤에 문의 주소로 들어온 사람을 제자리로 데려간다.
   if (location.hash === '#inquiry') $('#inquiry').scrollIntoView()
 }
@@ -51,4 +54,6 @@ async function start() {
     if (!$('#ask').childElementCount) $('#ask').append(factoryBox(), inquiryBox())
   }
 }
-start().then(() => staff({refresh:render, ready:a => { admin = a }, category:() => '', trade:() => {}}))
+const page = {refresh:render, ready:a => { admin = a }, category:() => '', trade:() => {}}
+$('#trade').addEventListener('click', () => askTrade(page))
+start().then(() => staff(page))

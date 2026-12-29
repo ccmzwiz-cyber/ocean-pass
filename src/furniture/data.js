@@ -15,10 +15,11 @@ export const url = (import.meta.env.VITE_SUPABASE_URL || '').trim()
 const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
 export const bucket = 'o51-furniture'
 
-// p/… 는 저장소에 함께 배포한 사진, u/… 는 관리자가 올린 사진. 다른 주소는 쓰지 않는다.
+// p/… 와 f/… 는 저장소에 함께 배포한 제품·공장 사진, u/… 는 관리자가 올린 사진. 다른 주소는 쓰지 않는다.
 export function photoUrl(photo, small) {
   const end = (small ? '-s' : '')+'.webp', path = String(photo?.p || '')
   if (/^p\/[A-Z]-\d{4}-\d+$/.test(path)) return '/furniture/'+path+end
+  if (/^f\/[a-z]+-\d+$/.test(path)) return '/furniture/'+path+end
   if (/^u\/[a-f0-9-]{36}$/.test(path)) return `${url}/storage/v1/object/public/${bucket}/${path.slice(2)}${end}`
   return ''
 }
@@ -31,10 +32,12 @@ async function get(path) {
   if (!response.ok) throw new Error('목록을 불러오지 못했습니다.')
   return response.json()
 }
+// 사진을 골라 넣는 자리. 관리자 모드의 '메인 사진'과 같은 순서다.
+export const spots = ['slide', 'hero', 'intro', 'wood', 'hand', 'make', 'plant', 'fabric', 'room']
 // 관리자가 고른 메인 사진. 설정을 읽지 못해도 제품은 그대로 보여준다.
 export function settings(data) {
   const list = k => Array.isArray(data?.[k]) ? data[k].filter(x => x && typeof x.p === 'string') : []
-  return {hero:list('hero'), slide:list('slide'), intro:list('intro'), pool:list('pool'), panel:/^#[0-9a-f]{6}$/i.test(data?.panel) ? data.panel : '#dce3ef'}
+  return {...Object.fromEntries(spots.map(k => [k, list(k)])), pool:list('pool'), panel:/^#[0-9a-f]{6}$/i.test(data?.panel) ? data.panel : '#dce3ef'}
 }
 export async function load() {
   const [rows, page] = await Promise.all([get('o51_furniture?select=code,name,sort,price,material,size,cbm,about,photos,visible,updated_at&order=sort,code'), get('o51_furniture_page?select=data').catch(() => [])])
@@ -73,7 +76,9 @@ export function icon(name) {
   path.setAttribute('d', paths[name]); svg.append(path)
   return svg
 }
-// 배경을 지운 제품은 모두 같은 바탕색(--panel) 위에 띄우고, 공간 사진은 칸을 가득 채운다.
+// 배경이 없는 제품은 벽과 바닥이 있는 방에 세우고(거울은 벽에 건다), 실제 공간 사진은 칸을 가득 채운다.
+const stands = ['M-0011', 'M-0012', 'M-0013', 'M-0014']
+export const backdrop = (photo, code = '') => !photo?.c ? 'panel' : code[0] === 'M' && !stands.includes(code) ? 'scene hang' : 'scene'
 export function picture(photo, small, alt = '', eager) {
   return el('img', {src:photoUrl(photo, small), alt, class:photo.c ? 'cut'+(photo.w ? ' white' : '') : 'fill', loading:eager ? null : 'lazy', decoding:'async', draggable:'false'})
 }

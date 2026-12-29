@@ -1,9 +1,9 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './furniture.css'
 import {cubic, each} from './container'
-import {factoryBox, processBox} from './boxes'
+import {boxBanner, fabricBox, factoryBox, processBox, tradeBanner} from './boxes'
 import {drawCats} from './cats'
-import {catalog, categoryOf, chosen, colors, el, icon, load, order, paint, photoUrl, picture, points, settings, toast, won} from './data'
+import {backdrop, catalog, categoryOf, chosen, colors, el, icon, load, order, paint, photoUrl, picture, points, settings, toast, won} from './data'
 import {add, fly, measure, open, optionText, setup, stepper} from './quote'
 import {askTrade, staff} from './staff'
 import {strip} from './strip'
@@ -33,14 +33,27 @@ function zoom(start) {
   strip.scrollTo({left:start*strip.clientWidth, behavior:'instant'})
   show(); strip.focus()
 }
+// 큰 사진 한 장과 작은 사진 줄. 작은 사진을 누르거나 큰 사진을 밀면 바뀐다.
 function gallery() {
   const n = item.photos.length
-  // 첫 사진은 크게, 나머지는 두 칸씩. 홀수로 남으면 마지막을 넓게 놓는다.
-  const cells = item.photos.map((p, i) => el('button', {type:'button', class:'shot panel'+(i === 0 ? ' first' : (n-1)%2 && i === n-1 ? ' last' : ''), 'aria-label':`${item.name} 사진 ${i+1} 크게 보기`, onclick:() => zoom(i)}, picture(p, i > 0 && !p.c, '', i < 2)))
-  const box = el('div', {class:'shots'}, cells.length ? cells : el('div', {class:'shot first panel'}, el('span', {class:'nophoto'}, '사진 준비 중')))
-  const count = el('span', {class:'count'}, `1 / ${n}`)
-  box.addEventListener('scroll', () => { count.textContent = `${Math.round(box.scrollLeft/box.clientWidth)+1} / ${n}` }, {passive:true})
-  return el('div', {class:'gallery'}, box, n > 1 && count)
+  if (!n) return el('div', {class:'gallery'}, el('div', {class:'shot panel'}, el('span', {class:'nophoto'}, '사진 준비 중')))
+  let at = 0, from = null
+  const main = el('button', {type:'button', class:'shot', onclick:() => zoom(at)}), count = el('span', {class:'count'})
+  const thumbs = item.photos.map((p, i) => el('button', {type:'button', class:'thumb '+backdrop(p, item.code), 'aria-label':`${item.name} 사진 ${i+1}`, onclick:() => show(i)}, picture(p, true)))
+  const rail = el('div', {class:'thumbs'}, thumbs)
+  function show(i) {
+    at = (i+n)%n
+    main.className = 'shot '+backdrop(item.photos[at], item.code)
+    main.setAttribute('aria-label', `${item.name} 사진 ${at+1} 크게 보기`)
+    main.replaceChildren(picture(item.photos[at], false, item.name, true))
+    count.textContent = `${at+1} / ${n}`
+    thumbs.forEach((t, j) => { if (j === at) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current') })
+    rail.scrollTo({left:thumbs[at].offsetLeft-(rail.clientWidth-thumbs[at].offsetWidth)/2, behavior:'smooth'})
+  }
+  main.addEventListener('touchstart', e => { from = e.touches[0].clientX }, {passive:true})
+  main.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX-from; if (n > 1 && Math.abs(d) > 46) { e.preventDefault(); show(at+(d < 0 ? 1 : -1)) } })
+  show(0)
+  return el('div', {class:'gallery'}, el('div', {class:'stagebox'}, main, n > 1 && count), n > 1 && rail)
 }
 
 // ── 주문 선택: 네이버 쇼핑처럼 펼쳐 고르면 아래에 한 줄씩 쌓인다 ──
@@ -98,7 +111,8 @@ function chooser() {
     lines = []; memo.value = ''; draw()
   }
   draw()
-  return el('div', {class:'choose'}, first.box, second.box, list, memo, total, el('div', {class:'act'}, el('button', {type:'button', class:'btn', onclick:put}, '견적 추가')))
+  return el('div', {class:'choose'}, first.box, second.box, list, memo, total, el('div', {class:'act'}, el('button', {type:'button', class:'btn', onclick:put}, '견적 추가')),
+    el('p', {class:'hint'}, item.code[0] === 'S' || item.code[0] === 'B' ? '크기, 색, 가죽과 천을 모두 바꿔 주문할 수 있습니다.' : '크기와 색을 바꿔 주문할 수 있습니다.'))
 }
 
 // 승인된 바이어에게만 공장가를 보인다. 숫자는 권한이 있을 때만 서버에서 내려온다.
@@ -121,8 +135,8 @@ function draw() {
       el('p', {class:'code'}, item.code), el('h1', {}, item.name), el('p', {class:'price'}, item.price != null ? won(item.price) : '견적 문의'), tradeLine(),
       item.about && el('p', {class:'about'}, item.about), specs.length > 0 && el('dl', {}, specs.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
       chooser(), admin?.on && el('div', {class:'act'}, el('button', {type:'button', class:'btn line', onclick:() => admin.edit(item)}, icon('edit'), '제품 수정')))),
-    more.length > 0 && el('section', {class:'more'}, el('h2', {}, '함께 보는 '+categoryOf(item.code)), el('div', {class:'rail'}, more.map(x => el('a', {href:'/furniture/'+x.code}, el('div', {class:'pic panel'}, x.photos[0] && picture(x.photos[0], true, x.name)), x.name)))),
-    boxes.strip, boxes.process, boxes.factory].filter(Boolean))
+    more.length > 0 && el('section', {class:'more'}, el('h2', {}, '함께 보는 '+categoryOf(item.code)), el('div', {class:'rail'}, more.map(x => el('a', {href:'/furniture/'+x.code}, el('div', {class:'pic '+backdrop(x.photos[0], x.code)}, x.photos[0] && picture(x.photos[0], true, x.name)), x.name)))),
+    item.code[0] === 'S' || item.code[0] === 'B' ? boxes.fabric : boxes.fill, boxes.strip, boxes.trade, boxes.process, boxes.factory].filter(Boolean))
 }
 function render(data) {
   items = data.rows.filter(x => admin?.on || x.visible).sort(order)
@@ -132,7 +146,8 @@ function render(data) {
   item = items.find(x => x.code === code)
   drawCats(document.getElementById('cats'), items, code[0], admin?.on)
   document.body.classList.remove('loading')
-  boxes = {strip:strip(chosen(set.slide, items, set).filter(x => x.item !== item), 'IN DETAIL'), process:processBox(), factory:factoryBox()}
+  const plant = chosen(set.plant, items, set)
+  boxes = {strip:strip(chosen(set.slide, items, set).filter(x => !x.item || x.item !== item)), fabric:fabricBox(chosen(set.fabric, items, set)), fill:boxBanner(plant), trade:trade.state === 'ok' ? null : tradeBanner(() => askTrade(page)), process:processBox(), factory:factoryBox(plant[0])}
   if (item) draw(); else root.replaceChildren(el('div', {class:'none'}, '찾으시는 제품이 없습니다. ', el('a', {href:catalog}, '전체 제품 보기')))
 }
 async function start() {

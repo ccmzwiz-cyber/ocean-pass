@@ -1,14 +1,49 @@
 // 메인·상세 화면 사이사이에 놓는 구역: 공장의 장점, 색 바꿔 보기, 수출 절차, 공장 위치, 견적 문의.
-import {categories, el, picture} from './data'
+import {draw} from './art'
+import {categories, el, photoUrl, picture} from './data'
 import {paste, send} from './quote'
 
+// 여러 장이 서서히 바뀌는 사진 칸. 화면에 들어왔을 때만 움직인다.
+export function fade(list, every = 3600, eager) {
+  const box = el('div', {class:'fade'})
+  if (!list.length) return box
+  const images = list.map(({photo}, i) => { const x = el('img', {alt:'', class:photo.c ? 'cut' : 'fill', decoding:'async', draggable:'false'}); if (!i) { if (!eager) x.loading = 'lazy'; x.src = photoUrl(photo) } return x })
+  let at = 0, clock
+  images[0].classList.add('on'); box.append(...images)
+  if (list.length < 2 || matchMedia('(prefers-reduced-motion:reduce)').matches) return box
+  const load = i => { if (!images[i].src) images[i].src = photoUrl(list[i].photo) }
+  new IntersectionObserver(([e]) => {
+    clearInterval(clock)
+    if (!e.isIntersecting) return
+    load((at+1)%images.length)
+    clock = setInterval(() => {
+      const next = (at+1)%images.length
+      if (document.hidden || !images[next].complete) return
+      images[at].classList.remove('on'); images[next].classList.add('on'); at = next
+      load((at+1)%images.length)
+    }, every)
+  }).observe(box)
+  return box
+}
+const link = (text, href, cls = '') => el('a', {class:'btn '+cls, href}, text)
+
 export const reasons = [
-  ['원목 건조 관리', '수입국 기후에 맞춰 건조해 뒤틀림과 갈라짐을 줄입니다.'],
-  ['장인의 손 마감', '제파라 목수가 조각부터 샌딩, 도장까지 손으로 마무리합니다.'],
-  ['OEM·ODM 제작', '소량 맞춤부터 20ft·40ft 컨테이너 단위까지 만듭니다.'],
-  ['단계별 검수 공유', '생산, 마감, 포장 때마다 사진과 영상을 보내드립니다.']
+  ['wood', '원목 건조 관리', '수입국 기후에 맞춰 통나무 판재부터 말립니다. 뒤틀림과 갈라짐을 줄이는 첫 단계입니다.'],
+  ['hand', '장인의 손 마감', '제파라 장인이 조각하고, 금장 한 줄까지 붓으로 그립니다.'],
+  ['make', 'OEM·ODM 제작', '색, 그림, 크기, 가죽과 천을 바꿔 만듭니다. 소량부터 컨테이너 단위까지 받습니다.'],
+  ['plant', '단계별 검수 공유', '생산, 마감, 포장 때마다 사진과 영상을 보내드립니다.']
 ]
-export const why = photos => el('div', {class:'why'}, reasons.map(([title, text], i) => el('article', {}, el('div', {class:'pic panel'}, photos[i] && picture(photos[i].photo, true, '')), el('h3', {}, title), el('p', {}, text))))
+export const why = pick => el('div', {class:'why'}, reasons.map(([key, title, text], i) => el('article', {class:key}, fade(pick(key), 3400+i*450), el('div', {}, el('h3', {}, title), el('p', {}, text), key === 'plant' && el('p', {class:'power'}, '한 달 최대 ', el('b', {}, '40ft 컨테이너 30대'))))))
+
+export function fabricBox(list) {
+  if (list.length < 4) return null
+  return el('section', {class:'fabric'}, el('div', {class:'cloth'}, list.slice(0, 7).map(({photo}) => el('i', {}, el('img', {src:photoUrl(photo, true), alt:'', loading:'lazy'})))),
+    el('div', {class:'say'}, el('h2', {}, '가죽과 천까지 고르세요'), el('p', {}, '벨벳, 자카드, 꽃무늬, 자수, 가죽. 고르신 그대로 소파와 침대에 입힙니다.'), el('div', {class:'act'}, link('원하는 천으로 견적 받기', '/furniture#inquiry', 'gold'))))
+}
+const banner = (cls, photos, title, text, ...act) => el('section', {class:'banner '+cls}, photos.length > 0 && fade(photos, 4200), el('div', {class:'say'}, el('h2', {}, title), el('p', {}, text), el('div', {class:'act'}, act)))
+export const boxBanner = photos => banner('fill-up', photos.slice(1), '담는 만큼 컨테이너가 채워집니다', '견적함에 담으면 20ft, 40ft 적재율이 바로 보입니다. 빈자리에 무엇을 더 실을지도 알려드립니다.', link('제품 담으러 가기', '/furniture/catalog#all', 'gold'))
+export const roomBanner = photos => banner('room', photos, '우리 공간에 놓으면 어떨까요?', '공간 사진과 치수를 보내주세요. 어울리는 제품과 색을 함께 고릅니다.', link('공간 상담하기', '#inquiry', 'gold'))
+export const tradeBanner = ask => banner('trade', [], '바이어라면 공장가로 보세요', '회사명을 남기시면 확인 후 제품마다 공장가가 보입니다.', el('button', {type:'button', class:'btn gold', onclick:ask}, '공장가 신청하기'))
 
 // 같은 제품을 실제로 다른 색으로 만든 사진
 const finishes = [['화이트 + 금장', '#f7f7f4', '#c4a45c'], ['블랙 + 은장', '#15181d', '#bcc3cc'], ['크림 + 금장', '#ded8c8', '#c4a45c']]
@@ -28,10 +63,10 @@ export function colorBox(items) {
 }
 
 const steps = [['디자인·규격 협의', '도면이나 참고 사진으로 치수와 수량을 정합니다.'], ['샘플 확인', '샘플로 비례와 마감 색을 확정합니다.'], ['생산과 검수', '공정별 사진과 영상을 공유합니다.'], ['포장·선적', '수출 포장 후 FOB, CIF 등 협의한 조건으로 보냅니다.']]
-export const processBox = () => el('section', {class:'process'}, el('h2', {}, '수출 진행 절차'), el('ol', {}, steps.map(([title, text]) => el('li', {}, el('h3', {}, title), el('p', {}, text)))))
+export const processBox = () => el('section', {class:'process'}, el('h2', {}, '문의부터 선적까지 네 단계'), el('ol', {}, steps.map(([title, text], i) => el('li', {}, draw(i), el('h3', {}, title), el('p', {}, text)))))
 
 const place = '8PX5+6WX, Ngabul, Kec. Tahunan, Kabupaten Jepara, Jawa Tengah 59428, Indonesia'
-export const factoryBox = () => el('section', {class:'factory'}, el('h2', {class:'shout', lang:'en'}, 'JEPARA', el('i')),
+export const factoryBox = back => el('section', {class:'factory'+(back ? ' photo' : '')}, back && el('img', {class:'back', src:photoUrl(back.photo), alt:'', loading:'lazy'}), el('h2', {class:'shout', lang:'en'}, 'JEPARA', el('i')),
   el('div', {}, el('h3', {}, '인도네시아 공장'), el('address', {lang:'id'}, place)),
   el('div', {class:'act'}, el('a', {class:'btn', href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place), target:'_blank', rel:'noopener noreferrer'}, '지도에서 보기')))
 

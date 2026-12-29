@@ -1,7 +1,7 @@
 // 가구 관리자 모드(매니저 이상). 화면에서 숨기는 것과 별개로 DB 정책이 권한을 다시 확인한다.
 import {supabase} from '../lib/supabase'
 import {compress} from '../lib/compress'
-import {bucket, categories, el, icon, photoUrl, settings, toast} from './data'
+import {bucket, categories, el, icon, photoUrl, settings, spots, toast} from './data'
 import {signed} from './login'
 import {usdMap} from './trade'
 
@@ -76,16 +76,19 @@ function shell(title, body, footer) {
 
 // ── 메인 사진: 어느 자리에 어떤 사진을 낼지 고른다 ──
 const places = {
-  slide:{name:'자동 슬라이드', max:30, note:'체크한 사진만 순서대로 넘어갑니다. 3장부터 화면에 나옵니다.'},
+  slide:{name:'IN JEPARA 슬라이드', max:30, note:'체크한 사진만 순서대로 넘어갑니다. 3장부터 화면에 나옵니다.'},
   hero:{name:'카탈로그 첫 화면', max:5, note:'다섯 칸이 자리를 바꾸며 크게 나옵니다. 비우면 앞 순서 제품이 나옵니다.'},
-  intro:{name:'소개 페이지', max:7, note:'1 큰 사진, 2~5 공장 소개 네 칸, 6~7 큰 사진 옆 두 칸입니다.'}
+  intro:{name:'소개 첫 화면', max:5, note:'소개 페이지 맨 위에서 차례로 바뀌는 큰 사진입니다.'},
+  wood:{name:'원목 건조', max:12, note:'원목 건조 관리 칸과 나무 사진 띠에 나옵니다.'}, hand:{name:'손 마감', max:8, note:'장인의 손 마감 칸에 나옵니다.'},
+  make:{name:'OEM·ODM', max:8, note:'OEM·ODM 제작 칸에 나옵니다.'}, plant:{name:'공장', max:8, note:'검수 칸과 공장 위치, 컨테이너 배너에 나옵니다. 첫 사진이 공장 위치의 배경입니다.'},
+  fabric:{name:'가죽·천', max:9, note:'가죽과 천 고르기 구역에 나옵니다.'}, room:{name:'공간 연출', max:6, note:'공간 상담 배너에 나옵니다.'}
 }
 function mainPhotos() {
-  const pick = {slide:[...set.slide], hero:[...set.hero], intro:[...set.intro]}, pool = [...set.pool], fresh = [], gone = []
+  const pick = Object.fromEntries(spots.map(k => [k, [...set[k]]])), pool = [...set.pool], fresh = [], gone = []
   let where = 'slide', kind = 'pool', busy = false, dirty = false, warned = false
   const key = x => (x.code || '')+'|'+x.p, status = el('p', {class:'status', role:'status'})
   const tabs = el('div', {class:'tabs'}), note = el('p', {class:'note'}), row = el('div', {class:'photos picked-row'}), all = el('div', {class:'photos'})
-  const filter = el('select', {'aria-label':'사진 분류', onchange:() => { kind = filter.value; draw() }}, el('option', {value:'pool'}, '직접 올린 사진'), categories.map(([k, n]) => el('option', {value:k}, n)))
+  const filter = el('select', {'aria-label':'사진 분류', onchange:() => { kind = filter.value; draw() }}, el('option', {value:'pool'}, '공장·직접 올린 사진'), categories.map(([k, n]) => el('option', {value:k}, n)))
   const color = el('input', {type:'color', value:set.panel, 'aria-label':'제품 바탕색', oninput:() => { dirty = true; hex.value = color.value }})
   const hex = el('input', {value:set.panel, maxlength:'7', 'aria-label':'바탕색 코드', oninput:() => { dirty = true; if (/^#[0-9a-f]{6}$/i.test(hex.value)) color.value = hex.value }})
   const picker = el('input', {type:'file', accept:'image/*', multiple:true, hidden:true, onchange:() => { take([...picker.files]); picker.value = '' }})
@@ -160,25 +163,12 @@ function toBlob(src) {
   const bytes = Uint8Array.from(atob(src.split(',')[1]), c => c.charCodeAt(0))
   return new Blob([bytes], {type:'image/webp'})
 }
-// 테두리가 흰색이면 제품만 찍은 사진으로 보고 색판 위에 겹쳐 놓는다.
+// 올린 사진은 배경을 지우지 않고 그대로 쓴다.
 async function inspect(src) {
   const image = new Image()
   image.src = src
   await image.decode()
-  const w = 80, h = Math.max(1, Math.round(80*image.naturalHeight/image.naturalWidth)), canvas = document.createElement('canvas')
-  canvas.width = w; canvas.height = h
-  const context = canvas.getContext('2d', {willReadFrequently:true})
-  context.drawImage(image, 0, 0, w, h)
-  const d = context.getImageData(0, 0, w, h).data
-  let edge = 0, white = 0, sum = 0, count = 0
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = (y*w+x)*4, low = Math.min(d[i], d[i+1], d[i+2])
-    if (!x || !y || x === w-1 || y === h-1) { edge++; if (low > 243) white++ }
-    if (low < 240) { sum += (d[i]+d[i+1]+d[i+2])/3; count++ }
-  }
-  const cut = white/edge > .9
-  // 흰 배경을 겹쳐 지우므로 밝은 색판에만 놓는다.
-  return {r:+(image.naturalWidth/image.naturalHeight).toFixed(2), c:cut, l:!cut && count > 0 && sum/count > 140, ...(cut ? {w:true} : {})}
+  return {r:+(image.naturalWidth/image.naturalHeight).toFixed(2), c:false, l:false}
 }
 async function upload(shot, saved) {
   const large = await compress(shot.file, {edge:1600, max:900000}), small = await compress(shot.file, {edge:640, max:180000})

@@ -1,16 +1,16 @@
 // 홈페이지 IN ACTION처럼 가운데 사진이 크게 서고 저절로 넘어가는 슬라이드.
 // 관리자가 '자동 슬라이드'로 체크한 사진만 나온다. 셋보다 적으면 구역을 만들지 않는다.
-import {el, icon, photoUrl} from './data'
+import {backdrop, el, photoUrl} from './data'
 
-export function strip(list, title, note) {
+export function strip(list) {
   if (list.length < 3) return null
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches
   const all = [...list]
   while (all.length < 9) all.push(...list)
   const n = all.length, seat = []
-  let at = 0, clock, paused = calm, near = false, held = false
+  let at = 0, clock, near = false, held = false
   const cards = all.map(({photo, item}, i) => {
-    const node = el(item ? 'a' : 'div', {class:'slide panel', href:item && '/furniture/'+item.code, 'aria-label':item && `${item.name} ${item.code}`, draggable:'false'}, el('img', {alt:'', class:photo.c ? 'cut'+(photo.w ? ' white' : '') : 'fill', draggable:'false', 'data-src':photoUrl(photo)}))
+    const node = el(item ? 'a' : 'div', {class:'slide '+backdrop(photo, item?.code), href:item && '/furniture/'+item.code, 'aria-label':item && `${item.name} ${item.code}`, draggable:'false'}, el('img', {alt:'', class:photo.c ? 'cut'+(photo.w ? ' white' : '') : 'fill', draggable:'false', 'data-src':photoUrl(photo)}))
     node.addEventListener('click', event => { if (moved) return event.preventDefault(); if (i !== at) { event.preventDefault(); go(i) } })
     return node
   })
@@ -36,7 +36,7 @@ export function strip(list, title, note) {
   }
   function run() {
     clearInterval(clock)
-    if (!paused && near && !held) clock = setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) go(at+1) }, 2800)
+    if (!calm && near && !held) clock = setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) go(at+1) }, 2800)
   }
   let from = null, moved = false
   stage.addEventListener('pointerdown', e => { from = e.clientX; moved = false })
@@ -45,14 +45,15 @@ export function strip(list, title, note) {
   stage.addEventListener('pointercancel', () => { from = null; moved = false })
   stage.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { held = true; run() } })
   stage.addEventListener('pointerleave', () => { held = false; from = null; run() })
-  const pause = el('button', {type:'button', onclick:() => { paused = !paused; show(); run() }})
-  const show = () => { pause.replaceChildren(icon(paused ? 'play' : 'pause')); pause.setAttribute('aria-label', paused ? '자동 넘김 켜기' : '자동 넘김 멈추기') }
-  const box = el('section', {class:'strip-box', 'aria-label':'사진 슬라이드'},
-    el('header', {}, el('div', {}, el('h2', {class:'shout', lang:'en'}, title, el('i')), note && el('p', {}, note))), stage,
-    el('footer', {}, name, el('div', {class:'arrows'}, pause, el('button', {type:'button', 'aria-label':'이전 사진', onclick:() => go(at-1)}, icon('left')), el('button', {type:'button', 'aria-label':'다음 사진', onclick:() => go(at+1)}, icon('right')))))
+  // 버튼 없이 저절로 넘어간다. 마우스를 올리거나 누르고 있으면 멈추고, 밀거나 화살표 키로 넘긴다.
+  stage.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) { held = true; run() } })
+  stage.addEventListener('focusout', () => { held = false; run() })
+  stage.addEventListener('keydown', e => { const d = {ArrowLeft:-1, ArrowRight:1}[e.key]; if (d) { e.preventDefault(); go(at+d); cards[at].focus({preventScroll:true}); held = true; run() } })
+  const box = el('section', {class:'strip-box', 'aria-label':'제파라 공장과 제품 사진'},
+    el('header', {}, el('h2', {class:'shout', lang:'en'}, 'IN JEPARA', el('i')), name), stage)
   new IntersectionObserver(([e]) => { near = e.isIntersecting; run() }).observe(box)
   // 가까이 왔을 때 한꺼번에 불러와 넘어가는 순간 빈 카드가 보이지 않게 한다.
   new IntersectionObserver(([e], watch) => { if (!e.isIntersecting) return; watch.disconnect(); box.querySelectorAll('[data-src]').forEach(x => { x.src = x.dataset.src }) }, {rootMargin:'700px'}).observe(box)
-  show(); go(0)
+  go(0)
   return box
 }
