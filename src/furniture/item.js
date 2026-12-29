@@ -3,26 +3,26 @@ import './furniture.css'
 import {cubic, each} from './container'
 import {boxBanner, fabricBox, factoryBox, processBox, tradeBanner} from './boxes'
 import {drawCats} from './cats'
-import {backdrop, brand, catalog, categoryOf, chosen, colors, el, icon, load, order, paint, photoUrl, picture, staged, points, settings, toast, won} from './data'
+import {backdrop, brand, catalog, categoryOf, chosen, colors, el, gallery, icon, load, order, paint, photoUrl, picture, staged, points, settings, toast, won} from './data'
 import {add, fly, measure, open, optionText, setup, stepper} from './quote'
 import {askTrade, staff} from './staff'
 import {strip} from './strip'
 
 const root = document.getElementById('item')
 const code = (location.pathname.match(/[A-Z]-\d{4}/) || new URLSearchParams(location.search).get('code')?.match(/^[A-Z]-\d{4}$/) || [''])[0]
-let items = [], set = settings(), item, admin = null, trade = {state:'', costs:new Map()}
+let items = [], set = settings(), item, shots = [], admin = null, trade = {state:'', costs:new Map()}
 setup()
 
 // ── 사진 크게 보기 ──
 function zoom(start) {
-  const strip = el('div', {class:'strip', tabindex:'0'}, item.photos.map(p => el('div', {}, picture(p, false, item.name))))
+  const strip = el('div', {class:'strip', tabindex:'0'}, shots.map(p => el('div', {}, picture(p, false, item.name))))
   const count = el('span')
   const at = () => Math.round(strip.scrollLeft/strip.clientWidth)
-  const show = () => { count.textContent = `${at()+1} / ${item.photos.length}` }
+  const show = () => { count.textContent = `${at()+1} / ${shots.length}` }
   const move = d => strip.scrollTo({left:(at()+d)*strip.clientWidth, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth'})
   const box = el('dialog', {class:'zoom', 'aria-label':item.name+' 사진'}, strip,
-    el('div', {class:'tools'}, count, item.photos.length > 1 && el('button', {type:'button', 'aria-label':'이전 사진', onclick:() => move(-1)}, icon('left')),
-      item.photos.length > 1 && el('button', {type:'button', 'aria-label':'다음 사진', onclick:() => move(1)}, icon('right')),
+    el('div', {class:'tools'}, count, shots.length > 1 && el('button', {type:'button', 'aria-label':'이전 사진', onclick:() => move(-1)}, icon('left')),
+      shots.length > 1 && el('button', {type:'button', 'aria-label':'다음 사진', onclick:() => move(1)}, icon('right')),
       el('button', {type:'button', 'aria-label':'닫기', onclick:() => box.close()}, icon('close'))))
   strip.addEventListener('scroll', show, {passive:true})
   box.addEventListener('keydown', e => { const d = {ArrowLeft:-1, ArrowRight:1}[e.key]; if (d) { e.preventDefault(); move(d) } })
@@ -34,18 +34,18 @@ function zoom(start) {
   show(); strip.focus()
 }
 // 큰 사진 한 장과 작은 사진 줄. 작은 사진을 누르거나 큰 사진을 밀면 바뀐다.
-function gallery() {
-  const n = item.photos.length
+function pictures() {
+  const n = shots.length
   if (!n) return el('div', {class:'gallery'}, el('div', {class:'shot panel'}, el('span', {class:'nophoto'}, '사진 준비 중')))
   let at = 0, from = null
   const main = el('button', {type:'button', class:'shot', onclick:() => zoom(at)}), count = el('span', {class:'count'})
-  const thumbs = item.photos.map((p, i) => el('button', {type:'button', class:'thumb '+backdrop(p, item.code), 'aria-label':`${item.name} 사진 ${i+1}`, onclick:() => show(i)}, picture(p, true)))
+  const thumbs = shots.map((p, i) => el('button', {type:'button', class:'thumb '+backdrop(p, item.code), 'aria-label':`${item.name} 사진 ${i+1}`, onclick:() => show(i)}, picture(p, true)))
   const rail = el('div', {class:'thumbs'}, thumbs)
   function show(i) {
     at = (i+n)%n
-    main.className = 'shot '+backdrop(item.photos[at], item.code)
+    main.className = 'shot '+backdrop(shots[at], item.code)
     main.setAttribute('aria-label', `${item.name} 사진 ${at+1} 크게 보기`)
-    main.replaceChildren(picture(item.photos[at], false, item.name, true))
+    main.replaceChildren(picture(shots[at], false, item.name, true))
     count.textContent = `${at+1} / ${n}`
     thumbs.forEach((t, j) => { if (j === at) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current') })
     rail.scrollTo({left:thumbs[at].offsetLeft-(rail.clientWidth-thumbs[at].offsetWidth)/2, behavior:'smooth'})
@@ -53,7 +53,7 @@ function gallery() {
   main.addEventListener('touchstart', e => { from = e.touches[0].clientX }, {passive:true})
   main.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX-from; if (n > 1 && Math.abs(d) > 46) { e.preventDefault(); show(at+(d < 0 ? 1 : -1)) } })
   show(0)
-  return el('div', {class:'gallery'+(item.photos[0].r < 1 ? ' tall' : '')}, el('div', {class:'stagebox'}, main, n > 1 && count), n > 1 && rail)
+  return el('div', {class:'gallery'+(shots[0].r < 1 ? ' tall' : '')}, el('div', {class:'stagebox'}, main, n > 1 && count), n > 1 && rail)
 }
 
 // ── 주문 선택: 네이버 쇼핑처럼 펼쳐 고르면 아래에 한 줄씩 쌓인다 ──
@@ -125,12 +125,13 @@ function tradeLine() {
 }
 let boxes = {}
 function draw() {
+  shots = gallery(item)
   document.title = `${item.name} ${item.code} | ${brand}`
   const near = items.filter(x => x.code[0] === item.code[0] && x.code !== item.code)
   const from = near.findIndex(x => order(x, item) > 0), more = [...near.slice(from < 0 ? 0 : from), ...near.slice(0, from < 0 ? 0 : from)].sort((a, b) => staged(b)-staged(a)).slice(0, 24)
   const specs = [['규격', item.size], ['부피', item.cbm > 0 && `${cubic(Number(item.cbm))}, 20ft에 약 ${each(item.cbm).toLocaleString('ko-KR')}개`], ['재질', item.material]].filter(([, v]) => v)
   root.replaceChildren(...[
-    gallery(),
+    pictures(),
     el('div', {class:'side'}, el('div', {class:'stick'},
       el('p', {class:'code'}, item.code), el('h1', {}, item.name), el('p', {class:'price'}, item.price != null ? won(item.price) : '견적 문의'), tradeLine(),
       item.about && el('p', {class:'about'}, item.about), specs.length > 0 && el('dl', {}, specs.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),

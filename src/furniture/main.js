@@ -116,11 +116,12 @@ function drawGrid() {
   out.push(...(category && !cuts.length ? [boxes.strip] : []), ...(category ? [] : [boxes.color, boxes.process, boxes.factory]), rest, boxes.trade, boxes.inquiry)
   list.replaceChildren(...out.filter(Boolean))
 }
-function choose() {
+function choose(quiet) {
   const next = location.hash.slice(1), k = categories.some(([c]) => c === next) ? next : ''
   const changed = k !== category
   category = k; spread = false
   drawCats(cats, items, category, admin?.on)
+  if (quiet === true) return
   const update = () => { drawGrid(); if (changed || next === 'all') list.scrollIntoView({block:'start'}) }
   if (changed && document.startViewTransition && !calm.matches) document.startViewTransition(update); else update()
 }
@@ -136,10 +137,16 @@ function render(data) {
   document.body.classList.remove('loading')
   hero(); drawCats(cats, items, category, admin?.on); drawGrid()
 }
+const place = 'o51-furniture-place'
+const recall = () => { try { const x = JSON.parse(sessionStorage.getItem(place)); return x?.hash === location.hash ? x : null } catch { return null } }
+window.addEventListener('pagehide', () => { try { sessionStorage.setItem(place, JSON.stringify({hash:location.hash, y:scrollY, spread})) } catch { /* 저장이 막힌 브라우저 */ } })
+history.scrollRestoration = 'manual'
 async function start() {
   try {
     render(await load())
-    category = ''; if (location.hash.length > 1) choose()
+    // 제품을 보고 뒤로 돌아오면 보던 분류와 자리를 그대로 되살린다.
+    const seen = performance.getEntriesByType('navigation')[0]?.type === 'back_forward' && recall()
+    if (seen) { choose(true); spread = seen.spread; drawGrid(); scrollTo({top:seen.y, behavior:'instant'}) } else { category = ''; if (location.hash.length > 1) choose() }
   } catch {
     document.body.classList.remove('loading')
     list.replaceChildren(el('p', {class:'none'}, '제품을 불러오지 못했습니다. ', el('button', {type:'button', onclick:start}, '다시 시도')))

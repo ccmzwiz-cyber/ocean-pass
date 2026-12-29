@@ -85,6 +85,8 @@ export function icon(name) {
 // 배경이 없는 제품은 벽과 바닥이 있는 방에 세우고(거울은 벽에 건다), 실제 공간 사진은 칸을 가득 채운다.
 // 전시장이나 공간에서 찍은 사진이 첫 장인 제품. 목록에서 먼저 보여주고, 배경 없는 제품은 아래로 모은다.
 export const staged = item => !!item.photos[0] && !item.photos[0].c
+// 전시 사진이 있는 제품의 상세 화면에는 배경을 지운 사진을 섞지 않는다. 사진은 지우지 않고 감추기만 한다.
+export const gallery = item => staged(item) ? item.photos.filter(p => !p.c) : item.photos
 const stands = ['M-0011', 'M-0012', 'M-0013', 'M-0014']
 export const backdrop = (photo, code = '') => !photo?.c ? 'panel' : code[0] === 'M' && !stands.includes(code) ? 'scene hang' : 'scene'
 export function picture(photo, small, alt = '', eager) {

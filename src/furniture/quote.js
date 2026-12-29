@@ -1,4 +1,5 @@
 // 견적함. 내용은 이 기기에만 저장하고 서버로 보내지 않는다.
+import {guardBack} from './back'
 import {cubic, fit, load as weigh} from './container'
 import {brand, catalog, colors, contacts, el, icon, points, toast, track} from './data'
 
@@ -106,6 +107,7 @@ export const paste = box => () => { const d = box.closest('details'); if (d) d.o
 export function open() { load(); draw(); dialog.showModal() }
 
 export function setup() {
+  guardBack()
   lines = el('ul', {class:'lines'})
   text = el('textarea', {rows:'7', readonly:true, 'aria-label':'보낼 내용'})
   hold = el('section', {class:'hold', hidden:true, 'aria-label':'컨테이너 적재율'})
