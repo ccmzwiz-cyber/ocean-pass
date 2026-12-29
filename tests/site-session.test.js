@@ -62,7 +62,8 @@ test('Returning to a page after the account changed elsewhere refreshes it once'
 
 test('Every page refuses to be embedded',()=>{
   const {headers}=JSON.parse(readFileSync('vercel.json','utf8'))
-  assert.equal(headers.length,1)
+  // 뒤에 오는 규칙(사진 캐시)은 보안 정책을 바꾸지 않아야 한다.
+  assert.ok(headers.slice(1).every(rule=>rule.headers.every(h=>h.key==='Cache-Control')))
   assert.equal(headers[0].source,'/(.*)')
   assert.ok(headers[0].headers.find(h=>h.key==='Content-Security-Policy').value.includes("frame-ancestors 'none'"))
 })

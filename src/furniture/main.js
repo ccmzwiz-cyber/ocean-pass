@@ -29,8 +29,12 @@ function restart() {
 function hero() {
   const chosen = items.filter(x => x.hero && x.photos[0]), pool = [...chosen, ...items.filter(x => !x.hero && x.photos[0]?.c)].slice(0, 5)
   tiles = pool.map((item, i) => {
-    const tile = el('a', {href:'/furniture/'+item.code, class:'tile', 'data-panel':panel(item.photos[0], i === 2 ? 1 : 0)}, picture(item.photos[0], false, '', true))
+    const tile = el('a', {href:'/furniture/'+item.code, class:'tile', 'data-panel':panel(item.photos[0], i === 2 ? 1 : 0)}, picture(item.photos[0], true, '', true))
     tile.item = item
+    // 작은 사진을 먼저 띄우고 큰 사진이 준비되면 바꾼다.
+    const sharp = new Image()
+    sharp.src = photoUrl(item.photos[0])
+    sharp.decode().then(() => { tile.querySelector('img').src = sharp.src }, () => {})
     tile.addEventListener('click', event => { if (tile.dataset.slot !== '0') { event.preventDefault(); go(i) } })
     return tile
   })
