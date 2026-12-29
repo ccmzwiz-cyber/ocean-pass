@@ -64,7 +64,7 @@ function drawHold() {
   hold.replaceChildren(el('p', {class:'holdname'}, el('b', {}, name), `${percent}% 찼습니다`),
     el('div', {class:'crate', role:'img', 'aria-label':`${name} 적재율 약 ${percent}%`}, el('i', {style:`width:${percent}%`})),
     el('p', {}, next ? `${next.name} 약 ${Math.floor(left/volumes.get(next.code)+1e-6)}개를 더 실을 수 있는 자리입니다.` : '거의 가득 찼습니다.'),
-    unknown > 0 && el('p', {}, `부피를 확인 중인 ${unknown}종은 계산에서 뺐습니다.`),
+    ...(unknown ? [el('p', {}, `부피를 확인 중인 ${unknown}종은 계산에서 뺐습니다.`)] : []),
     el('div', {class:'act'}, el('small', {}, `예상 부피 ${cubic(cbm)}`), el('a', {class:'btn line', href:catalog+'#all', onclick:() => dialog.close()}, '제품 더 담기')))
 }
 function message() {
