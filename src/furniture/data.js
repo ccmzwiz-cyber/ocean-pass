@@ -37,7 +37,7 @@ export function settings(data) {
   return {hero:list('hero'), slide:list('slide'), intro:list('intro'), pool:list('pool'), panel:/^#[0-9a-f]{6}$/i.test(data?.panel) ? data.panel : '#dce3ef'}
 }
 export async function load() {
-  const [rows, page] = await Promise.all([get('o51_furniture?select=code,name,sort,price,material,size,about,photos,visible,updated_at&order=sort,code'), get('o51_furniture_page?select=data').catch(() => [])])
+  const [rows, page] = await Promise.all([get('o51_furniture?select=code,name,sort,price,material,size,cbm,about,photos,visible,updated_at&order=sort,code'), get('o51_furniture_page?select=data').catch(() => [])])
   return {rows, set:settings(page[0]?.data)}
 }
 export const paint = set => document.documentElement.style.setProperty('--panel', set.panel)

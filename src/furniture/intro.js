@@ -4,7 +4,7 @@ import './furniture.css'
 import {plan} from './bento'
 import {colorBox, factoryBox, inquiryBox, processBox, why} from './boxes'
 import {catalog, categories, chosen, el, load, order, paint, picture} from './data'
-import {setup} from './quote'
+import {measure, setup} from './quote'
 import {staff} from './staff'
 import {strip} from './strip'
 
@@ -28,6 +28,7 @@ function lines() {
 function render({rows, set}) {
   items = rows.filter(x => admin?.on || x.visible).sort(order)
   paint(set)
+  measure(items)
   document.body.classList.remove('loading')
   const intro = chosen(set.intro, items, set)
   // 고른 사진이 없으면 앞 순서 제품으로 채운다.

@@ -208,7 +208,7 @@ function edit(item) {
   const recode = () => { if (fresh) code.value = nextCode(kind.value) }
   recode(); kind.addEventListener('change', recode)
   const name = input(item?.name, {maxlength:'60', required:true}), price = input(item?.price, {inputmode:'numeric', placeholder:'비우면 견적 문의'})
-  const size = input(item?.size, {maxlength:'200', placeholder:'W1700 × D2100 × H1540 mm'}), material = input(item?.material, {maxlength:'100'})
+  const size = input(item?.size, {maxlength:'200', placeholder:'W1700 × D2100 × H1540 mm'}), material = input(item?.material, {maxlength:'100'}), cbm = input(item?.cbm, {inputmode:'decimal', placeholder:'예: 0.35'})
   const sort = input(item?.sort ?? 100, {inputmode:'numeric'}), about = el('textarea', {rows:'2', maxlength:'600'})
   about.value = item?.about || ''
   const check = (label, on) => { const box = el('input', {type:'checkbox'}); box.checked = on; return {box, node:el('label', {class:'check'}, box, label)} }
@@ -253,6 +253,8 @@ function edit(item) {
     const amount = price.value.replace(/[,\s원]/g, '')
     if (!/^[A-Z]-\d{4}$/.test(code.value)) return void (status.textContent = '모델 번호는 B-0001 형식으로 적어 주세요.')
     if (amount && !/^\d{1,9}$/.test(amount)) return void (status.textContent = '가격은 숫자로 적어 주세요.')
+    const bulk = cbm.value.trim()
+    if (bulk && !(/^\d{1,2}(\.\d{1,3})?$/.test(bulk) && Number(bulk) > 0)) return void (status.textContent = '포장 부피는 0.35처럼 숫자로 적어 주세요.')
     const usd = cost.value.replace(/[,\s$]/g, '')
     if (usd && !(/^\d{1,7}(\.\d{1,2})?$/.test(usd) && Number(usd) > 0)) return void (status.textContent = '공장가는 달러 숫자로 적어 주세요.')
     busy = true; form.classList.add('busy')
@@ -264,7 +266,7 @@ function edit(item) {
         if (s.file) { status.textContent = `사진을 올리는 중 ${++done}/${total}`; photos.push(await upload(s, uploaded)) } else photos.push(s.photo)
       }
       status.textContent = '저장하는 중'
-      const row = {name:name.value.trim(), price:amount ? Number(amount) : null, size:size.value.trim(), material:material.value.trim(), about:about.value.trim(), sort:Number(sort.value) || 0, visible:visible.box.checked, photos}
+      const row = {name:name.value.trim(), price:amount ? Number(amount) : null, size:size.value.trim(), cbm:bulk ? Number(bulk) : null, material:material.value.trim(), about:about.value.trim(), sort:Number(sort.value) || 0, visible:visible.box.checked, photos}
       const query = fresh ? supabase.from(table).insert({code:code.value, ...row}) : supabase.from(table).update(row).eq('code', item.code).eq('updated_at', item.updated_at)
       const {data, error} = await query.select()
       if (error) throw error.code === '23505' ? new Error('이미 있는 모델 번호입니다. 번호를 바꿔 주세요.') : error
@@ -297,7 +299,7 @@ function edit(item) {
   const kill = el('button', {type:'button', class:'btn plain', onclick:destroy}, icon('trash'), el('span', {}, '제품 삭제'))
   const form = el('form', {onsubmit:save, oninput:() => { dirty = true }},
     el('header', {}, el('h2', {}, fresh ? '제품 추가' : item.name+' 수정'), el('button', {type:'button', class:'close', 'aria-label':'닫기', onclick:() => leave()}, icon('close'))),
-    el('div', {class:'editor'}, grid, picker, el('div', {class:'fields'}, field('이름', name), field('공장가(USD)', cost), field('소매가(원)', price), field('분류', kind), field('모델 번호', code), field('규격', size, 'two'), field('재질', material), field('순서', sort), field('설명', about, 'two'), visible.node)),
+    el('div', {class:'editor'}, grid, picker, el('div', {class:'fields'}, field('이름', name), field('공장가(USD)', cost), field('소매가(원)', price), field('분류', kind), field('모델 번호', code), field('규격', size, 'two'), field('포장 부피(CBM)', cbm), field('재질', material), field('순서', sort), field('설명', about, 'two'), visible.node)),
     el('footer', {}, status, !fresh && kill, el('button', {type:'submit', class:'btn'}, '저장')))
   const dialog = el('dialog', {class:'edit', 'aria-label':fresh ? '제품 추가' : '제품 수정'}, form)
   let warned = false

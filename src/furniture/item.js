@@ -1,9 +1,10 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './furniture.css'
+import {cubic, each} from './container'
 import {factoryBox, processBox} from './boxes'
 import {drawCats} from './cats'
 import {catalog, categoryOf, chosen, colors, el, icon, load, order, paint, photoUrl, picture, points, settings, toast, won} from './data'
-import {add, fly, open, optionText, setup, stepper} from './quote'
+import {add, fly, measure, open, optionText, setup, stepper} from './quote'
 import {askTrade, staff} from './staff'
 import {strip} from './strip'
 
@@ -113,7 +114,7 @@ function draw() {
   document.title = `${item.name} ${item.code} | 디오션51 가구`
   const near = items.filter(x => x.code[0] === item.code[0] && x.code !== item.code)
   const from = near.findIndex(x => order(x, item) > 0), more = [...near.slice(from < 0 ? 0 : from), ...near.slice(0, from < 0 ? 0 : from)].slice(0, 24)
-  const specs = [['규격', item.size], ['재질', item.material]].filter(([, v]) => v)
+  const specs = [['규격', item.size], ['부피', item.cbm > 0 && `${cubic(Number(item.cbm))}, 20ft에 약 ${each(item.cbm).toLocaleString('ko-KR')}개`], ['재질', item.material]].filter(([, v]) => v)
   root.replaceChildren(...[
     gallery(),
     el('div', {class:'side'}, el('div', {class:'stick'},
@@ -127,6 +128,7 @@ function render(data) {
   items = data.rows.filter(x => admin?.on || x.visible).sort(order)
   set = data.set
   paint(set)
+  measure(items)
   item = items.find(x => x.code === code)
   drawCats(document.getElementById('cats'), items, code[0], admin?.on)
   document.body.classList.remove('loading')

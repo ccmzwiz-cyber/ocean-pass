@@ -4,7 +4,7 @@ import {plan} from './bento'
 import {colorBox, factoryBox, inquiryBox, processBox} from './boxes'
 import {drawCats} from './cats'
 import {categories, chosen, el, icon, load, order, paint, photoUrl, picture, settings, toast, won} from './data'
-import {add, fly, open, setup} from './quote'
+import {add, fly, measure, open, setup} from './quote'
 import {staff} from './staff'
 import {strip} from './strip'
 
@@ -118,6 +118,7 @@ function render(data) {
   items = data.rows.filter(x => admin?.on || x.visible).sort(order)
   set = data.set
   paint(set)
+  measure(items)
   boxes = {strip:strip(chosen(set.slide, items, set), 'IN DETAIL', '가까이에서 본 조각과 마감'), color:colorBox(items), process:processBox(), factory:factoryBox(), inquiry:inquiryBox()}
   document.body.classList.remove('loading')
   hero(); drawCats(cats, items, category, admin?.on); drawGrid()

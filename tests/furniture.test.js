@@ -13,6 +13,16 @@ test('bento shows every product once and always fills whole rows', () => {
   }
 })
 
+test('container estimate picks the smallest set and skips unknown volumes', async () => {
+  const {each, fit, load} = await import('../src/furniture/container.js')
+  assert.equal(fit(.2).name, '20ft 1대'); assert.equal(fit(28).percent, 100)
+  assert.equal(fit(28.1).name, '40ft 1대'); assert.equal(fit(58).name, '40ft 1대')
+  assert.equal(fit(60).name, '40ft 1대 + 20ft 1대'); assert.equal(fit(100).name, '40ft 2대'); assert.equal(fit(116).name, '40ft 2대')
+  for (let n = .1; n < 400; n += .7) { const x = fit(n); assert.ok(x.space >= n && x.left >= 0 && x.percent <= 100) }
+  const sum = load([{code:'A', n:3}, {code:'B', n:9}, {code:'B', n:1}], new Map([['A', .5]]))
+  assert.equal(sum.cbm, 1.5); assert.equal(sum.unknown, 1); assert.equal(each(.224), 125)
+})
+
 test('factory prices never enter the public repository or the public query', () => {
   const data = readFileSync('src/furniture/data.js', 'utf8')
   assert.doesNotMatch(data, /furniture_cost|usd/)
