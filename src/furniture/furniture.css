@@ -214,4 +214,45 @@ dialog { color:var(--ink); border:0; padding:0 } dialog::backdrop { background:#
   #toast,.adminbar { right:12px; bottom:12px }
 }
 @media(max-width:374px) { .logo { gap:3px; font-size:12.5px } .top nav { gap:8px } .top nav>a { font-size:14px } .bag { padding:0 9px; font-size:14px; white-space:nowrap } .promo { font-size:13px } .promo b { margin-left:4px } .lead .btn { padding:0 6px; font-size:15px } }
+/* 화면 끝까지 채우는 구역: 바탕과 사진은 양옆 여백 없이 넓히고, 글은 본문 선에 맞춘다. 제품 목록만 여백을 둔다. */
+:root { --in:max(clamp(20px,2.2vw,36px),calc(50vw - 760px)); --seam:6px }
+:is(#list,#item)>:is(.strip-box,.fabric,.banner,.color-box,.process,.factory,.inquiry) { margin-inline:calc(-1*var(--side)) }
+:is(#list,#item)>:is(.strip-box,.fabric,.banner,.color-box,.process,.factory,.inquiry)+:is(.strip-box,.fabric,.banner,.color-box,.process,.factory,.inquiry),.bleed+.bleed,#ask.bleed>*+* { margin-top:0 }
+.part.bleed { margin-inline:0 }
+#list { padding-bottom:0 } .landing .foot { margin-top:0 }
+:is(.strip-box,.fabric,.banner,.color-box,.process,.factory,.inquiry,.cover,.big-fact,.why article,.grain i,.hero .tile) { border-radius:0 }
+.hero,.intro { margin-inline:0 } .hero { --gap:var(--seam); height:clamp(480px,calc(100svh - 176px),860px) }
+.hero h1 { left:calc(19.4% + var(--seam) + clamp(20px,3vw,56px)) }
+.intro { gap:0; min-height:clamp(460px,calc(100svh - 190px),860px) } .cover h1 { left:var(--in); bottom:clamp(24px,3.6vw,60px) } .big-fact { padding:clamp(18px,2vw,36px) } .lead { padding:26px var(--side) 0 }
+#why { margin-inline:calc(-1*var(--side)) } .why { gap:var(--seam); grid-auto-rows:clamp(270px,25vw,480px) } .why .wood>div:last-child { padding-left:var(--in) }
+.grain { gap:var(--seam); margin-top:var(--seam); padding:0 } .grain i { height:clamp(140px,16vw,320px) }
+.strip-box { padding:clamp(36px,4.4vw,76px) 0 clamp(20px,2.6vw,44px) } .strip-box header { padding:0 var(--in) } .slides { --w:clamp(240px,31vw,640px) }
+.fabric .say { padding:clamp(28px,4vw,72px) var(--in) clamp(28px,4vw,72px) clamp(28px,4vw,72px) } .cloth { grid-auto-rows:clamp(140px,17vw,340px) }
+.banner { min-height:clamp(360px,38vw,720px) } .banner.sea { min-height:clamp(420px,46vw,860px) } .banner .say { padding:clamp(28px,4.4vw,80px) var(--in) } .banner:not(.trade) .say h2 { font-size:clamp(28px,3.4vw,58px) } .banner:not(.trade) .say p { font-size:clamp(17px,1.3vw,21px) }
+.banner.trade { min-height:0 } .banners { gap:0 } .banners .banner { min-height:clamp(340px,32vw,600px) } .banners .banner:not(.trade) .say h2 { font-size:clamp(26px,2.6vw,44px) } .banners .trade .say { padding-left:clamp(28px,3.4vw,56px) }
+.color-box { grid-template-columns:1.5fr 1fr } .swap { min-height:clamp(300px,36vw,660px) } .swaptext { padding:clamp(24px,3vw,56px) var(--in) clamp(24px,3vw,56px) 0 }
+.process { padding:clamp(36px,4.6vw,84px) var(--in) } .inquiry { padding:clamp(36px,4.6vw,84px) var(--in) }
+.factory,.factory.photo { padding:clamp(32px,4.4vw,80px) var(--in) } .factory.photo { min-height:clamp(420px,44vw,820px) }
+
+/* 분류 막대: 화면 폭 전체의 짙은 바탕 위에서 고른 분류만 밝게 뜬다. */
+#cats { margin-top:0; background:var(--deep); color:#fff; box-shadow:0 6px 18px #1b263729 }
+#cats a:hover { background:#ffffff24 } #cats a[aria-current] { background:#fff; color:var(--ink) } #cats i { background:var(--ice) } #cats a[aria-current] i { background:var(--pale) }
+#cats :focus-visible { outline-color:#fff; outline-offset:-3px } #cats a[aria-current]:focus-visible { outline-color:var(--ink) }
+#item { padding-top:20px; padding-bottom:0 }
+
+/* 카탈로그 오른쪽 아래: 이동 막대와 상담 아이콘 */
+.quick { position:fixed; z-index:18; right:calc(env(safe-area-inset-right,0px) + 16px); bottom:calc(env(safe-area-inset-bottom,0px) + 88px); display:grid; gap:10px } .quick nav { display:grid }
+.quick a { position:relative; display:grid; place-items:center; width:52px; height:52px } .quick .go { border-radius:12px; background:#fff; color:var(--deep); box-shadow:0 0 0 1px #bcc8da,0 8px 24px #1b263733 } .quick .go a+a { border-top:1px solid var(--pale) } .quick .go a:first-child { border-radius:12px 12px 0 0 } .quick .go a:last-child { border-radius:0 0 12px 12px } .quick .go a:hover { background:var(--deep); color:#fff }
+.quick .talk { gap:8px } .quick .talk a { border-radius:12px; background:#fff; box-shadow:0 0 0 1px #bcc8da,0 8px 24px #1b263733; transition:transform .2s } .quick .talk a:hover { transform:translateY(-2px) } .quick .talk img { width:30px; height:30px; object-fit:contain } .quick .talk .kakao img { width:100%; height:100%; border-radius:12px }
+.quick span { position:absolute; right:calc(100% + 10px); padding:5px 12px; border-radius:8px; background:var(--ink); color:#fff; font-size:14px; font-weight:600; white-space:nowrap; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s } .quick a:is(:hover,:focus-visible) span { opacity:1; visibility:visible }
+.quick.near .talk { display:none } body:has(.quick) #toast { right:84px; max-width:calc(100% - 104px) } body:has(.quick) .adminbar { right:84px; max-width:calc(100% - 100px) } body:has(.quick) .foot { padding-right:max(var(--side),88px) }
+@media(min-width:900px) { body:has(.quick) .inquiry { padding-right:max(var(--in),92px) } }
+@media(max-width:899px) {
+  .hero { height:min(132vw,calc(100svh - 124px)) } .tile[data-slot="1"],.tile[data-slot="2"],.tile[data-slot="3"],.tile[data-slot="4"] { top:calc(78% + 6px); height:calc(22% - 6px) } .hero h1 { left:18px }
+  .intro { min-height:0 } .cover h1 { left:18px; bottom:22px } .why { grid-auto-rows:auto } .why .wood>div:last-child { padding-left:18px } .grain i { height:30vw }
+  .slides { --w:66vw } .fabric .say { padding:26px 20px 30px } .cloth { grid-auto-rows:27vw } .banner { min-height:88vw } .banner .say,.banners .trade .say { padding:28px 20px 30px } .banner.sea { min-height:128vw } .banners .banner { min-height:80vw } .banner.trade,.banners .banner.trade { min-height:0 }
+  .color-box { grid-template-columns:minmax(0,1fr) } .swap { min-height:74vw } .swaptext { padding:18px 20px 32px } .process { padding:36px 14px } .inquiry { padding:36px 16px } .factory,.factory.photo { padding:32px 20px } .factory.photo { min-height:112vw }
+  #cats { margin-top:0 } .quick { right:calc(env(safe-area-inset-right,0px) + 10px); bottom:calc(env(safe-area-inset-bottom,0px) + 12px); gap:8px } .quick .go a:nth-child(2) { display:none } .quick a { width:46px; height:46px } .quick .talk .line { display:none } .quick.near { display:none } .quick span { display:none }
+  body:has(.quick) #toast,body:has(.quick) .adminbar { right:66px } body:has(.quick) #toast { max-width:calc(100% - 78px) }
+}
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important } }

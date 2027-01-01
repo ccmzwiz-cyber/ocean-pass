@@ -7,6 +7,7 @@ import TrainingForm from './TrainingForm'
 import {inputTime} from './trainingTime'
 import LessonReminders from './LessonReminders'
 import AuthPanel from './AuthPanel'
+import TrainingNow from './TrainingNow'
 import {finishGoogleRedirect, returningFromGoogle} from './lib/googleIdentity'
 import {won,courses,levelPairs,comparisonNote} from './courseCatalog';
 import {TourPhoto, TourPhotoField} from './TourPhoto';
@@ -295,6 +296,20 @@ function linkedSlot() {
   return {day, slot, parts:day.split('-').map(Number)};
 }
 
+// 홈페이지 배너에서 고른 정기 트레이닝. 로그인하러 다른 화면에 다녀와도 같은 일정으로 돌아온다.
+const trainingKey = 'o51-training';
+function linkedTraining() {
+  const id = new URLSearchParams(window.location.search).get('training') || '';
+  try {
+    if (id) sessionStorage.setItem(trainingKey, id);
+    return id || sessionStorage.getItem(trainingKey) || '';
+  } catch { return id; }
+}
+function forgetTraining() {
+  try { sessionStorage.removeItem(trainingKey); } catch { /* 주소만 정리해도 된다. */ }
+  if (new URLSearchParams(window.location.search).has('training')) window.history.replaceState(null,'',window.location.pathname);
+}
+
 const expired=new URLSearchParams(window.location.hash.slice(1)).has('error') || new URLSearchParams(window.location.search).has('error')
 if (expired) window.history.replaceState(null,'',window.location.pathname)
 
@@ -438,6 +453,9 @@ function OceanApp({authUser,googleError}) {
 
   const [linked] = useState(linkedSlot);
   const linkedOnce = useRef(false);
+  const [askedTraining] = useState(linkedTraining);
+  const wantedTraining = useRef(askedTraining);
+  const trainingApply = useRef(null);
   const [selectedYear, setSelectedYear] = useState(linked?.parts[0] ?? TODAY_YEAR);
   const [selectedMonth, setSelectedMonth] = useState(linked?.parts[1] ?? TODAY_MONTH);
   const [turned, setTurned] = useState(null);
@@ -1888,7 +1906,7 @@ function OceanApp({authUser,googleError}) {
     const hosting = tr.host && tr.host.user_id === userId;
     const joined = isAlreadyJoinedTraining(tr);
     const closed = !tr.isOpen || trainingFull(tr) || trainingStarted(tr);
-    return <div className="training-apply">
+    return <div className="training-apply" ref={trainingApply}>
       <div>
         <h4>정기 트레이닝 안내</h4>
         <p>참여 인원 {tr.enrolled}명{tr.unlimited ? '' : ' / 정원 ' + tr.capacity + '명'}</p>
@@ -1921,6 +1939,30 @@ function OceanApp({authUser,googleError}) {
     if (!linked || !ready || linkedOnce.current) return;
     linkedOnce.current = true;
     pickCourseSlot(linked.slot, isFullClosed || closedSlotsForDay.includes(linked.slot.id));
+  });
+  // 일정을 펼치고 참가 신청 버튼을 화면 가운데에 둔다. 비회원은 로그인한 뒤 같은 자리로 돌아온다.
+  const openTraining = id => {
+    const tr = upcomingTrainings.find(item => item.id === id);
+    if (!tr) {
+      forgetTraining();
+      setGuestNotice('모집이 끝난 일정입니다. 다른 정기 트레이닝을 확인해 주세요.');
+      return;
+    }
+    goToDay(tr.date);
+    setTrainingId(tr.id);
+    if (isGuest) {
+      try { sessionStorage.setItem(trainingKey, id); } catch { /* 로그인 후 직접 고를 수 있다. */ }
+      setModal('loginRequired');
+      return;
+    }
+    forgetTraining();
+    setTimeout(() => trainingApply.current?.scrollIntoView?.({block:'center', behavior:'smooth'}), 80);
+  };
+  useEffect(() => {
+    if (!ready || !wantedTraining.current) return;
+    const id = wantedTraining.current;
+    wantedTraining.current = '';
+    openTraining(id);
   });
   const applyPickedSlot = e => {
     if (isLoggedInSession && oceanPass > 0) {
@@ -2035,6 +2077,8 @@ function OceanApp({authUser,googleError}) {
         <main className="flex-1 px-4 py-3 pb-20 space-y-3 overflow-y-auto">
           {tab === 'home' ? (
             <div className="space-y-3">
+              {roleView === 'student' && <TrainingNow trainings={trainings} onOpen={openTraining}
+                joined={id => isAlreadyJoinedTraining(trainings.find(tr => tr.id === id))}/>}
               {!isLoggedInSession ? (
                 <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-2">
                   {userId && loadError ? (
@@ -2194,7 +2238,7 @@ function OceanApp({authUser,googleError}) {
                       <div key={tr.id} className="training-row">
                         <button type="button" onClick={() => { goToDay(tr.date); setTrainingId(tr.id); showLessonCard(); }}>
                           <b>{formatTrainingDateTime12h(tr.date, tr.timeLabel)}</b>
-                          <span>{getVenueObj(tr.venueId).shortName} · {tr.title}{!tr.isOpen && ' · 모집 마감'}</span>
+                          <span>{getVenueObj(tr.venueId).shortName} · {tr.title}{!tr.isOpen && ' · 모집 마감'} <span className="count">{tr.enrolled}명 참여</span></span>
                         </button>
                         {roleView === 'admin' && <div>
                           <button type="button" aria-expanded={editingTrainingId === tr.id} onClick={() => setEditingTrainingId(editingTrainingId === tr.id ? null : tr.id)}>{editingTrainingId === tr.id ? '닫기' : '수정'}</button>

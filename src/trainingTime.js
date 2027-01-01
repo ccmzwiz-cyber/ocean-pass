@@ -1,4 +1,4 @@
-import {pad2} from './utils/ocean51Helpers'
+import {pad2} from './utils/ocean51Helpers.js'
 
 // 예전 일정의 '오후 5시' 같은 표기도 시간 입력칸에 맞춘다.
 export function inputTime(label = '20:00') {

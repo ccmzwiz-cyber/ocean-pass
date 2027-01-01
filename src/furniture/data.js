@@ -72,6 +72,7 @@ export function el(tag, props = {}, ...kids) {
   return node
 }
 const paths = {
+  top:'M5 4h14M6 14l6-6 6 6M12 8v12', home:'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6', form:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5',
   plus:'M12 5v14M5 12h14', check:'M5 12.5l4.5 4.5L19 7', close:'M6 6l12 12M18 6L6 18', down:'M6 9l6 6 6-6', left:'M15 5l-7 7 7 7', right:'M9 5l7 7-7 7',
   pause:'M9 6v12M15 6v12', play:'M8 5l11 7-11 7z', edit:'M4 20l1-4L16 5l3 3L8 19z', star:'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z', trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'
 }

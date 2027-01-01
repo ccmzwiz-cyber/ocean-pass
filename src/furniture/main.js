@@ -4,6 +4,7 @@ import {plan} from './bento'
 import {boxBanner, colorBox, factoryBox, fabricBox, inquiryBox, processBox, tradeBanner} from './boxes'
 import {drawCats} from './cats'
 import {backdrop, categories, chosen, el, icon, load, order, paint, photoUrl, picture, settings, staged, toast, won} from './data'
+import {quick} from './quick'
 import {add, fly, measure, open, setup} from './quote'
 import {askTrade, staff} from './staff'
 import {strip} from './strip'
@@ -12,6 +13,7 @@ const $ = s => document.querySelector(s)
 const list = $('#list'), cats = $('#cats'), stage = $('#stage'), wide = matchMedia('(min-width:900px)'), calm = matchMedia('(prefers-reduced-motion:reduce)')
 let items = [], set = settings(), category = '', admin = null, costs = new Map(), boxes = {}
 setup()
+const watchForm = quick()
 
 // ── 첫 화면: 다섯 칸이 자리를 바꾸며 가운데 제품이 바뀐다 ──
 let tiles = [], current = 0, clock, paused = calm.matches
@@ -115,6 +117,7 @@ function drawGrid() {
   if (goods.length > at) out.push(rows(goods.slice(at), cols))
   out.push(...(category && !cuts.length ? [boxes.strip] : []), ...(category ? [] : [boxes.color, boxes.process, boxes.factory]), rest, boxes.trade, boxes.inquiry)
   list.replaceChildren(...out.filter(Boolean))
+  watchForm()
 }
 function choose(quiet) {
   const next = location.hash.slice(1), k = categories.some(([c]) => c === next) ? next : ''

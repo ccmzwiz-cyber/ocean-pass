@@ -222,3 +222,17 @@
 @keyframes turn-value{from{transform:translateY(-14px) scale(1.7);color:#ffe34d}}
 @keyframes turn-note{from{opacity:0;transform:translateY(10px) scale(.7)}12%,78%{opacity:1;transform:none}to{opacity:0;transform:translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){.calendar-picker.turned>span[aria-live],.calendar-picker.turned{animation:none}}
+
+/* 포털 첫 화면의 다가오는 정기 트레이닝 */
+.training-now{padding:20px 18px 18px;border-radius:10px;background:var(--accent);color:white;font-size:15px;line-height:1.6;word-break:keep-all}
+.training-now .head{display:flex;align-items:center;gap:10px}
+.training-now em{padding:1px 9px;border-radius:3px;background:var(--ink);color:var(--ice);font:700 13px/1.7 Arial,sans-serif}
+[data-theme=ocean] main .training-now h2{display:flex;align-items:baseline;gap:.06em;color:white;margin:4px 0 8px;font-size:25px;font-weight:800;line-height:1.2;letter-spacing:-.05em}
+.training-now strong{font:400 2.1em/1 var(--display);letter-spacing:-.01em}
+.training-now .crowd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;font-size:14px;white-space:nowrap}
+.training-now .crowd span{display:flex;gap:4px}
+.training-now i{width:20px;height:20px;background:#ffffff59;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7' r='5'/%3E%3Cpath d='M2 23c0-6 4-9 10-9s10 3 10 9z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7' r='5'/%3E%3Cpath d='M2 23c0-6 4-9 10-9s10 3 10 9z'/%3E%3C/svg%3E") center/contain no-repeat}
+.training-now .taken{background:white}
+.training-now button{width:100%;min-height:50px;margin-top:14px;border-radius:4px;background:white;color:#07132c;font-size:16px;font-weight:800}
+.training-now small{display:block;margin-top:10px;text-align:center;font-size:13px}
+.training-row .count{float:right;color:white;font-weight:700}

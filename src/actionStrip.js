@@ -1,6 +1,7 @@
 import {openLightbox} from './lightbox.js'
 import {shuffle} from './mix.js'
 import {render, week, worthShowing} from './openSlots.js'
+import {columns, renderTraining, trainingNow} from './trainingNow.js'
 
 // 홈페이지의 IN ACTION. 사진은 위쪽, 영상은 리뷰 아래에 같은 슬라이드로 나눈다. 인증 SDK 없이 공개 게시물만 읽는다.
 const url = (import.meta.env.VITE_SUPABASE_URL || '').trim()
@@ -128,3 +129,14 @@ async function loadSlots(target) {
 }
 const openSlots = document.querySelector('#open-slots')
 if (openSlots && url) loadSlots(openSlots).catch(() => {})
+
+// 지난 4주와 앞으로의 정기 트레이닝. 인원 수만 읽는다.
+async function loadTraining(banner) {
+  const since = new Date(Date.now() - 29 * 86400000).toISOString().slice(0,10)
+  const response = await fetch(url + '/rest/v1/trainings?select=' + columns + '&training_date=gte.' + since + '&order=training_date&limit=60', {headers:{apikey:key}})
+  if (!response.ok) throw new Error('Training unavailable')
+  const info = trainingNow(await response.json())
+  if (info) reveal(banner, () => renderTraining(banner, document.querySelector('.now-pill'), info))
+}
+const training = document.querySelector('#training-now')
+if (training && url) loadTraining(training).catch(() => {})
